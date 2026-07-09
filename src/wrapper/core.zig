@@ -210,3 +210,21 @@ pub const d128_maximumMagnitudeNumber_ctx = mmxmod.d128_maximumMagnitudeNumber_c
 const tordmod = @import("../core/d128_total_order.zig");
 pub const d128_isTotallyOrdered = tordmod.d128_isTotallyOrdered;
 pub const d128_isTotallyOrderedMag = tordmod.d128_isTotallyOrderedMag;
+
+// MARK: - BasicFinance (compositions of the core ops — Finance.md)
+
+const finmod = @import("../core/basic_finance.zig");
+pub const AmortizationRow = finmod.AmortizationRow;
+pub const d128_simpleInterest_tte = finmod.d128_simpleInterest_tte;
+pub const d128_compoundInterest_tte = finmod.d128_compoundInterest_tte;
+pub const d128_effectiveAnnualRate_tte = finmod.d128_effectiveAnnualRate_tte;
+pub const d128_mortgagePayment_tte = finmod.d128_mortgagePayment_tte;
+pub const d128_amortizationSchedule_tte = finmod.d128_amortizationSchedule_tte;
+pub const d128_presentValueAnnuity_tte = finmod.d128_presentValueAnnuity_tte;
+pub const d128_futureValueAnnuity_tte = finmod.d128_futureValueAnnuity_tte;
+pub const d128_presentValue_tte = finmod.d128_presentValue_tte;
+pub const d128_futureValue_tte = finmod.d128_futureValue_tte;
+pub const d128_cagr_tte = finmod.d128_cagr_tte;
+pub const d128_npv_tte = finmod.d128_npv_tte;
+pub const d128_irr_tte = finmod.d128_irr_tte;
+pub const d128_mirr_tte = finmod.d128_mirr_tte;

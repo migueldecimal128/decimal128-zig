@@ -18,6 +18,10 @@ pub const DecimalStyle = enums.DecimalStyle;
 pub const DecimalFlags = enums.DecimalFlags;
 pub const FloatingPointClass = enums.FloatingPointClass;
 
+const financemod = @import("wrapper/finance.zig");
+pub const Finance = financemod.Finance;
+pub const AmortizationRow = financemod.AmortizationRow;
+
 // Test reference list (D-Z10): `_ = @import(...)` forces each internal file to
 // be analyzed so its in-file `test` blocks are collected by `zig build test`.
 // Grows one line per file as waves land.
@@ -121,8 +125,11 @@ test {
     _ = @import("core/d128_compound.zig");
     // Rosetta core conformance gate
     _ = @import("core/rosetta/dispatch.zig");
-    // Public wrapper (D-Z4) + WrapperRosetta conformance gate
+    // Core BasicFinance (compositions of the core ops — Finance.md)
+    _ = @import("core/basic_finance.zig");
+    // Public wrapper (D-Z4) + WrapperRosetta conformance gate + Finance namespace
     _ = @import("wrapper/enums.zig");
     _ = @import("wrapper/decimal128.zig");
+    _ = @import("wrapper/finance.zig");
     _ = @import("wrapper/rosetta/wrapper_gate.zig");
 }
