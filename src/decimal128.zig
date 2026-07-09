@@ -98,4 +98,13 @@ test {
     _ = @import("core/d128_logb_scaleb.zig");
     _ = @import("core/d128_next_up_down.zig");
     _ = @import("core/d128_min_max.zig");
+    // Core wave J — §9 transcendental math
+    _ = @import("core/d128_exp_constants.zig");
+    _ = @import("core/d128_log_constants.zig");
+    _ = @import("core/d128_log.zig");
+    _ = @import("core/d128_exp.zig");
+    _ = @import("core/d128_pown.zig");
+    _ = @import("core/d128_pow.zig");
+    _ = @import("core/d128_rootn.zig");
+    _ = @import("core/d128_compound.zig");
 }
