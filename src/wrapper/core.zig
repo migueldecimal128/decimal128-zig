@@ -1,0 +1,212 @@
+//! Barrel over the package-internal engine: the single place the public wrapper
+//! reaches into `core/`. Re-exports exactly the `d128_*` boundary functions,
+//! value types, and codes the wrapper forwards to — nothing else is surfaced, so
+//! the engine stays internal (D-Z1). Zig 0.16 has no `usingnamespace`, so each
+//! symbol is bound explicitly; that list *is* the wrapper's dependency contract.
+
+// MARK: - Value types + codes
+
+const dmod = @import("../core/d128.zig");
+pub const D128 = dmod.D128;
+pub const D128_QNAN0 = dmod.D128_QNAN0;
+pub const D128_SNAN0 = dmod.D128_SNAN0;
+pub const D128_POS_INFINITY = dmod.D128_POS_INFINITY;
+pub const D128_ZERO = dmod.D128_ZERO;
+
+pub const U128 = @import("../primitive/u128.zig").U128;
+pub const Round = @import("../core/round.zig").Round;
+pub const Flags = @import("../core/flags.zig").Flags;
+pub const Context = @import("../core/context.zig").Context;
+
+// MARK: - d128.zig (value queries, construction, classification)
+
+pub const d128_fromInt64 = dmod.d128_fromInt64;
+pub const d128_isNAN = dmod.d128_isNAN;
+pub const d128_isSNAN = dmod.d128_isSNAN;
+pub const d128_isFinite = dmod.d128_isFinite;
+pub const d128_isINF = dmod.d128_isINF;
+pub const d128_isZER = dmod.d128_isZER;
+pub const d128_isNegative = dmod.d128_isNegative;
+pub const d128_isNormal = dmod.d128_isNormal;
+pub const d128_isSubnormal = dmod.d128_isSubnormal;
+pub const d128_isCanonical = dmod.d128_isCanonical;
+pub const d128_ieeeClass = dmod.d128_ieeeClass;
+pub const CLASS_SIGNALING_NAN = dmod.CLASS_SIGNALING_NAN;
+pub const CLASS_QUIET_NAN = dmod.CLASS_QUIET_NAN;
+pub const CLASS_NEGATIVE_INFINITY = dmod.CLASS_NEGATIVE_INFINITY;
+pub const CLASS_NEGATIVE_NORMAL = dmod.CLASS_NEGATIVE_NORMAL;
+pub const CLASS_NEGATIVE_SUBNORMAL = dmod.CLASS_NEGATIVE_SUBNORMAL;
+pub const CLASS_NEGATIVE_ZERO = dmod.CLASS_NEGATIVE_ZERO;
+pub const CLASS_POSITIVE_ZERO = dmod.CLASS_POSITIVE_ZERO;
+pub const CLASS_POSITIVE_SUBNORMAL = dmod.CLASS_POSITIVE_SUBNORMAL;
+pub const CLASS_POSITIVE_NORMAL = dmod.CLASS_POSITIVE_NORMAL;
+pub const CLASS_POSITIVE_INFINITY = dmod.CLASS_POSITIVE_INFINITY;
+
+// MARK: - Non-computational (abs / negate / copySign)
+
+const ncmod = @import("../core/d128_non_computational.zig");
+pub const d128_abs = ncmod.d128_abs;
+pub const d128_negate = ncmod.d128_negate;
+pub const d128_copySign = ncmod.d128_copySign;
+
+// MARK: - Arithmetic (tte / rnd / ctx)
+
+const addsub = @import("../core/d128_arith_addsub.zig");
+pub const d128_add_tte = addsub.d128_add_tte;
+pub const d128_subtract_tte = addsub.d128_subtract_tte;
+pub const d128_add_rnd = addsub.d128_add_rnd;
+pub const d128_subtract_rnd = addsub.d128_subtract_rnd;
+pub const d128_add_ctx = addsub.d128_add_ctx;
+pub const d128_subtract_ctx = addsub.d128_subtract_ctx;
+
+const mulmod = @import("../core/d128_arith_mul.zig");
+pub const d128_multiply_tte = mulmod.d128_multiply_tte;
+pub const d128_multiply_rnd = mulmod.d128_multiply_rnd;
+pub const d128_multiply_ctx = mulmod.d128_multiply_ctx;
+
+const divmod = @import("../core/d128_arith_div.zig");
+pub const d128_divide_tte = divmod.d128_divide_tte;
+pub const d128_divide_rnd = divmod.d128_divide_rnd;
+pub const d128_divide_ctx = divmod.d128_divide_ctx;
+pub const d128_divideInteger = divmod.d128_divideInteger;
+pub const d128_divideInteger_ctx = divmod.d128_divideInteger_ctx;
+pub const d128_remainderTrunc = divmod.d128_remainderTrunc;
+pub const d128_remainderTrunc_ctx = divmod.d128_remainderTrunc_ctx;
+pub const d128_remainderNear = divmod.d128_remainderNear;
+pub const d128_remainderNear_ctx = divmod.d128_remainderNear_ctx;
+
+const fmamod = @import("../core/d128_arith_fma.zig");
+pub const d128_fma_tte = fmamod.d128_fma_tte;
+pub const d128_fma_ctx = fmamod.d128_fma_ctx;
+
+// MARK: - Compare (quiet predicates + partial three-way)
+
+const cmpmod = @import("../core/d128_arith_compare.zig");
+pub const d128_comparePartial = cmpmod.d128_comparePartial;
+pub const d128_comparePartial_ctx = cmpmod.d128_comparePartial_ctx;
+pub const d128_comparePartialSignaling_ctx = cmpmod.d128_comparePartialSignaling_ctx;
+pub const d128_isEqual = cmpmod.d128_isEqual;
+pub const d128_isLess = cmpmod.d128_isLess;
+pub const d128_isLessEqual = cmpmod.d128_isLessEqual;
+pub const d128_isUnordered = cmpmod.d128_isUnordered;
+
+// MARK: - Transcendental / power math (tte + ctx)
+
+const sqrtmod = @import("../core/d128_sqrt.zig");
+pub const d128_sqrt_tte = sqrtmod.d128_sqrt_tte;
+pub const d128_sqrt_ctx = sqrtmod.d128_sqrt_ctx;
+
+const expmod = @import("../core/d128_exp.zig");
+pub const d128_exp_tte = expmod.d128_exp_tte;
+pub const d128_exp10_tte = expmod.d128_exp10_tte;
+pub const d128_exp_ctx = expmod.d128_exp_ctx;
+pub const d128_exp10_ctx = expmod.d128_exp10_ctx;
+
+const logmod = @import("../core/d128_log.zig");
+pub const d128_ln_tte = logmod.d128_ln_tte;
+pub const d128_log10_tte = logmod.d128_log10_tte;
+pub const d128_ln_ctx = logmod.d128_ln_ctx;
+pub const d128_log10_ctx = logmod.d128_log10_ctx;
+
+const powmod = @import("../core/d128_pow.zig");
+pub const d128_pow_tte = powmod.d128_pow_tte;
+pub const d128_pow_ctx = powmod.d128_pow_ctx;
+
+const pownmod = @import("../core/d128_pown.zig");
+pub const d128_pown_tte = pownmod.d128_pown_tte;
+pub const d128_pown_ctx = pownmod.d128_pown_ctx;
+
+const rootnmod = @import("../core/d128_rootn.zig");
+pub const d128_rootn_tte = rootnmod.d128_rootn_tte;
+pub const d128_rootn_ctx = rootnmod.d128_rootn_ctx;
+
+const compoundmod = @import("../core/d128_compound.zig");
+pub const d128_compound_tte = compoundmod.d128_compound_tte;
+pub const d128_compound_ctx = compoundmod.d128_compound_ctx;
+
+// MARK: - Print / parse
+
+const printmod = @import("../core/d128_print.zig");
+pub const d128_format = printmod.d128_format;
+
+const parsemod = @import("../core/d128_parse.zig");
+pub const d128_parse = parsemod.d128_parse;
+pub const d128_parseOrNaN = parsemod.d128_parseOrNaN;
+pub const d128_parse_ctx = parsemod.d128_parse_ctx;
+
+// MARK: - Interchange (BID / DPD)
+
+const bidmod = @import("../core/d128_serde_bid.zig");
+pub const d128_from_bid128 = bidmod.d128_from_bid128;
+pub const d128_to_bid128 = bidmod.d128_to_bid128;
+pub const d128_from_bid64 = bidmod.d128_from_bid64;
+
+const dpdmod = @import("../core/d128_serde_dpd.zig");
+pub const d128_from_dpd128 = dpdmod.d128_from_dpd128;
+pub const d128_to_dpd128 = dpdmod.d128_to_dpd128;
+pub const d128_from_dpd64 = dpdmod.d128_from_dpd64;
+
+// MARK: - logB / scaleB / quantum / quantize
+
+const lsmod = @import("../core/d128_logb_scaleb.zig");
+pub const d128_logB_ctxnull = lsmod.d128_logB_ctxnull;
+pub const d128_scaleB_ctxnull = lsmod.d128_scaleB_ctxnull;
+pub const d128_isSameQuantum = lsmod.d128_isSameQuantum;
+pub const d128_quantumInt_ctxnull = lsmod.d128_quantumInt_ctxnull;
+pub const d128_quantize_tte = lsmod.d128_quantize_tte;
+pub const d128_quantize_rnd = lsmod.d128_quantize_rnd;
+pub const d128_quantize_ctx = lsmod.d128_quantize_ctx;
+
+// MARK: - Strip trailing zeros
+
+const stripmod = @import("../core/d128_strip_trailing_zeros.zig");
+pub const d128_stripTrailingZeros = stripmod.d128_stripTrailingZeros;
+pub const d128_stripTrailingZeros_ctx = stripmod.d128_stripTrailingZeros_ctx;
+
+// MARK: - Adjacent values
+
+const nudmod = @import("../core/d128_next_up_down.zig");
+pub const d128_nextUp_ctxnull = nudmod.d128_nextUp_ctxnull;
+pub const d128_nextDown_ctxnull = nudmod.d128_nextDown_ctxnull;
+
+// MARK: - Round to integral + integer conversion
+
+const tointmod = @import("../core/d128_to_integral.zig");
+pub const d128_roundToIntegral_rnd = tointmod.d128_roundToIntegral_rnd;
+pub const d128_roundToIntegralSignalInexact = tointmod.d128_roundToIntegralSignalInexact;
+pub const d128_roundToIntegralTowardZero = tointmod.d128_roundToIntegralTowardZero;
+pub const d128_fitsInt64 = tointmod.d128_fitsInt64;
+pub const d128_fitsUInt64 = tointmod.d128_fitsUInt64;
+pub const d128_toUInt64TowardZero_ctxnull = tointmod.d128_toUInt64TowardZero_ctxnull;
+pub const d128_toInt64TiesToEven_ctxnull = tointmod.d128_toInt64TiesToEven_ctxnull;
+pub const d128_toInt64TiesToAway_ctxnull = tointmod.d128_toInt64TiesToAway_ctxnull;
+pub const d128_toInt64TowardZero_ctxnull = tointmod.d128_toInt64TowardZero_ctxnull;
+pub const d128_toInt64TowardPositive_ctxnull = tointmod.d128_toInt64TowardPositive_ctxnull;
+pub const d128_toInt64TowardNegative_ctxnull = tointmod.d128_toInt64TowardNegative_ctxnull;
+pub const d128_toInt64TiesToEvenSignalInexact_ctxnull = tointmod.d128_toInt64TiesToEvenSignalInexact_ctxnull;
+pub const d128_toInt64TiesToAwaySignalInexact_ctxnull = tointmod.d128_toInt64TiesToAwaySignalInexact_ctxnull;
+pub const d128_toInt64TowardZeroSignalInexact_ctxnull = tointmod.d128_toInt64TowardZeroSignalInexact_ctxnull;
+pub const d128_toInt64TowardPositiveSignalInexact_ctxnull = tointmod.d128_toInt64TowardPositiveSignalInexact_ctxnull;
+pub const d128_toInt64TowardNegativeSignalInexact_ctxnull = tointmod.d128_toInt64TowardNegativeSignalInexact_ctxnull;
+
+// MARK: - Min / max (NaN-propagating + NaN-ignoring Number forms)
+
+const mmxmod = @import("../core/d128_min_max.zig");
+pub const d128_minimum = mmxmod.d128_minimum;
+pub const d128_maximum = mmxmod.d128_maximum;
+pub const d128_minimumMagnitude = mmxmod.d128_minimumMagnitude;
+pub const d128_maximumMagnitude = mmxmod.d128_maximumMagnitude;
+pub const d128_minimumNumber = mmxmod.d128_minimumNumber;
+pub const d128_maximumNumber = mmxmod.d128_maximumNumber;
+pub const d128_minimumMagnitudeNumber = mmxmod.d128_minimumMagnitudeNumber;
+pub const d128_maximumMagnitudeNumber = mmxmod.d128_maximumMagnitudeNumber;
+pub const d128_minimumNumber_ctx = mmxmod.d128_minimumNumber_ctx;
+pub const d128_maximumNumber_ctx = mmxmod.d128_maximumNumber_ctx;
+pub const d128_minimumMagnitudeNumber_ctx = mmxmod.d128_minimumMagnitudeNumber_ctx;
+pub const d128_maximumMagnitudeNumber_ctx = mmxmod.d128_maximumMagnitudeNumber_ctx;
+
+// MARK: - Total order
+
+const tordmod = @import("../core/d128_total_order.zig");
+pub const d128_isTotallyOrdered = tordmod.d128_isTotallyOrdered;
+pub const d128_isTotallyOrderedMag = tordmod.d128_isTotallyOrderedMag;

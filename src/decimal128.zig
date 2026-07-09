@@ -1,10 +1,22 @@
 //! decimal128 — native Zig port (9th implementation). Module root.
 //!
 //! Per D-Z1 the root re-exports only the public wrapper; the Primitive and Core
-//! engines are imported internally but not surfaced here. The wrapper is added
-//! in a later wave — for now the root only anchors the internal test graph.
+//! engines are imported internally but not surfaced here.
 
 const std = @import("std");
+
+// MARK: - Public API (the only surface callers see — D-Z1 / D-Z4)
+
+const wrapper = @import("wrapper/decimal128.zig");
+pub const Decimal128 = wrapper.Decimal128;
+pub const Rounding = wrapper.Rounding;
+pub const DecimalContext = wrapper.DecimalContext;
+
+const enums = @import("wrapper/enums.zig");
+pub const DecimalComparison = enums.DecimalComparison;
+pub const DecimalStyle = enums.DecimalStyle;
+pub const DecimalFlags = enums.DecimalFlags;
+pub const FloatingPointClass = enums.FloatingPointClass;
 
 // Test reference list (D-Z10): `_ = @import(...)` forces each internal file to
 // be analyzed so its in-file `test` blocks are collected by `zig build test`.
@@ -109,4 +121,8 @@ test {
     _ = @import("core/d128_compound.zig");
     // Rosetta core conformance gate
     _ = @import("core/rosetta/dispatch.zig");
+    // Public wrapper (D-Z4) + WrapperRosetta conformance gate
+    _ = @import("wrapper/enums.zig");
+    _ = @import("wrapper/decimal128.zig");
+    _ = @import("wrapper/rosetta/wrapper_gate.zig");
 }
