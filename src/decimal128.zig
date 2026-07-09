@@ -107,4 +107,6 @@ test {
     _ = @import("core/d128_pow.zig");
     _ = @import("core/d128_rootn.zig");
     _ = @import("core/d128_compound.zig");
+    // Rosetta core conformance gate
+    _ = @import("core/rosetta/dispatch.zig");
 }

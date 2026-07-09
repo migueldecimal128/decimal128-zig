@@ -1,0 +1,704 @@
+//! Rosetta dispatch + reconciliation over the implemented d128 op surface, shared
+//! by the dectest / fptest / intel / native corpora. Ported from the Rust
+//! value-return-arm harness (dispatch.rs). This is the internal (core-level)
+//! conformance gate: operands are decoded per-source dialect, the op runs on the
+//! d128_* engine, and observed vs expected is reconciled by kind + flags.
+
+const std = @import("std");
+const cse = @import("case.zig");
+const Case = cse.Case;
+const Source = cse.Source;
+const parsers = @import("parsers.zig");
+
+const Round = @import("../round.zig").Round;
+const ctxm = @import("../context.zig");
+const Context = ctxm.Context;
+const Flags = @import("../flags.zig").Flags;
+const D128 = @import("../d128.zig").D128;
+const d = @import("../d128.zig");
+const nc = @import("../d128_non_computational.zig");
+const addsub = @import("../d128_arith_addsub.zig");
+const muls = @import("../d128_arith_mul.zig");
+const divs = @import("../d128_arith_div.zig");
+const fmas = @import("../d128_arith_fma.zig");
+const cmp = @import("../d128_arith_compare.zig");
+const sqrtm = @import("../d128_sqrt.zig");
+const expm = @import("../d128_exp.zig");
+const logm = @import("../d128_log.zig");
+const powm = @import("../d128_pow.zig");
+const pownm = @import("../d128_pown.zig");
+const rootnm = @import("../d128_rootn.zig");
+const compoundm = @import("../d128_compound.zig");
+const printm = @import("../d128_print.zig");
+const parsem = @import("../d128_parse.zig");
+const bidm = @import("../d128_serde_bid.zig");
+const dpdm = @import("../d128_serde_dpd.zig");
+const lsm = @import("../d128_logb_scaleb.zig");
+const nud = @import("../d128_next_up_down.zig");
+const toint = @import("../d128_to_integral.zig");
+const mmx = @import("../d128_min_max.zig");
+const tord = @import("../d128_total_order.zig");
+const stripm = @import("../d128_strip_trailing_zeros.zig");
+const c754 = @import("../comparison754.zig");
+
+const INT64_MIN: i64 = std.math.minInt(i64);
+const INT32_MIN: i64 = std.math.minInt(i32);
+
+// MARK: - Val
+
+const ValKind = enum { Dec, Cmp, Int, Bool, Str };
+const Val = union(ValKind) {
+    Dec: D128,
+    Cmp: i64,
+    Int: i64,
+    Bool: bool,
+    Str: []const u8,
+
+    fn equals(self: Val, other: Val) bool {
+        return switch (self) {
+            .Dec => |a| (other == .Dec) and d.d128_bitwiseEQ(a, other.Dec),
+            .Cmp => |a| (other == .Cmp) and (a == other.Cmp),
+            .Int => |a| (other == .Int) and (a == other.Int),
+            .Bool => |a| (other == .Bool) and (a == other.Bool),
+            .Str => |a| (other == .Str) and std.mem.eql(u8, a, other.Str),
+        };
+    }
+};
+
+fn valStr(a: std.mem.Allocator, v: Val) []const u8 {
+    return switch (v) {
+        .Dec => |dd| fmtDec(a, dd),
+        .Cmp => |c| std.fmt.allocPrint(a, "cmp({d})", .{c}) catch "?",
+        .Int => |n| std.fmt.allocPrint(a, "{d}", .{n}) catch "?",
+        .Bool => |b| if (b) "true" else "false",
+        .Str => |s| s,
+    };
+}
+fn fmtDec(a: std.mem.Allocator, x: D128) []const u8 {
+    var buf: [64]u8 = undefined;
+    const n = printm.d128_format(x, printm.FORMAT_COEFFICIENT_QEXP, &buf);
+    return a.dupe(u8, buf[0..@intCast(n)]) catch "?";
+}
+fn fmtStyle(a: std.mem.Allocator, x: D128, style: i64) []const u8 {
+    var buf: [64]u8 = undefined;
+    const n = printm.d128_format(x, style, &buf);
+    return a.dupe(u8, buf[0..@intCast(n)]) catch "?";
+}
+
+// MARK: - Operand / expected decode (per-source dialect)
+
+fn parseOrNaNctx(s: []const u8, ctx: *Context) D128 {
+    var v: D128 = undefined;
+    if (parsem.d128_parse_ctx(s, ctx, &v)) return v;
+    return d.D128_QNAN0;
+}
+fn parseOrNaN(s: []const u8) D128 {
+    return parsem.d128_parseOrNaN(s);
+}
+
+fn decodeFptest(s: []const u8) D128 {
+    if (std.mem.eql(u8, s, "Q")) return d.D128_QNAN0;
+    if (std.mem.eql(u8, s, "S")) return d.D128_SNAN0;
+    return parseOrNaN(s);
+}
+fn decodeIntel(s: []const u8) D128 {
+    if (s.len > 0 and s[0] == '[') {
+        return bidm.d128_from_bid128(cse.bid128ParseIntelHex(s) orelse @panic("bid128 hex"));
+    }
+    return parseOrNaN(s);
+}
+fn decodeNative(s: []const u8) D128 {
+    if (std.mem.eql(u8, s, "Q")) return d.D128_QNAN0;
+    if (std.mem.eql(u8, s, "S")) return d.D128_SNAN0;
+    if (s.len > 0 and s[0] == '#') return dpdm.d128_from_dpd128(cse.dpd128ParseDecTestHex(s) orelse @panic("native DPD"));
+    if (s.len > 0 and s[0] == '[') return bidm.d128_from_bid128(cse.bid128ParseIntelHex(s) orelse @panic("native bid"));
+    return parseOrNaN(s);
+}
+fn decodeOperand(s: []const u8, source: Source, ctx: *Context) D128 {
+    return switch (source) {
+        .Dectest => if (s.len > 0 and s[0] == '#') dpdm.d128_from_dpd128(cse.dpd128ParseDecTestHex(s) orelse @panic("DPD")) else parseOrNaNctx(s, ctx),
+        .Fptest => decodeFptest(s),
+        .Intel => decodeIntel(s),
+        .Native => decodeNative(s),
+    };
+}
+fn decodeExpectedDec(s: []const u8, source: Source) D128 {
+    return switch (source) {
+        .Dectest => blk: {
+            if (s.len > 0 and s[0] == '#') break :blk dpdm.d128_from_dpd128(cse.dpd128ParseDecTestHex(s) orelse @panic("DPD exp"));
+            var fl = Flags.new();
+            var throwaway = Context.make(Round.TIES_TO_EVEN, &fl);
+            break :blk parseOrNaNctx(s, &throwaway);
+        },
+        .Fptest => decodeFptest(s),
+        .Intel => decodeIntel(s),
+        .Native => decodeNative(s),
+    };
+}
+
+// MARK: - Intel expectation-normalize
+
+fn intelNanBinary(op1: D128, op2: D128, expected: D128) D128 {
+    if (!(d.d128_isNAN(expected) and d.d128_isNAN(op1) and d.d128_isNAN(op2))) return expected;
+    const intel_choice = d.d128_quieted(op1);
+    if (!d.d128_bitwiseEQ(expected, intel_choice)) return expected;
+    if (d.d128_isSNAN(op1)) return d.d128_quieted(op1);
+    if (d.d128_isSNAN(op2)) return d.d128_quieted(op2);
+    return d.d128_quieted(op1);
+}
+fn intelNanTernary(op1: D128, op2: D128, op3: D128, expected: D128) D128 {
+    if (!d.d128_isNAN(expected)) return expected;
+    if (!(d.d128_isNAN(op1) or d.d128_isNAN(op2) or d.d128_isNAN(op3))) return expected;
+    var src = op3;
+    if (d.d128_isNAN(op2)) src = op2;
+    if (d.d128_isNAN(op1)) src = op1;
+    if (!d.d128_bitwiseEQ(expected, d.d128_quieted(src))) return expected;
+    if (d.d128_isSNAN(op1)) return d.d128_quieted(op1);
+    if (d.d128_isSNAN(op2)) return d.d128_quieted(op2);
+    if (d.d128_isSNAN(op3)) return d.d128_quieted(op3);
+    if (d.d128_isNAN(op1)) return d.d128_quieted(op1);
+    if (d.d128_isNAN(op2)) return d.d128_quieted(op2);
+    return d.d128_quieted(op3);
+}
+fn intelNumber(op1: D128, op2: D128, expected: D128, is_max: bool) D128 {
+    const x_nan = d.d128_isNAN(op1);
+    const y_nan = d.d128_isNAN(op2);
+    if ((x_nan != y_nan) and d.d128_isNAN(expected)) {
+        if (x_nan and d.d128_isSNAN(op1)) return op2;
+        if (y_nan and d.d128_isSNAN(op2)) return op1;
+    }
+    const zero = d.d128_fromInt64(0);
+    if (!x_nan and !y_nan and (cmp.d128_comparePartial(op1, op2) == c754.CMP754_EQ) and
+        (cmp.d128_comparePartial(op1, zero) != c754.CMP754_EQ) and !d.d128_bitwiseEQ(op1, op2))
+    {
+        const negative = cmp.d128_comparePartial(op1, zero) == c754.CMP754_LT;
+        const want_larger_exponent = if (is_max) !negative else negative;
+        const e1 = lsm.d128_quantumInt_ctxnull(op1, null);
+        const e2 = lsm.d128_quantumInt_ctxnull(op2, null);
+        const keep_first = if (want_larger_exponent) (e1 >= e2) else (e1 <= e2);
+        return if (keep_first) op1 else op2;
+    }
+    return expected;
+}
+
+fn parseCmp(s: []const u8) i64 {
+    const t = std.mem.trim(u8, s, " \t\r\n");
+    if (t.len > 0 and t[0] == '#') {
+        const dd = decodeExpectedDec(t, .Dectest);
+        if (d.d128_isNAN(dd)) return c754.CMP754_UNORDERED;
+        if (d.d128_isZER(dd)) return c754.CMP754_EQ;
+        return if (d.d128_isNegative(dd)) c754.CMP754_LT else c754.CMP754_GT;
+    }
+    if (std.mem.eql(u8, t, "-1")) return c754.CMP754_LT;
+    if (std.mem.eql(u8, t, "0")) return c754.CMP754_EQ;
+    if (std.mem.eql(u8, t, "1")) return c754.CMP754_GT;
+    return c754.CMP754_UNORDERED;
+}
+fn intExpected(case: *const Case) i64 {
+    return std.fmt.parseInt(i64, case.result, 10) catch INT64_MIN;
+}
+fn parseIntArg(s: []const u8) i64 {
+    return std.fmt.parseInt(i64, s, 10) catch 0;
+}
+
+const Dispatched = struct { observed: Val, expected: Val, value_only: bool };
+
+fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
+    const op = case.operation;
+    const src = case.source;
+    const decOp = struct {
+        fn f(cs: *const Case) Val {
+            return .{ .Dec = decodeExpectedDec(cs.result, cs.source) };
+        }
+    }.f;
+
+    // Unary D128 no-ctx (value-only)
+    if (eq(op, "abs") or eq(op, "copyabs")) return unaryDec(nc.d128_abs, case, ctx, decOp(case), true);
+    if (eq(op, "minus") or eq(op, "copynegate")) return unaryDec(nc.d128_negate, case, ctx, decOp(case), true);
+    if (eq(op, "copy")) return unaryDec(nc.d128_copy, case, ctx, decOp(case), true);
+    if (eq(op, "reduce")) {
+        const x = decodeOperand(case.operands[0], src, ctx);
+        return .{ .observed = .{ .Dec = stripm.d128_stripTrailingZeros(x, 99) }, .expected = decOp(case), .value_only = true };
+    }
+    if (eq(op, "apply")) {
+        const x = decodeOperand(case.operands[0], src, ctx);
+        return .{ .observed = .{ .Dec = x }, .expected = decOp(case), .value_only = true };
+    }
+    if (eq(op, "copysign")) {
+        const x = decodeOperand(case.operands[0], src, ctx);
+        const y = decodeOperand(case.operands[1], src, ctx);
+        return .{ .observed = .{ .Dec = nc.d128_copySign(x, y) }, .expected = decOp(case), .value_only = true };
+    }
+
+    // Arithmetic (flags checked), with Intel NaN-payload rewrite on the expected.
+    if (eq(op, "add")) return binDec(addsub.d128_add_ctx, case, ctx, true);
+    if (eq(op, "subtract")) return binDec(addsub.d128_subtract_ctx, case, ctx, true);
+    if (eq(op, "multiply")) return binDec(muls.d128_multiply_ctx, case, ctx, true);
+    if (eq(op, "divide")) return binDec(divs.d128_divide_ctx, case, ctx, true);
+    if (eq(op, "fma")) {
+        const x = decodeOperand(case.operands[0], src, ctx);
+        const y = decodeOperand(case.operands[1], src, ctx);
+        const z = decodeOperand(case.operands[2], src, ctx);
+        var exp = decodeExpectedDec(case.result, src);
+        if (src == .Intel) exp = intelNanTernary(x, y, z, exp);
+        return .{ .observed = .{ .Dec = fmas.d128_fma_ctx(x, y, z, ctx) }, .expected = .{ .Dec = exp }, .value_only = false };
+    }
+    if (eq(op, "sqrt")) return unaryDecCtx(sqrtm.d128_sqrt_ctx, case, ctx, decOp(case), false);
+    if (eq(op, "exp10")) return unaryDecCtx(expm.d128_exp10_ctx, case, ctx, decOp(case), false);
+    if (eq(op, "exp")) return unaryDecCtx(expm.d128_exp_ctx, case, ctx, decOp(case), false);
+    if (eq(op, "ln")) return unaryDecCtx(logm.d128_ln_ctx, case, ctx, decOp(case), false);
+    if (eq(op, "log10")) return unaryDecCtx(logm.d128_log10_ctx, case, ctx, decOp(case), false);
+
+    // Compare → code
+    if (eq(op, "compare")) {
+        const x = decodeOperand(case.operands[0], src, ctx);
+        const y = decodeOperand(case.operands[1], src, ctx);
+        return .{ .observed = .{ .Cmp = cmp.d128_comparePartial_ctx(x, y, ctx) }, .expected = .{ .Cmp = parseCmp(case.result) }, .value_only = false };
+    }
+    if (eq(op, "comparesig")) {
+        const x = decodeOperand(case.operands[0], src, ctx);
+        const y = decodeOperand(case.operands[1], src, ctx);
+        return .{ .observed = .{ .Cmp = cmp.d128_comparePartialSignaling_ctx(x, y, ctx) }, .expected = .{ .Cmp = parseCmp(case.result) }, .value_only = false };
+    }
+
+    // String formatting
+    if (eq(op, "tosci")) return strFmt(printm.FORMAT_AUTO, case, ctx);
+    if (eq(op, "toeng")) return strFmt(printm.FORMAT_ENGINEERING, case, ctx);
+    if (eq(op, "toexp")) return strFmt(printm.FORMAT_EXPONENTIAL, case, ctx);
+    if (eq(op, "toraw")) return strFmt(printm.FORMAT_COEFFICIENT_QEXP, case, ctx);
+
+    // Unary D128 ctx, value-only
+    if (eq(op, "logb")) {
+        const x = decodeOperand(case.operands[0], src, ctx);
+        return .{ .observed = .{ .Dec = lsm.d128_logB_ctxnull(x, ctx) }, .expected = decOp(case), .value_only = true };
+    }
+    if (eq(op, "nextplus")) {
+        const x = decodeOperand(case.operands[0], src, ctx);
+        return .{ .observed = .{ .Dec = nud.d128_nextUp_ctxnull(x, ctx) }, .expected = decOp(case), .value_only = true };
+    }
+    if (eq(op, "nextminus")) {
+        const x = decodeOperand(case.operands[0], src, ctx);
+        return .{ .observed = .{ .Dec = nud.d128_nextDown_ctxnull(x, ctx) }, .expected = decOp(case), .value_only = true };
+    }
+    if (eq(op, "scaleb")) {
+        const x = decodeOperand(case.operands[0], src, ctx);
+        const n = parseIntArg(case.operands[1]);
+        return .{ .observed = .{ .Dec = lsm.d128_scaleB_ctxnull(x, n, ctx) }, .expected = decOp(case), .value_only = true };
+    }
+
+    if (eq(op, "tointegralx")) return unaryDecCtx(toint.d128_roundToIntegralSignalInexact, case, ctx, decOp(case), false);
+    if (eq(op, "round_integral_nearest_even")) return unaryDecCtx(toint.d128_roundToIntegralTiesToEven_ctx, case, ctx, decOp(case), false);
+    if (eq(op, "round_integral_nearest_away")) return unaryDecCtx(toint.d128_roundToIntegralTiesToAway_ctx, case, ctx, decOp(case), false);
+    if (eq(op, "round_integral_zero")) return unaryDecCtx(toint.d128_roundToIntegralTowardZero_ctx, case, ctx, decOp(case), false);
+    if (eq(op, "round_integral_positive")) return unaryDecCtx(toint.d128_roundToIntegralTowardPositive_ctx, case, ctx, decOp(case), false);
+    if (eq(op, "round_integral_negative")) return unaryDecCtx(toint.d128_roundToIntegralTowardNegative_ctx, case, ctx, decOp(case), false);
+
+    if (eq(op, "quantize")) return binDecCtxPlain(lsm.d128_quantize_ctx, case, ctx);
+    if (eq(op, "divideint")) return binDecCtxPlain(divs.d128_divideInteger_ctx, case, ctx);
+    if (eq(op, "remainder")) return binDecCtxPlain(divs.d128_remainderTrunc_ctx, case, ctx);
+    if (eq(op, "remaindernear")) return binDecCtxPlain(divs.d128_remainderNear_ctx, case, ctx);
+
+    if (eq(op, "max")) return numberOp(mmx.d128_maximumNumber_ctx, case, ctx, true);
+    if (eq(op, "min")) return numberOp(mmx.d128_minimumNumber_ctx, case, ctx, false);
+    if (eq(op, "maxmag")) return numberOp(mmx.d128_maximumMagnitudeNumber_ctx, case, ctx, true);
+    if (eq(op, "minmag")) return numberOp(mmx.d128_minimumMagnitudeNumber_ctx, case, ctx, false);
+
+    if (eq(op, "comparetotal")) return intBin(tord.compareTotalOrder, case, ctx, true);
+    if (eq(op, "comparetotmag")) return intBin(tord.compareTotalOrderMag, case, ctx, true);
+
+    // Fixed-direction rounding handled above. min/max NaN-propagating (native).
+    if (eq(op, "minimum")) return binDecCtxPlain(mmx.d128_minimum_ctx, case, ctx);
+    if (eq(op, "maximum")) return binDecCtxPlain(mmx.d128_maximum_ctx, case, ctx);
+    if (eq(op, "minimummag")) return binDecCtxPlain(mmx.d128_minimumMagnitude_ctx, case, ctx);
+    if (eq(op, "maximummag")) return binDecCtxPlain(mmx.d128_maximumMagnitude_ctx, case, ctx);
+
+    // Unary class predicates → Bool, no ctx
+    if (eq(op, "isfinite")) return boolUnary(d.d128_isFinite, case, ctx);
+    if (eq(op, "isinf")) return boolUnary(d.d128_isINF, case, ctx);
+    if (eq(op, "isnan")) return boolUnary(d.d128_isNAN, case, ctx);
+    if (eq(op, "isnormal")) return boolUnary(d.d128_isNormal, case, ctx);
+    if (eq(op, "issignaling")) return boolUnary(d.d128_isSNAN, case, ctx);
+    if (eq(op, "issigned")) return boolUnary(d.d128_isNegative, case, ctx);
+    if (eq(op, "issubnormal")) return boolUnary(d.d128_isSubnormal, case, ctx);
+    if (eq(op, "iszero")) return boolUnary(d.d128_isZER, case, ctx);
+    if (eq(op, "isqnan")) return boolUnary(d.d128_isQNAN, case, ctx);
+
+    // Binary compare predicates → Bool, ctx
+    if (eq(op, "isequal")) return boolBin(cmp.d128_isEqual_ctx, case, ctx);
+    if (eq(op, "isnotequal")) return boolBin(cmp.d128_isNotEqual_ctx, case, ctx);
+    if (eq(op, "isgreater")) return boolBin(cmp.d128_isGreater_ctx, case, ctx);
+    if (eq(op, "isgreaterequal")) return boolBin(cmp.d128_isGreaterEqual_ctx, case, ctx);
+    if (eq(op, "isgreaterunordered")) return boolBin(cmp.d128_isGreaterUnordered_ctx, case, ctx);
+    if (eq(op, "isless")) return boolBin(cmp.d128_isLess_ctx, case, ctx);
+    if (eq(op, "islessequal")) return boolBin(cmp.d128_isLessEqual_ctx, case, ctx);
+    if (eq(op, "islessunordered")) return boolBin(cmp.d128_isLessUnordered_ctx, case, ctx);
+    if (eq(op, "isnotgreater")) return boolBin(cmp.d128_isNotGreater_ctx, case, ctx);
+    if (eq(op, "isnotless")) return boolBin(cmp.d128_isNotLess_ctx, case, ctx);
+    if (eq(op, "isordered")) return boolBin(cmp.d128_isOrdered_ctx, case, ctx);
+    if (eq(op, "isunordered")) return boolBin(cmp.d128_isUnordered_ctx, case, ctx);
+    if (eq(op, "sig_greater")) return boolBin(cmp.d128_isGreaterSignaling_ctx, case, ctx);
+    if (eq(op, "sig_greater_equal")) return boolBin(cmp.d128_isGreaterEqualSignaling_ctx, case, ctx);
+    if (eq(op, "sig_greater_unordered")) return boolBin(cmp.d128_isGreaterUnorderedSignaling_ctx, case, ctx);
+    if (eq(op, "sig_less")) return boolBin(cmp.d128_isLessSignaling_ctx, case, ctx);
+    if (eq(op, "sig_less_equal")) return boolBin(cmp.d128_isLessEqualSignaling_ctx, case, ctx);
+    if (eq(op, "sig_less_unordered")) return boolBin(cmp.d128_isLessUnorderedSignaling_ctx, case, ctx);
+    if (eq(op, "sig_not_greater")) return boolBin(cmp.d128_isNotGreaterSignaling_ctx, case, ctx);
+    if (eq(op, "sig_not_less")) return boolBin(cmp.d128_isNotLessSignaling_ctx, case, ctx);
+
+    if (eq(op, "totalorder")) {
+        const x = decodeOperand(case.operands[0], src, ctx);
+        const y = decodeOperand(case.operands[1], src, ctx);
+        return .{ .observed = .{ .Bool = tord.d128_isTotallyOrdered(x, y) }, .expected = .{ .Bool = eqStr(case.result, "1") }, .value_only = false };
+    }
+    if (eq(op, "totalordermag")) {
+        const x = decodeOperand(case.operands[0], src, ctx);
+        const y = decodeOperand(case.operands[1], src, ctx);
+        return .{ .observed = .{ .Bool = tord.d128_isTotallyOrderedMag(x, y) }, .expected = .{ .Bool = eqStr(case.result, "1") }, .value_only = false };
+    }
+
+    if (eq(op, "quantexp")) {
+        const x = decodeOperand(case.operands[0], src, ctx);
+        return .{ .observed = .{ .Int = lsm.d128_quantumInt_ctxnull(x, ctx) }, .expected = .{ .Int = intExpected(case) }, .value_only = false };
+    }
+    if (eq(op, "ieeeclass")) {
+        const x = decodeOperand(case.operands[0], src, ctx);
+        return .{ .observed = .{ .Int = d.d128_ieeeClass(x) }, .expected = .{ .Int = intExpected(case) }, .value_only = false };
+    }
+    if (eq(op, "to_int64_rnint")) return intConv(toint.d128_toInt64TiesToEven_ctxnull, case, ctx);
+    if (eq(op, "to_int64_rninta")) return intConv(toint.d128_toInt64TiesToAway_ctxnull, case, ctx);
+    if (eq(op, "to_int64_ceil")) return intConv(toint.d128_toInt64TowardPositive_ctxnull, case, ctx);
+    if (eq(op, "to_int64_floor")) return intConv(toint.d128_toInt64TowardNegative_ctxnull, case, ctx);
+    if (eq(op, "to_int64_int")) return intConv(toint.d128_toInt64TowardZero_ctxnull, case, ctx);
+    if (eq(op, "to_int64_xrnint")) return intConv(toint.d128_toInt64TiesToEvenSignalInexact_ctxnull, case, ctx);
+    if (eq(op, "to_int64_xrninta")) return intConv(toint.d128_toInt64TiesToAwaySignalInexact_ctxnull, case, ctx);
+    if (eq(op, "to_int64_xceil")) return intConv(toint.d128_toInt64TowardPositiveSignalInexact_ctxnull, case, ctx);
+    if (eq(op, "to_int64_xfloor")) return intConv(toint.d128_toInt64TowardNegativeSignalInexact_ctxnull, case, ctx);
+    if (eq(op, "to_int64_xint")) return intConv(toint.d128_toInt64TowardZeroSignalInexact_ctxnull, case, ctx);
+
+    if (eq(op, "samequantum")) {
+        const x = decodeOperand(case.operands[0], src, ctx);
+        const y = decodeOperand(case.operands[1], src, ctx);
+        return .{ .observed = .{ .Bool = lsm.d128_isSameQuantum(x, y) }, .expected = .{ .Bool = eqStr(case.result, "1") }, .value_only = true };
+    }
+
+    if (eq(op, "pow")) return binDecCtxPlain(powm.d128_pow_ctx, case, ctx);
+    if (eq(op, "pown")) return decIntArg(pownm.d128_pown_ctx, case, ctx);
+    if (eq(op, "rootn")) return decIntArg(rootnm.d128_rootn_ctx, case, ctx);
+    if (eq(op, "compound")) return decIntArg(compoundm.d128_compound_ctx, case, ctx);
+
+    return null;
+}
+
+// MARK: - Dispatch helpers
+
+inline fn eq(a: []const u8, comptime b: []const u8) bool {
+    return std.mem.eql(u8, a, b);
+}
+inline fn eqStr(a: []const u8, comptime b: []const u8) bool {
+    return std.mem.eql(u8, a, b);
+}
+
+fn unaryDec(comptime f: anytype, case: *const Case, ctx: *Context, expected: Val, value_only: bool) Dispatched {
+    const x = decodeOperand(case.operands[0], case.source, ctx);
+    return .{ .observed = .{ .Dec = f(x) }, .expected = expected, .value_only = value_only };
+}
+fn unaryDecCtx(comptime f: anytype, case: *const Case, ctx: *Context, expected: Val, value_only: bool) Dispatched {
+    const x = decodeOperand(case.operands[0], case.source, ctx);
+    return .{ .observed = .{ .Dec = f(x, ctx) }, .expected = expected, .value_only = value_only };
+}
+fn binDec(comptime f: anytype, case: *const Case, ctx: *Context, intel_rewrite: bool) Dispatched {
+    const x = decodeOperand(case.operands[0], case.source, ctx);
+    const y = decodeOperand(case.operands[1], case.source, ctx);
+    var exp = decodeExpectedDec(case.result, case.source);
+    if (intel_rewrite and case.source == .Intel) exp = intelNanBinary(x, y, exp);
+    return .{ .observed = .{ .Dec = f(x, y, ctx) }, .expected = .{ .Dec = exp }, .value_only = false };
+}
+fn binDecCtxPlain(comptime f: anytype, case: *const Case, ctx: *Context) Dispatched {
+    const x = decodeOperand(case.operands[0], case.source, ctx);
+    const y = decodeOperand(case.operands[1], case.source, ctx);
+    return .{ .observed = .{ .Dec = f(x, y, ctx) }, .expected = .{ .Dec = decodeExpectedDec(case.result, case.source) }, .value_only = false };
+}
+fn numberOp(comptime f: anytype, case: *const Case, ctx: *Context, is_max: bool) Dispatched {
+    const x = decodeOperand(case.operands[0], case.source, ctx);
+    const y = decodeOperand(case.operands[1], case.source, ctx);
+    var exp = decodeExpectedDec(case.result, case.source);
+    if (case.source == .Intel) {
+        exp = intelNanBinary(x, y, exp);
+        exp = intelNumber(x, y, exp, is_max);
+    }
+    return .{ .observed = .{ .Dec = f(x, y, ctx) }, .expected = .{ .Dec = exp }, .value_only = false };
+}
+fn strFmt(style: i64, case: *const Case, ctx: *Context) Dispatched {
+    const x = decodeOperand(case.operands[0], case.source, ctx);
+    var buf: [64]u8 = undefined;
+    const n = printm.d128_format(x, style, &buf);
+    // The observed string must outlive this call; dup into the failures arena
+    // only on mismatch — here just compare directly by copying into a fixed slot.
+    return .{ .observed = .{ .Str = dupGlobal(buf[0..@intCast(n)]) }, .expected = .{ .Str = case.result }, .value_only = false };
+}
+fn boolUnary(comptime f: anytype, case: *const Case, ctx: *Context) Dispatched {
+    const x = decodeOperand(case.operands[0], case.source, ctx);
+    return .{ .observed = .{ .Bool = f(x) }, .expected = .{ .Bool = eqStr(case.result, "1") }, .value_only = false };
+}
+fn boolBin(comptime f: anytype, case: *const Case, ctx: *Context) Dispatched {
+    const x = decodeOperand(case.operands[0], case.source, ctx);
+    const y = decodeOperand(case.operands[1], case.source, ctx);
+    return .{ .observed = .{ .Bool = f(x, y, ctx) }, .expected = .{ .Bool = eqStr(case.result, "1") }, .value_only = false };
+}
+fn intBin(comptime f: anytype, case: *const Case, ctx: *Context, value_only: bool) Dispatched {
+    const x = decodeOperand(case.operands[0], case.source, ctx);
+    const y = decodeOperand(case.operands[1], case.source, ctx);
+    return .{ .observed = .{ .Int = f(x, y) }, .expected = .{ .Int = intExpected(case) }, .value_only = value_only };
+}
+fn intConv(comptime f: anytype, case: *const Case, ctx: *Context) Dispatched {
+    const x = decodeOperand(case.operands[0], case.source, ctx);
+    return .{ .observed = .{ .Int = f(x, ctx) }, .expected = .{ .Int = intExpected(case) }, .value_only = false };
+}
+fn decIntArg(comptime f: anytype, case: *const Case, ctx: *Context) Dispatched {
+    const x = decodeOperand(case.operands[0], case.source, ctx);
+    const n = parseIntArg(case.operands[1]);
+    return .{ .observed = .{ .Dec = f(x, n, ctx) }, .expected = .{ .Dec = decodeExpectedDec(case.result, case.source) }, .value_only = false };
+}
+
+// A tiny global bump buffer for the transient formatted-string observed values
+// (compared immediately in reconcile; never needs to persist across cases).
+var strScratch: [128]u8 = undefined;
+fn dupGlobal(s: []const u8) []const u8 {
+    @memcpy(strScratch[0..s.len], s);
+    return strScratch[0..s.len];
+}
+
+// MARK: - Reconcile
+
+fn valueMatches(observed: Val, expected: Val, invalid: bool) bool {
+    if (invalid and observed == .Int and expected == .Int) {
+        const sentinel = struct {
+            fn f(v: i64) bool {
+                return (v == INT64_MIN) or (v == INT32_MIN);
+            }
+        }.f;
+        if (sentinel(observed.Int) and sentinel(expected.Int)) return true;
+    }
+    return observed.equals(expected);
+}
+
+const Reconciled = struct { pass: bool, detail: []const u8 };
+
+fn reconcilePlain(a: std.mem.Allocator, case: *const Case, observed: Val, expected: Val, value_only: bool, observed_flags: []const u8) Reconciled {
+    const invalid = std.mem.indexOfScalar(u8, observed_flags, 'i') != null;
+    const value_ok = valueMatches(observed, expected, invalid);
+    const check_flags = !(case.source == .Dectest and value_only);
+    const flags_ok = !check_flags or std.mem.eql(u8, observed_flags, case.expected_flags);
+    if (value_ok and flags_ok) return .{ .pass = true, .detail = "" };
+    return .{ .pass = false, .detail = std.fmt.allocPrint(a, "value obs: {s} exp: {s} ok={} | flags obs: '{s}' exp: '{s}' ok={} checked={}", .{ valStr(a, observed), valStr(a, expected), value_ok, observed_flags, case.expected_flags, flags_ok, check_flags }) catch "?" };
+}
+
+const TRAP_WRAP_BIAS: i64 = 9216;
+
+fn trapWrapDelta(case: *const Case, observed: D128, ctx: *Context) ?i64 {
+    const has = struct {
+        fn f(s: []const u8, c: u8) bool {
+            return std.mem.indexOfScalar(u8, s, c) != null;
+        }
+    }.f;
+    if (has(case.traps, 'o') and has(case.expected_flags, 'o') and ctx.isOverflow()) return TRAP_WRAP_BIAS;
+    if (has(case.traps, 'u') and has(case.expected_flags, 'u') and d.d128_isFinite(observed) and !d.d128_isNormal(observed)) return -TRAP_WRAP_BIAS;
+    return null;
+}
+
+fn reconcileFptest(a: std.mem.Allocator, case: *const Case, observed: Val, expected: Val, observed_flags: []const u8, ctx: *Context) Reconciled {
+    if (observed != .Dec or expected != .Dec) return .{ .pass = false, .detail = "fptest non-dec result" };
+    const obs = observed.Dec;
+    const exp = expected.Dec;
+
+    if (!std.mem.eql(u8, case.result, "#") and !d.d128_bitwiseEQ(obs, exp)) {
+        if (trapWrapDelta(case, obs, ctx)) |delta| {
+            var fl = Flags.new();
+            var uctx = Context.make(case.rounding, &fl);
+            _ = &uctx;
+            const unwrapped = lsm.d128_scaleB_ctxnull(exp, delta, &uctx);
+            if (d.d128_bitwiseEQ(unwrapped, obs)) return .{ .pass = true, .detail = "" };
+            return .{ .pass = false, .detail = a.dupe(u8, "trap-unwrap mismatch") catch "?" };
+        }
+        return .{ .pass = false, .detail = std.fmt.allocPrint(a, "value obs: {s} exp: {s}", .{ fmtDec(a, obs), fmtDec(a, exp) }) catch "?" };
+    }
+
+    // Flags, tininess `u` stripped from both sides.
+    if (std.mem.indexOfScalar(u8, observed_flags, 'u') != null and std.mem.indexOfScalar(u8, case.expected_flags, 'u') == null) {
+        return .{ .pass = false, .detail = a.dupe(u8, "reported underflow but fptest did not") catch "?" };
+    }
+    const exp_sin_u = filterOut(a, case.expected_flags, 'u');
+    const obs_sin_u = filterOut(a, observed_flags, 'u');
+    if (!std.mem.eql(u8, exp_sin_u, obs_sin_u)) {
+        return .{ .pass = false, .detail = std.fmt.allocPrint(a, "flags obs: '{s}' exp: '{s}' (u-stripped)", .{ observed_flags, case.expected_flags }) catch "?" };
+    }
+    return .{ .pass = true, .detail = "" };
+}
+
+fn filterOut(a: std.mem.Allocator, s: []const u8, drop: u8) []const u8 {
+    var buf = a.alloc(u8, s.len) catch @panic("oom");
+    var n: usize = 0;
+    for (s) |c| {
+        if (c != drop) {
+            buf[n] = c;
+            n += 1;
+        }
+    }
+    return buf[0..n];
+}
+
+// MARK: - Run loop
+
+pub const Outcome = struct {
+    passed: u64 = 0,
+    failed: u64 = 0,
+    skipped: u64 = 0,
+    unimplemented: u64 = 0,
+    failures: std.ArrayList([]const u8) = .empty,
+};
+
+const FAILURE_CAP: usize = 40;
+
+fn trimLine(s: []const u8) []const u8 {
+    return std.mem.trim(u8, s, " \t\r\n");
+}
+
+fn runCase(a: std.mem.Allocator, case: *const Case, out: *Outcome) void {
+    const t = trimLine(case.text);
+    const skipped = switch (case.source) {
+        .Dectest => contains(SKIP_LINES[0..], t),
+        .Intel => contains(INTEL_SKIP[0..], t),
+        .Fptest, .Native => false,
+    };
+    if (skipped) {
+        out.skipped += 1;
+        return;
+    }
+
+    var fl = Flags.new();
+    var ctx = Context.make(case.rounding, &fl);
+    const disp = dispatch(case, &ctx) orelse {
+        out.unimplemented += 1;
+        return;
+    };
+
+    var flagBuf: [8]u8 = undefined;
+    const nf = ctx.exceptionLetters(&flagBuf);
+    const observed_flags = flagBuf[0..nf];
+
+    const rec = switch (case.source) {
+        .Dectest, .Intel, .Native => reconcilePlain(a, case, disp.observed, disp.expected, disp.value_only, observed_flags),
+        .Fptest => reconcileFptest(a, case, disp.observed, disp.expected, observed_flags, &ctx),
+    };
+
+    if (rec.pass) {
+        out.passed += 1;
+    } else {
+        out.failed += 1;
+        if (out.failures.items.len < FAILURE_CAP) {
+            out.failures.append(a, std.fmt.allocPrint(a, "[{s}] {s}\n  {s}", .{ @tagName(case.source), case.text, rec.detail }) catch "?") catch {};
+        }
+    }
+}
+
+fn contains(list: []const []const u8, t: []const u8) bool {
+    for (list) |s| {
+        if (std.mem.eql(u8, s, t)) return true;
+    }
+    return false;
+}
+
+const CORPUS_DIR = "resources/rosetta";
+const MAX_FILE: usize = 32 * 1024 * 1024;
+const Io = std.Io;
+const Dir = std.Io.Dir;
+
+fn readFile(a: std.mem.Allocator, io: Io, path: []const u8) []const u8 {
+    return Dir.cwd().readFileAlloc(io, path, a, .limited(MAX_FILE)) catch |e| std.debug.panic("cannot read {s}: {s}", .{ path, @errorName(e) });
+}
+
+pub fn run_all(a: std.mem.Allocator) Outcome {
+    var threaded: std.Io.Threaded = .init(a, .{});
+    const io = threaded.io();
+
+    var out = Outcome{};
+    var cases = std.ArrayList(Case).empty;
+
+    // dectest
+    for (DECTEST_FILES) |file| {
+        const path = std.fmt.allocPrint(a, "{s}/dectest/{s}", .{ CORPUS_DIR, file }) catch @panic("oom");
+        parsers.parseDectest(a, readFile(a, io, path), &cases);
+    }
+    // fptest
+    for (parsers.FPTEST_FILES) |file| {
+        const path = std.fmt.allocPrint(a, "{s}/fptest/{s}", .{ CORPUS_DIR, file }) catch @panic("oom");
+        parsers.parseFptest(a, readFile(a, io, path), &cases);
+    }
+    // intel
+    {
+        const path = std.fmt.allocPrint(a, "{s}/intel/{s}", .{ CORPUS_DIR, parsers.INTEL_FILE }) catch @panic("oom");
+        parsers.parseIntel(a, readFile(a, io, path), &cases);
+    }
+    // native — every .txt, sorted
+    {
+        var names = std.ArrayList([]const u8).empty;
+        const dirpath = std.fmt.allocPrint(a, "{s}/native", .{CORPUS_DIR}) catch @panic("oom");
+        var dir = Dir.cwd().openDir(io, dirpath, .{ .iterate = true }) catch |e| std.debug.panic("native dir: {s}", .{@errorName(e)});
+        defer dir.close(io);
+        var it = dir.iterate();
+        while (it.next(io) catch null) |entry| {
+            if (entry.kind == .file and std.mem.endsWith(u8, entry.name, ".txt")) {
+                names.append(a, a.dupe(u8, entry.name) catch @panic("oom")) catch @panic("oom");
+            }
+        }
+        std.mem.sort([]const u8, names.items, {}, strLess);
+        for (names.items) |name| {
+            const path = std.fmt.allocPrint(a, "{s}/native/{s}", .{ CORPUS_DIR, name }) catch @panic("oom");
+            parsers.parseNative(a, readFile(a, io, path), &cases);
+        }
+    }
+
+    for (cases.items) |*case| {
+        runCase(a, case, &out);
+    }
+    return out;
+}
+
+fn strLess(_: void, x: []const u8, y: []const u8) bool {
+    return std.mem.lessThan(u8, x, y);
+}
+
+pub const DECTEST_FILES = [_][]const u8{
+    "_754_2019.dectest",       "decQuad.decTest",        "dqAbs.decTest",             "dqAdd.decTest",
+    "dqBase.decTest",          "dqCanonical.decTest",    "dqClass.decTest",           "dqCompare.decTest",
+    "dqCompareSig.decTest",    "dqCompareTotal.decTest", "dqCompareTotalMag.decTest", "dqCopy.decTest",
+    "dqCopyAbs.decTest",       "dqCopyNegate.decTest",   "dqCopySign.decTest",        "dqDivide.decTest",
+    "dqDivideInt.decTest",     "dqEncode.decTest",       "dqFMA.decTest",             "dqLogB.decTest",
+    "dqMax.decTest",           "dqMaxMag.decTest",       "dqMin.decTest",             "dqMinMag.decTest",
+    "dqMinus.decTest",         "dqMultiply.decTest",     "dqNextMinus.decTest",       "dqNextPlus.decTest",
+    "dqPlus.decTest",          "dqQuantize.decTest",     "dqReduce.decTest",          "dqRemainder.decTest",
+    "dqRemainderNear.decTest", "dqSameQuantum.decTest",  "dqScaleB.decTest",          "dqShift.decTest",
+    "dqSubtract.decTest",      "dqToIntegral.decTest",   "exp.decTest",               "ln.decTest",
+    "log10.decTest",
+};
+
+pub const SKIP_LINES = @import("skips.zig").DECTEST_SKIP;
+pub const INTEL_SKIP = @import("skips.zig").INTEL_SKIP;
+
+// MARK: - Test entry
+
+test "rosetta core gate (dectest+fptest+intel+native)" {
+    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+
+    const out = run_all(a);
+    const attempted = out.passed + out.failed;
+    std.debug.print("\nrosetta core: {d} passed, {d} failed, {d} skipped, {d} unimplemented (of {d} attempted)\n", .{ out.passed, out.failed, out.skipped, out.unimplemented, attempted });
+    if (out.failed != 0) {
+        for (out.failures.items) |f| std.debug.print("----\n{s}\n", .{f});
+        std.debug.print("{d} vectors failed\n", .{out.failed});
+        return error.RosettaFailures;
+    }
+    try std.testing.expect(out.passed >= 50000);
+}
