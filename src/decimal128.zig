@@ -58,4 +58,38 @@ test {
     // Core wave B — the D128 value type
     _ = @import("core/d128.zig");
     _ = @import("core/d128_non_computational.zig");
+    // Core wave C — DivPow10 dispatch
+    _ = @import("core/div_pow10.zig");
+    // Core wave D — Context, D38, Finalize, D38Finalize (the rounding heart)
+    _ = @import("core/context.zig");
+    _ = @import("core/d38.zig");
+    _ = @import("core/d38_finalize.zig");
+    _ = @import("core/finalize.zig");
+    // Core wave E — D38 arithmetic + U256Div/U256Sqrt
+    _ = @import("primitive/u256_div.zig");
+    _ = @import("core/u256_sqrt.zig");
+    _ = @import("core/d38_compare.zig");
+    _ = @import("core/d38_addsub.zig");
+    _ = @import("core/d38_div.zig");
+    _ = @import("core/d38_sqrt.zig");
+    _ = @import("core/d38_fma.zig");
+    _ = @import("core/d38_round_to_integral.zig");
+    // Core wave F — D128 arithmetic + IEEE compare
+    _ = @import("core/comparison754.zig");
+    _ = @import("core/bexp_minmax.zig");
+    _ = @import("core/d128_arith_compare.zig");
+    _ = @import("core/d128_arith_mul.zig");
+    _ = @import("core/d128_arith_addsub.zig");
+    // Core wave G — divide / fma / sqrt / parse
+    _ = @import("core/d128_constants.zig");
+    _ = @import("core/d128_arith_fma.zig");
+    _ = @import("core/d128_strip_trailing_zeros.zig");
+    _ = @import("core/d128_sqrt.zig");
+    _ = @import("core/d128_arith_div.zig");
+    _ = @import("core/d128_parse.zig");
+    // Core wave H — print + BID/DPD serde
+    _ = @import("core/integer_parse_print.zig");
+    _ = @import("core/d128_print.zig");
+    _ = @import("core/d128_serde_bid.zig");
+    _ = @import("core/d128_serde_dpd.zig");
 }
