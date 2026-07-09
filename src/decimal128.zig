@@ -92,4 +92,10 @@ test {
     _ = @import("core/d128_print.zig");
     _ = @import("core/d128_serde_bid.zig");
     _ = @import("core/d128_serde_dpd.zig");
+    // Core wave I — deferred required ops
+    _ = @import("core/d128_total_order.zig");
+    _ = @import("core/d128_to_integral.zig");
+    _ = @import("core/d128_logb_scaleb.zig");
+    _ = @import("core/d128_next_up_down.zig");
+    _ = @import("core/d128_min_max.zig");
 }
