@@ -24,4 +24,19 @@ pub fn build(b: *std.Build) void {
     const run_tests = b.addRunArtifact(tests);
     const test_step = b.step("test", "Run all in-file tests + Rosetta");
     test_step.dependOn(&run_tests.step);
+
+    // Comparison microbenchmark (BenchmarkMatrix.md taxonomy — SQ/NQ/OQ/FQ +
+    // mul/div). Fixed-input cross-port baseline vs the C reference; no
+    // same-language peer. Build ReleaseFast: `zig build bench -Doptimize=ReleaseFast`.
+    const bench_mod = b.createModule(.{
+        .root_source_file = b.path("bench/main.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    bench_mod.addImport("decimal128", mod);
+    bench_mod.link_libc = true; // clock_gettime
+    const bench_exe = b.addExecutable(.{ .name = "bench", .root_module = bench_mod });
+    const run_bench = b.addRunArtifact(bench_exe);
+    const bench_step = b.step("bench", "Run the comparison microbenchmark");
+    bench_step.dependOn(&run_bench.step);
 }
