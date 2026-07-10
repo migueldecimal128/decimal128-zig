@@ -164,7 +164,7 @@ pub fn main() void {
     var threaded: std.Io.Threaded = .init(a, .{});
     const io = threaded.io();
 
-    const profile = std.posix.getenv("SWEPT_PROFILE") orelse "P-gen";
+    const profile: []const u8 = if (std.c.getenv("SWEPT_PROFILE")) |p| std.mem.span(p) else "P-gen";
 
     const stdout = std.debug.print;
     stdout("== decimal128-zig swept (ns/op, _tte, 4096-avg {s}; min over reps) ==\n", .{profile});
