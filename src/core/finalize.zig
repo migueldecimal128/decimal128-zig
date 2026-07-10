@@ -325,7 +325,10 @@ fn finalizeFullWidth_256_ctxnull(sign: bool, qExpIn: i64, u256In: U256, residueI
 
     // Step 5: normalize to <= precision. 129+ bit values have >= 39 digits.
     verify(precisionTruncationNeeded >= 5, "");
-    const qr = div_pow10.div_256_pow10_q256res(u256In, precisionTruncationNeeded);
+    // The reduced coefficient is exactly 34 digits (asserted below) ⇒ fits 128 bits,
+    // so use the single-shot recipmul q128res (matches rust finalize.rs:489) instead of
+    // the multi-chunk Barrett q256res loop — the wide-mul (XP) hot path (was ~2× slower).
+    const qr = div_pow10.div_256_pow10_q128res(u256In, precisionTruncationNeeded);
     const totalResidue = residue.residueMerge(qr.residue, residueIn);
     const qExp = qExpIn + precisionTruncationNeeded;
     verify(calc.digitLen_int_128(qr.quotDw0, qr.quotDw1) == 34, "");
