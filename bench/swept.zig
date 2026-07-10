@@ -58,26 +58,32 @@ const Band = struct { xs: []D, ys: []D };
 // see decimal128-resources/swept/README.md). P-gen = all 12; P-fin folds add/sub
 // into the single realistic MIX stream and drops the >19-digit XP/XD; P-max keeps
 // only the wide-path bands.
-const BANDS_GEN = [_][]const u8{ "SQ", "NQ", "OQ", "FQ", "CP", "WP", "XP", "CD", "WD", "XD", "ET", "PT" };
+const BANDS_GEN = [_][]const u8{ "SQ", "NQ", "MQ", "OQ", "FQ", "CP", "WP", "XP", "CD", "WD", "XD", "ET", "PT" };
 const BANDS_FIN = [_][]const u8{ "MIX", "CP", "WP", "CD", "WD", "ET", "PT" };
 const BANDS_MAX = [_][]const u8{ "SQ", "OQ", "FQ", "XP", "XD" };
+// FMA is regime-based (3-operand self+lhs*rhs): FN (near ⇒ Barrett), FF (far ⇒ fits-128).
+const BANDS_FMA = [_][]const u8{ "FN", "FF" };
 
 fn profileBands(profile: []const u8) []const []const u8 {
     if (std.mem.eql(u8, profile, "P-gen")) return &BANDS_GEN;
     if (std.mem.eql(u8, profile, "P-fin")) return &BANDS_FIN;
     if (std.mem.eql(u8, profile, "P-max")) return &BANDS_MAX;
-    std.debug.panic("unknown SWEPT_PROFILE '{s}' (expect P-gen|P-fin|P-max)", .{profile});
+    if (std.mem.eql(u8, profile, "FMA")) return &BANDS_FMA;
+    std.debug.panic("unknown SWEPT_PROFILE '{s}' (expect P-gen|P-fin|P-max|FMA)", .{profile});
 }
 
 // A band's op category (BenchmarkMatrix.md): the alignment/MIX bands feed both
-// add and sub, CP/WP/XP feed mul, the rest feed div.
-const Cat = enum { addsub, mul, div };
+// add and sub, CP/WP/XP feed mul, FN/FF feed the ternary FMA, the rest feed div.
+const Cat = enum { addsub, mul, div, fma };
 fn bandCat(name: []const u8) Cat {
-    for ([_][]const u8{ "SQ", "NQ", "OQ", "FQ", "MIX" }) |b| {
+    for ([_][]const u8{ "SQ", "NQ", "MQ", "OQ", "FQ", "MIX" }) |b| {
         if (std.mem.eql(u8, b, name)) return .addsub;
     }
     for ([_][]const u8{ "CP", "WP", "XP" }) |b| {
         if (std.mem.eql(u8, b, name)) return .mul;
+    }
+    for ([_][]const u8{ "FN", "FF" }) |b| {
+        if (std.mem.eql(u8, b, name)) return .fma;
     }
     return .div;
 }
@@ -118,6 +124,79 @@ fn loadBand(a: std.mem.Allocator, io: Io, profile: []const u8, name: []const u8)
         idx += 1;
     }
     return .{ .xs = xs, .ys = ys };
+}
+
+const Band3 = struct { ss: []D, ls: []D, rs: []D };
+
+// Load one FMA band file (3 space-separated canonical strings per line: self lhs
+// rhs) into three exact-size arrays (two passes, as loadBand).
+fn loadBand3(a: std.mem.Allocator, io: Io, profile: []const u8, name: []const u8) Band3 {
+    const path = std.fmt.allocPrint(a, "resources/swept/{s}/{s}.txt", .{ profile, name }) catch @panic("oom");
+    const text = readFile(a, io, path);
+
+    var count: usize = 0;
+    var it = std.mem.splitScalar(u8, text, '\n');
+    while (it.next()) |raw| {
+        const line = std.mem.trim(u8, raw, " \r\t");
+        if (line.len == 0 or line[0] == '#') continue;
+        count += 1;
+    }
+
+    const ss = a.alloc(D, count) catch @panic("oom");
+    const ls = a.alloc(D, count) catch @panic("oom");
+    const rs = a.alloc(D, count) catch @panic("oom");
+    var idx: usize = 0;
+    it = std.mem.splitScalar(u8, text, '\n');
+    while (it.next()) |raw| {
+        const line = std.mem.trim(u8, raw, " \r\t");
+        if (line.len == 0 or line[0] == '#') continue;
+        var toks = std.mem.splitScalar(u8, line, ' ');
+        const s = toks.next() orelse std.debug.panic("{s}: missing self in {s}", .{ name, line });
+        const l = toks.next() orelse std.debug.panic("{s}: missing lhs in {s}", .{ name, line });
+        const r = toks.next() orelse std.debug.panic("{s}: missing rhs in {s}", .{ name, line });
+        ss[idx] = parse(s);
+        ls[idx] = parse(l);
+        rs[idx] = parse(r);
+        idx += 1;
+    }
+    return .{ .ss = ss, .ls = ls, .rs = rs };
+}
+
+// ns/op of the ternary FMA (self.addingProduct(lhs, rhs) = self + lhs*rhs) over
+// the whole band, same calibrate + min-over-reps as nsSwept.
+fn nsSweptFma(band: Band3) f64 {
+    const n = band.ss.len;
+    var sink: D = band.ss[0];
+
+    var t0 = nowNs();
+    {
+        var i: usize = 0;
+        while (i < n) : (i += 1) {
+            sink = band.ss[i].addingProduct(band.ls[i], band.rs[i]);
+            std.mem.doNotOptimizeAway(&sink);
+        }
+    }
+    const one_sweep = @max(nowNs() - t0, 1);
+    const passes: u64 = @max(1, 30_000_000 / one_sweep);
+
+    var best: f64 = std.math.floatMax(f64);
+    var r: usize = 0;
+    while (r < reps) : (r += 1) {
+        t0 = nowNs();
+        var p: u64 = 0;
+        while (p < passes) : (p += 1) {
+            var i: usize = 0;
+            while (i < n) : (i += 1) {
+                sink = band.ss[i].addingProduct(band.ls[i], band.rs[i]);
+                std.mem.doNotOptimizeAway(&sink);
+            }
+        }
+        const dt = nowNs() - t0;
+        std.mem.doNotOptimizeAway(&sink);
+        const v = @as(f64, @floatFromInt(dt)) / @as(f64, @floatFromInt(passes * n));
+        if (v < best) best = v;
+    }
+    return best;
 }
 
 // ns/op swept over the whole band. One warmup sweep sets the pass count targeting
@@ -173,6 +252,11 @@ pub fn main() void {
     // Each band's category fixes which op(s) it feeds; the alignment/MIX bands
     // feed both add and sub off one load.
     for (profileBands(profile)) |name| {
+        if (bandCat(name) == .fma) {
+            const b3 = loadBand3(a, io, profile, name);
+            stdout("fma  {s}    {d:6.2}\n", .{ name, nsSweptFma(b3) });
+            continue;
+        }
         const band = loadBand(a, io, profile, name);
         switch (bandCat(name)) {
             .addsub => {
@@ -181,6 +265,7 @@ pub fn main() void {
             },
             .mul => stdout("mul  {s}    {d:6.2}\n", .{ name, nsSwept(.mul, band) }),
             .div => stdout("div  {s}    {d:6.2}\n", .{ name, nsSwept(.div, band) }),
+            .fma => unreachable,
         }
     }
 }
