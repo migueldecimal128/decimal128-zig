@@ -39,4 +39,18 @@ pub fn build(b: *std.Build) void {
     const run_bench = b.addRunArtifact(bench_exe);
     const bench_step = b.step("bench", "Run the comparison microbenchmark");
     bench_step.dependOn(&run_bench.step);
+
+    // Swept microbenchmark (4096-input average per band over the shared
+    // decimal128-resources/swept corpus). `zig build swept -Doptimize=ReleaseFast`.
+    const swept_mod = b.createModule(.{
+        .root_source_file = b.path("bench/swept.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    swept_mod.addImport("decimal128", mod);
+    swept_mod.link_libc = true; // clock_gettime
+    const swept_exe = b.addExecutable(.{ .name = "swept", .root_module = swept_mod });
+    const run_swept = b.addRunArtifact(swept_exe);
+    const swept_step = b.step("swept", "Run the swept microbenchmark");
+    swept_step.dependOn(&run_swept.step);
 }
