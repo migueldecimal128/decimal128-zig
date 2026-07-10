@@ -86,6 +86,49 @@ fn ns(op: Op, a: D, b: D) f64 {
     return best;
 }
 
+// ns/op of the ternary FMA `s.addingProduct(l, r)` (self=addend); mirrors `ns`
+// exactly (adaptive ~30 ms, min over reps) but black-boxes the addend each iter.
+fn nsFma(s: D, l: D, r: D) f64 {
+    var sink: D = s;
+
+    // calibrate: grow until a measured pass exceeds ~2 ms.
+    var calib: u64 = 1024;
+    var per_op: f64 = 1.0;
+    while (calib <= 100_000_000) : (calib *= 8) {
+        var sv = s;
+        const t0 = nowNs();
+        var i: u64 = 0;
+        while (i < calib) : (i += 1) {
+            std.mem.doNotOptimizeAway(&sv);
+            sink = sv.addingProduct(l, r);
+        }
+        const dt = nowNs() - t0;
+        std.mem.doNotOptimizeAway(&sink);
+        if (dt > 2_000_000) {
+            per_op = @as(f64, @floatFromInt(dt)) / @as(f64, @floatFromInt(calib));
+            break;
+        }
+    }
+
+    const iters: u64 = @max(10_000, @as(u64, @intFromFloat(30_000_000.0 / @max(per_op, 0.05))));
+    var best: f64 = std.math.floatMax(f64);
+    var r_i: usize = 0;
+    while (r_i < reps) : (r_i += 1) {
+        var sv = s;
+        const t0 = nowNs();
+        var i: u64 = 0;
+        while (i < iters) : (i += 1) {
+            std.mem.doNotOptimizeAway(&sv);
+            sink = sv.addingProduct(l, r);
+        }
+        const dt = nowNs() - t0;
+        std.mem.doNotOptimizeAway(&sink);
+        const v = @as(f64, @floatFromInt(dt)) / @as(f64, @floatFromInt(iters));
+        if (v < best) best = v;
+    }
+    return best;
+}
+
 const Case = struct { label: []const u8, a: []const u8, b: []const u8, op: Op };
 
 // Fixed operands per band — the SAME literals as the Go/Rust/Swift harnesses.
@@ -119,4 +162,12 @@ pub fn main() void {
         const v = ns(c.op, a, b);
         stdout("{s}  {d:6.2}\n", .{ c.label, v });
     }
+
+    // Ternary FMA sweep: self = addend, product = lhs*rhs (self.addingProduct(lhs,rhs)).
+    const fma_gen = nsFma(parse("2.5"), parse(A34), parse(B34));
+    stdout("{s}  {d:6.2}\n", .{ "fma gen  ", fma_gen });
+    const fma_wide = nsFma(parse("1E20"), parse(A34), parse(B34));
+    stdout("{s}  {d:6.2}\n", .{ "fma wide ", fma_wide });
+    const fma_near = nsFma(parse(A34), parse("12345.678"), parse("9876.54321"));
+    stdout("{s}  {d:6.2}\n", .{ "fma near ", fma_near });
 }
