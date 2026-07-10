@@ -101,6 +101,12 @@ pub fn div_256_pow10_checked_q256res(x: U256, pow10: i64) Quot256Residue {
     }
     const digitLen = calc.digitLen_int_256(x.dw0(), x.dw1(), x.dw2(), x.dw3());
     if (pow10 < digitLen) {
+        // Fast path: when the quotient fits 128 bits, use the single-shot
+        // recipmul kernel and widen to Quot256Residue with a zero high half.
+        if (digitLen - pow10 <= 34) {
+            const qr = div_256_pow10_q128res(x, pow10);
+            return Quot256Residue.new(qr.quotDw0, qr.quotDw1, 0, 0, qr.residue);
+        }
         return div_256_pow10_q256res(x, pow10);
     }
     var res: Residue = undefined;
