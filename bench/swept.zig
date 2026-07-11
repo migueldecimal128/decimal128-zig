@@ -238,33 +238,51 @@ fn nsSwept(op: Op, band: Band) f64 {
     return best;
 }
 
+// Emit one store row. With SWEPT_JSONL set, a `results.zig.jsonl`-shaped JSON line
+// (the op-benchmark store ingests it directly); otherwise the readable human row.
+// zig is d128-only (no decimal peer).
+fn emit(jsonl: bool, run: []const u8, op: []const u8, cat: []const u8, profile: []const u8, ns: f64) void {
+    if (jsonl) {
+        std.debug.print(
+            "{{\"lang\":\"zig\",\"impl\":\"d128\",\"op\":\"{s}\",\"cat\":\"{s}\",\"profile\":\"{s}\"," ++
+                "\"arch\":\"arm64\",\"mode\":\"thru\",\"ns\":{d:.2},\"run\":\"{s}\"}}\n",
+            .{ op, cat, profile, ns, run },
+        );
+    } else {
+        std.debug.print("{s}  {s:<4} {d:6.2}\n", .{ op, cat, ns });
+    }
+}
+
 pub fn main() void {
     const a = std.heap.page_allocator;
     var threaded: std.Io.Threaded = .init(a, .{});
     const io = threaded.io();
 
     const profile: []const u8 = if (std.c.getenv("SWEPT_PROFILE")) |p| std.mem.span(p) else "P-gen";
+    const jsonl = std.c.getenv("SWEPT_JSONL") != null;
+    const run: []const u8 = if (std.c.getenv("SWEPT_RUN")) |p| std.mem.span(p) else "Rzgsw2";
 
-    const stdout = std.debug.print;
-    stdout("== decimal128-zig swept (ns/op, _tte, 4096-avg {s}; min over reps) ==\n", .{profile});
-    stdout("op   band     ns/op\n", .{});
+    if (!jsonl) {
+        std.debug.print("== decimal128-zig swept (ns/op, _tte, 4096-avg {s}; min over reps) ==\n", .{profile});
+        std.debug.print("op   band     ns/op\n", .{});
+    }
 
     // Each band's category fixes which op(s) it feeds; the alignment/MIX bands
     // feed both add and sub off one load.
     for (profileBands(profile)) |name| {
         if (bandCat(name) == .fma) {
             const b3 = loadBand3(a, io, profile, name);
-            stdout("fma  {s}    {d:6.2}\n", .{ name, nsSweptFma(b3) });
+            emit(jsonl, run, "fma", name, profile, nsSweptFma(b3));
             continue;
         }
         const band = loadBand(a, io, profile, name);
         switch (bandCat(name)) {
             .addsub => {
-                stdout("add  {s}    {d:6.2}\n", .{ name, nsSwept(.add, band) });
-                stdout("sub  {s}    {d:6.2}\n", .{ name, nsSwept(.sub, band) });
+                emit(jsonl, run, "add", name, profile, nsSwept(.add, band));
+                emit(jsonl, run, "sub", name, profile, nsSwept(.sub, band));
             },
-            .mul => stdout("mul  {s}    {d:6.2}\n", .{ name, nsSwept(.mul, band) }),
-            .div => stdout("div  {s}    {d:6.2}\n", .{ name, nsSwept(.div, band) }),
+            .mul => emit(jsonl, run, "mul", name, profile, nsSwept(.mul, band)),
+            .div => emit(jsonl, run, "div", name, profile, nsSwept(.div, band)),
             .fma => unreachable,
         }
     }
