@@ -61,7 +61,7 @@ pub fn d128_sqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 
 }
 
 pub fn d128_sqrt_tte(x: D128) D128 {
-    return d128_sqrt_rnd_ctxnull(x, Round.TIES_TO_EVEN, null);
+    return d128_sqrt_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
 }
 pub fn d128_sqrt_rnd(x: D128, rnd: Round) D128 {
     return d128_sqrt_rnd_ctxnull(x, rnd, null);

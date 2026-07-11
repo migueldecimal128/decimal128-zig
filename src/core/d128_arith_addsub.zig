@@ -30,7 +30,7 @@ inline fn imax(a: i64, b: i64) i64 {
     return if (a > b) a else b;
 }
 inline fn isTowardNeg(rounding: Round) bool {
-    return rounding.code == Round.TOWARD_NEGATIVE.code;
+    return rounding.code == Round.ROUND_TOWARD_NEGATIVE.code;
 }
 
 // MARK: - Add
@@ -61,7 +61,7 @@ pub fn d128_add_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Contex
 }
 
 pub fn d128_add_tte(x: D128, y: D128) D128 {
-    return d128_add_rnd_ctxnull(x, y, Round.TIES_TO_EVEN, null);
+    return d128_add_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
 }
 pub fn d128_add_rnd(x: D128, y: D128, rnd: Round) D128 {
     return d128_add_rnd_ctxnull(x, y, rnd, null);
@@ -132,7 +132,7 @@ pub fn d128_subtract_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*C
 }
 
 pub fn d128_subtract_tte(x: D128, y: D128) D128 {
-    return d128_subtract_rnd_ctxnull(x, y, Round.TIES_TO_EVEN, null);
+    return d128_subtract_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
 }
 pub fn d128_subtract_rnd(x: D128, y: D128, rnd: Round) D128 {
     return d128_subtract_rnd_ctxnull(x, y, rnd, null);

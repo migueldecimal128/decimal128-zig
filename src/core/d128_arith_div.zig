@@ -137,7 +137,7 @@ pub fn d128_divide_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Con
 }
 
 pub fn d128_divide_tte(x: D128, y: D128) D128 {
-    return d128_divide_rnd_ctxnull(x, y, Round.TIES_TO_EVEN, null);
+    return d128_divide_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
 }
 pub fn d128_divide_rnd(x: D128, y: D128, rnd: Round) D128 {
     return d128_divide_rnd_ctxnull(x, y, rnd, null);
@@ -149,7 +149,7 @@ pub fn d128_divide_ctx(x: D128, y: D128, ctx: *Context) D128 {
 // MARK: - divideInteger
 
 fn divIntFnzFnz_rnd_ctx(x: D128, y: D128, ctxnull: ?*Context) D128 {
-    const q1 = d128_divide_rnd_ctxnull(x, y, Round.TOWARD_ZERO, null); // quiet
+    const q1 = d128_divide_rnd_ctxnull(x, y, Round.ROUND_TOWARD_ZERO, null); // quiet
     verify(d.d128_isFIN(q1), "");
     const q2 = toint.d128_roundToIntegralTowardZeroSignalInexact_ctxnull(q1, null);
     verify(d.d128_isFIN(q2), "");
@@ -213,7 +213,7 @@ const RemTrunc = struct { r: D128, truncIsOdd: bool };
 fn remTruncFnzFnz(x: D128, y: D128, ctxnull: ?*Context) RemTrunc {
     // Scratch context: toward-zero rounding, isolated flags.
     var fl = Flags.new();
-    var truncCtx = Context.make(Round.TOWARD_ZERO, &fl);
+    var truncCtx = Context.make(Round.ROUND_TOWARD_ZERO, &fl);
 
     const n1 = d128_divide_ctx(x, y, &truncCtx);
 
@@ -270,7 +270,7 @@ fn remainderNearFnzFnz(x: D128, y: D128, ctxnull: ?*Context) D128 {
     if (d.d128_isZER(r1)) return r1;
 
     var fl = Flags.new();
-    var truncCtx = Context.make(Round.TOWARD_ZERO, &fl);
+    var truncCtx = Context.make(Round.ROUND_TOWARD_ZERO, &fl);
     const r2 = if (d.d128_signFlag(r1)) addsub.d128_add_ctx(r1, y, &truncCtx) else addsub.d128_subtract_ctx(r1, y, &truncCtx);
 
     const cmp = cmpMagFnzFnz(r1, r2);

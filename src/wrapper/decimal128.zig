@@ -295,7 +295,7 @@ pub const Decimal128 = struct {
     /// This value rounded to an integral (no fractional digits), ties-to-even,
     /// quiet — raises no flags.
     pub fn rounded(self: Decimal128) Decimal128 {
-        return .{ .core = core.d128_roundToIntegral_rnd(self.core, Round.TIES_TO_EVEN) };
+        return .{ .core = core.d128_roundToIntegral_rnd(self.core, Round.ROUND_TIES_TO_EVEN) };
     }
     /// The least representable value greater than this one (IEEE `nextUp`).
     pub fn nextUp(self: Decimal128) Decimal128 {

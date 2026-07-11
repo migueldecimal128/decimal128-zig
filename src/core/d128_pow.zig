@@ -148,7 +148,7 @@ pub fn d128_pow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Contex
 }
 
 pub fn d128_pow_tte(x: D128, y: D128) D128 {
-    return d128_pow_rnd_ctxnull(x, y, Round.TIES_TO_EVEN, null);
+    return d128_pow_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
 }
 pub fn d128_pow_rnd(x: D128, y: D128, rnd: Round) D128 {
     return d128_pow_rnd_ctxnull(x, y, rnd, null);

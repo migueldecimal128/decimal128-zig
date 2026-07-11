@@ -40,7 +40,7 @@ pub fn d128_scaleB_ctxnull(x: D128, pow10Delta: i64, ctxnull: ?*Context) D128 {
     if (d.d128_isFIN(x)) {
         const pow10DeltaCapped = imax(imin(pow10Delta, 100000), -100000);
         const qNew = d.d128_qExp(x) + pow10DeltaCapped;
-        const rounding: Round = if (ctxnull) |c| c.round else Round.TIES_TO_EVEN;
+        const rounding: Round = if (ctxnull) |c| c.round else Round.ROUND_TIES_TO_EVEN;
         return finalize.finalize_128_ctxnull(d.d128_signFlag(x), qNew, d.d128_u128(x), residue.RESIDUE_EXACT, rounding, ctxnull);
     }
     if (d.d128_isINF(x)) {
@@ -68,7 +68,7 @@ pub fn d128_quantumInt_ctxnull(x: D128, ctxnull: ?*Context) i64 {
 }
 
 pub fn d128_quantize_tte(x: D128, y: D128) D128 {
-    return d128_quantize_rnd_ctxnull(x, y, Round.TIES_TO_EVEN, null);
+    return d128_quantize_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
 }
 pub fn d128_quantize_rnd(x: D128, y: D128, rnd: Round) D128 {
     return d128_quantize_rnd_ctxnull(x, y, rnd, null);

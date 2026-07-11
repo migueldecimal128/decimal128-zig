@@ -51,7 +51,7 @@ pub fn d128_multiply_tte(x: D128, y: D128) D128 {
             return D128.from_sign_qexp_coeff(prodSignFlag, prodQExp, prod);
         }
     }
-    return d128_multiply_rnd_ctxnull(x, y, Round.TIES_TO_EVEN, null);
+    return d128_multiply_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
 }
 
 pub fn d128_multiply_rnd(x: D128, y: D128, rnd: Round) D128 {
@@ -76,7 +76,7 @@ pub fn d128_square_tte(x: D128) D128 {
             return D128.from_sign_qexp_coeff(false, prodQExp, prod); // a square is non-negative
         }
     }
-    return d128_multiply_rnd_ctxnull(x, x, Round.TIES_TO_EVEN, null);
+    return d128_multiply_rnd_ctxnull(x, x, Round.ROUND_TIES_TO_EVEN, null);
 }
 
 pub fn d128_square_rnd(x: D128, rnd: Round) D128 {

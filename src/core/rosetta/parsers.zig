@@ -30,11 +30,11 @@ fn eqIgnoreCaseLetters(a: []const u8, comptime b: []const u8) bool {
 const Env = struct { precision: i64, rounding: ?Round };
 
 fn roundingFromName(name: []const u8) ?Round {
-    if (std.mem.eql(u8, name, "half_even")) return Round.TIES_TO_EVEN;
-    if (std.mem.eql(u8, name, "half_up")) return Round.TIES_TO_AWAY;
-    if (std.mem.eql(u8, name, "ceiling")) return Round.TOWARD_POSITIVE;
-    if (std.mem.eql(u8, name, "floor")) return Round.TOWARD_NEGATIVE;
-    if (std.mem.eql(u8, name, "down")) return Round.TOWARD_ZERO;
+    if (std.mem.eql(u8, name, "half_even")) return Round.ROUND_TIES_TO_EVEN;
+    if (std.mem.eql(u8, name, "half_up")) return Round.ROUND_TIES_TO_AWAY;
+    if (std.mem.eql(u8, name, "ceiling")) return Round.ROUND_TOWARD_POSITIVE;
+    if (std.mem.eql(u8, name, "floor")) return Round.ROUND_TOWARD_NEGATIVE;
+    if (std.mem.eql(u8, name, "down")) return Round.ROUND_TOWARD_ZERO;
     return null; // up / 05up / half_down / unknown
 }
 
@@ -166,7 +166,7 @@ fn extractOperands(a: std.mem.Allocator, text: []const u8, max: usize, out: [][]
 }
 
 pub fn parseDectest(a: std.mem.Allocator, input: []const u8, list: *List) void {
-    var env = Env{ .precision = 34, .rounding = Round.TIES_TO_EVEN };
+    var env = Env{ .precision = 34, .rounding = Round.ROUND_TIES_TO_EVEN };
     var lines = std.mem.splitScalar(u8, input, '\n');
     while (lines.next()) |line| {
         const raw = trim(stripComment(line));
@@ -257,11 +257,11 @@ fn fpOperation(symbol: []const u8) ?[]const u8 {
     return null;
 }
 fn fpRounding(r: []const u8) Round {
-    if (std.mem.eql(u8, r, "=0")) return Round.TIES_TO_EVEN;
-    if (std.mem.eql(u8, r, "=^")) return Round.TIES_TO_AWAY;
-    if (std.mem.eql(u8, r, ">")) return Round.TOWARD_POSITIVE;
-    if (std.mem.eql(u8, r, "<")) return Round.TOWARD_NEGATIVE;
-    if (std.mem.eql(u8, r, "0")) return Round.TOWARD_ZERO;
+    if (std.mem.eql(u8, r, "=0")) return Round.ROUND_TIES_TO_EVEN;
+    if (std.mem.eql(u8, r, "=^")) return Round.ROUND_TIES_TO_AWAY;
+    if (std.mem.eql(u8, r, ">")) return Round.ROUND_TOWARD_POSITIVE;
+    if (std.mem.eql(u8, r, "<")) return Round.ROUND_TOWARD_NEGATIVE;
+    if (std.mem.eql(u8, r, "0")) return Round.ROUND_TOWARD_ZERO;
     @panic("unknown fptest rounding");
 }
 fn isTrappedException(s: []const u8) bool {
@@ -371,11 +371,11 @@ fn intelOperation(func: []const u8) ?[]const u8 {
 
 fn intelRounding(code: i64) Round {
     return switch (code) {
-        0 => Round.TIES_TO_EVEN,
-        1 => Round.TOWARD_NEGATIVE,
-        2 => Round.TOWARD_POSITIVE,
-        3 => Round.TOWARD_ZERO,
-        4 => Round.TIES_TO_AWAY,
+        0 => Round.ROUND_TIES_TO_EVEN,
+        1 => Round.ROUND_TOWARD_NEGATIVE,
+        2 => Round.ROUND_TOWARD_POSITIVE,
+        3 => Round.ROUND_TOWARD_ZERO,
+        4 => Round.ROUND_TIES_TO_AWAY,
         else => @panic("bad Intel rounding code"),
     };
 }
@@ -497,11 +497,11 @@ fn nativeOperation(name: []const u8) ?[]const u8 {
 }
 
 fn nativeRounding(name: []const u8) Round {
-    if (std.mem.eql(u8, name, "TIES_TO_EVEN")) return Round.TIES_TO_EVEN;
-    if (std.mem.eql(u8, name, "TIES_TO_AWAY")) return Round.TIES_TO_AWAY;
-    if (std.mem.eql(u8, name, "TOWARD_ZERO")) return Round.TOWARD_ZERO;
-    if (std.mem.eql(u8, name, "TOWARD_POSITIVE")) return Round.TOWARD_POSITIVE;
-    if (std.mem.eql(u8, name, "TOWARD_NEGATIVE")) return Round.TOWARD_NEGATIVE;
+    if (std.mem.eql(u8, name, "TIES_TO_EVEN")) return Round.ROUND_TIES_TO_EVEN;
+    if (std.mem.eql(u8, name, "TIES_TO_AWAY")) return Round.ROUND_TIES_TO_AWAY;
+    if (std.mem.eql(u8, name, "TOWARD_ZERO")) return Round.ROUND_TOWARD_ZERO;
+    if (std.mem.eql(u8, name, "TOWARD_POSITIVE")) return Round.ROUND_TOWARD_POSITIVE;
+    if (std.mem.eql(u8, name, "TOWARD_NEGATIVE")) return Round.ROUND_TOWARD_NEGATIVE;
     @panic("native: unknown rounding name");
 }
 

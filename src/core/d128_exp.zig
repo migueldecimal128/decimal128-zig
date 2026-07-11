@@ -122,7 +122,7 @@ pub fn d128_exp_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     return expDispatch(x, false, rounding, ctxnull);
 }
 pub fn d128_exp_tte(x: D128) D128 {
-    return d128_exp_rnd_ctxnull(x, Round.TIES_TO_EVEN, null);
+    return d128_exp_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
 }
 pub fn d128_exp_rnd(x: D128, rnd: Round) D128 {
     return d128_exp_rnd_ctxnull(x, rnd, null);
@@ -135,7 +135,7 @@ pub fn d128_exp10_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128
     return expDispatch(x, true, rounding, ctxnull);
 }
 pub fn d128_exp10_tte(x: D128) D128 {
-    return d128_exp10_rnd_ctxnull(x, Round.TIES_TO_EVEN, null);
+    return d128_exp10_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
 }
 pub fn d128_exp10_rnd(x: D128, rnd: Round) D128 {
     return d128_exp10_rnd_ctxnull(x, rnd, null);

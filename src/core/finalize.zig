@@ -57,7 +57,7 @@ pub fn finalize_128_quiet(sign: bool, qExpIn: i64, coeffIn: U128, residueIn: Res
     if (arith.isZero_bool_128(coeffIn.dw0(), coeffIn.dw1())) {
         return finalizeZero_quiet(sign, qExpIn, residueIn);
     }
-    return finalize_128_nonTrivial_ctxnull(sign, qExpIn, coeffIn, residueIn, Round.TIES_TO_EVEN, null);
+    return finalize_128_nonTrivial_ctxnull(sign, qExpIn, coeffIn, residueIn, Round.ROUND_TIES_TO_EVEN, null);
 }
 
 pub fn finalizeAddSubFnz_128_ctxnull(sign: bool, qExpIn: i64, coeff: U128, residueIn: Residue, rounding: Round, ctxnull: ?*Context) D128 {
@@ -292,7 +292,7 @@ fn finalizeZero_quiet(sign: bool, qExp: i64, res: Residue) D128 {
     if (qExp >= -6176) {
         return D128.from_sign_qexp_coeff(sign, qExp, u128_one());
     }
-    return finalizeUnderflowRegion_128_ctxnull(sign, qExp, u128_one(), res, Round.TIES_TO_EVEN, null);
+    return finalizeUnderflowRegion_128_ctxnull(sign, qExp, u128_one(), res, Round.ROUND_TIES_TO_EVEN, null);
 }
 
 pub fn maxFiniteMagnitude(sign: bool) D128 {
@@ -374,7 +374,7 @@ test "precision trim rounds half-even and signals inexact" {
     var ctx = Context.ieee754(&sink);
     // 35-digit coefficient (10^34 + 5) with EXACT residue: trim one digit.
     const c = U128{ .v = std.math.pow(u128, 10, 34) + 5 };
-    const d = finalize_128_ctxnull(false, 0, c, residue.RESIDUE_EXACT, Round.TIES_TO_EVEN, &ctx);
+    const d = finalize_128_ctxnull(false, 0, c, residue.RESIDUE_EXACT, Round.ROUND_TIES_TO_EVEN, &ctx);
     // 100000000000000000000000000000000005 / 10 = ...0000 rem 5 (half) → even → down.
     try expect(eq(d, false, 1, std.math.pow(u128, 10, 33)));
     try expect(ctx.isSet(.INEXACT));
@@ -384,7 +384,7 @@ test "overflow saturates to infinity under ties-to-even" {
     var sink = Flags.new();
     var ctx = Context.ieee754(&sink);
     const c = U128{ .v = 1 };
-    const d = finalize_128_ctxnull(false, 6200, c, residue.RESIDUE_EXACT, Round.TIES_TO_EVEN, &ctx);
+    const d = finalize_128_ctxnull(false, 6200, c, residue.RESIDUE_EXACT, Round.ROUND_TIES_TO_EVEN, &ctx);
     // qExp 6200 with 1 digit: excess 89, digitLen+excess = 90 > 34 → overflow.
     try expect(d128mod.d128_isINF(d) and !d128mod.d128_isNegative(d));
     try expect(ctx.isSet(.OVERFLOW) and ctx.isSet(.INEXACT));
@@ -394,7 +394,7 @@ test "clamping keeps value equal without signaling" {
     var sink = Flags.new();
     var ctx = Context.ieee754(&sink);
     // 5 at qExp 6115: excess 4, fits (1+4 <= 34) → clamp to 50000e6111.
-    const d = finalize_128_ctxnull(false, 6115, U128{ .v = 5 }, residue.RESIDUE_EXACT, Round.TIES_TO_EVEN, &ctx);
+    const d = finalize_128_ctxnull(false, 6115, U128{ .v = 5 }, residue.RESIDUE_EXACT, Round.ROUND_TIES_TO_EVEN, &ctx);
     try expect(eq(d, false, 6111, 50000));
     try expect(!ctx.isSet(.INEXACT) and !ctx.isSet(.OVERFLOW));
 }
@@ -403,7 +403,7 @@ test "underflow to subnormal signals underflow+inexact" {
     var sink = Flags.new();
     var ctx = Context.ieee754(&sink);
     // 7 at qExp -6180: below min exponent by 4; digitLen 1 < 4 → fully swamped.
-    const d = finalize_128_ctxnull(false, -6180, U128{ .v = 7 }, residue.RESIDUE_LT_HALF, Round.TIES_TO_EVEN, &ctx);
+    const d = finalize_128_ctxnull(false, -6180, U128{ .v = 7 }, residue.RESIDUE_LT_HALF, Round.ROUND_TIES_TO_EVEN, &ctx);
     try expect(d128mod.d128_isZER(d)); // rounds to zero (7e-6180 tiny, ties-to-even down)
     try expect(ctx.isSet(.UNDERFLOW) and ctx.isSet(.INEXACT));
 }
@@ -419,7 +419,7 @@ test "finalize_256 reduces a wide product" {
         @bitCast(@as(u64, @truncate(x))),
         @bitCast(@as(u64, @truncate(x >> 64))),
     );
-    const d = finalize_256_ctxnull(false, 0, p, residue.RESIDUE_EXACT, Round.TIES_TO_EVEN, &ctx);
+    const d = finalize_256_ctxnull(false, 0, p, residue.RESIDUE_EXACT, Round.ROUND_TIES_TO_EVEN, &ctx);
     // 10^40 trimmed to 34 digits = 10^33, qExp = 40-33 = 7, exact (no flag).
     try expect(eq(d, false, 7, std.math.pow(u128, 10, 33)));
     try expect(!ctx.isSet(.INEXACT));

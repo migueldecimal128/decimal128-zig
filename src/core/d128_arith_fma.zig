@@ -29,7 +29,7 @@ inline fn imax(a: i64, b: i64) i64 {
     return if (a > b) a else b;
 }
 inline fn isTowardNeg(rounding: Round) bool {
-    return rounding.code == Round.TOWARD_NEGATIVE.code;
+    return rounding.code == Round.ROUND_TOWARD_NEGATIVE.code;
 }
 
 pub fn d128_fma_rnd_ctxnull(x: D128, y: D128, av: D128, rounding: Round, ctxnull: ?*Context) D128 {
@@ -45,7 +45,7 @@ pub fn d128_fma_rnd_ctxnull(x: D128, y: D128, av: D128, rounding: Round, ctxnull
 }
 
 pub fn d128_fma_tte(x: D128, y: D128, av: D128) D128 {
-    return d128_fma_rnd_ctxnull(x, y, av, Round.TIES_TO_EVEN, null);
+    return d128_fma_rnd_ctxnull(x, y, av, Round.ROUND_TIES_TO_EVEN, null);
 }
 pub fn d128_fma_rnd(x: D128, y: D128, av: D128, rnd: Round) D128 {
     return d128_fma_rnd_ctxnull(x, y, av, rnd, null);

@@ -127,7 +127,7 @@ fn decodeExpectedDec(s: []const u8, source: Source) D128 {
         .Dectest => blk: {
             if (s.len > 0 and s[0] == '#') break :blk dpdm.d128_from_dpd128(cse.dpd128ParseDecTestHex(s) orelse @panic("DPD exp"));
             var fl = Flags.new();
-            var throwaway = Context.make(Round.TIES_TO_EVEN, &fl);
+            var throwaway = Context.make(Round.ROUND_TIES_TO_EVEN, &fl);
             break :blk parseOrNaNctx(s, &throwaway);
         },
         .Fptest => decodeFptest(s),

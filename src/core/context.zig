@@ -28,7 +28,7 @@ pub const Context = struct {
 
     /// IEEE 754 default context: tiesToEven over the given sink.
     pub inline fn ieee754(flags: *Flags) Context {
-        return Context.make(Round.TIES_TO_EVEN, flags);
+        return Context.make(Round.ROUND_TIES_TO_EVEN, flags);
     }
 
     /// A derived context with a new rounding direction, sharing this sink.
@@ -56,7 +56,7 @@ pub const Context = struct {
 };
 
 pub inline fn isRoundTowardNegative(ctx: *const Context) bool {
-    return ctx.round.code == Round.TOWARD_NEGATIVE.code;
+    return ctx.round.code == Round.ROUND_TOWARD_NEGATIVE.code;
 }
 
 pub inline fn isRoundTowardNegative_quiet() bool {
@@ -176,7 +176,7 @@ test "context threads flags through a shared sink" {
     try expect(ctx.isSet(.INEXACT));
     try expect(!ctx.isOverflow());
     // A derived context shares the same sink.
-    var d = ctx.withRounding(Round.TOWARD_ZERO);
+    var d = ctx.withRounding(Round.ROUND_TOWARD_ZERO);
     _ = ctxSignalInexactOverflow_ctxnull(&d, d128mod.D128_ZERO);
     try expect(ctx.isOverflow()); // visible through the original
 }

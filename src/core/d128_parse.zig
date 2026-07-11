@@ -256,7 +256,7 @@ fn parseDec34_ctxnull(txt: *Txt, ctxnull: ?*Context) D128ParseResult {
     if (((ch >= a.ascii_0) and (ch <= a.ascii_9)) or (ch == a.ascii_dot)) {
         const r = parseFiniteValueText(sign, ch, txt, 34);
         if (r.status == .SUCCESS) {
-            const rounding: Round = if (ctxnull) |c| c.round else Round.TIES_TO_EVEN;
+            const rounding: Round = if (ctxnull) |c| c.round else Round.ROUND_TIES_TO_EVEN;
             const value = finalize.finalize_128_ctxnull(r.sign, r.qExp, r.coeff, r.res, rounding, ctxnull);
             return parseSuccess(value);
         }
