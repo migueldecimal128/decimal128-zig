@@ -248,6 +248,7 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
     if (eq(op, "exp")) return unaryDecCtx(expm.d128_exp_ctx, case, ctx, decOp(case), false);
     if (eq(op, "ln")) return unaryDecCtx(logm.d128_ln_ctx, case, ctx, decOp(case), false);
     if (eq(op, "log10")) return unaryDecCtx(logm.d128_log10_ctx, case, ctx, decOp(case), false);
+    if (eq(op, "square")) return unaryDecCtx(muls.d128_square_ctx, case, ctx, decOp(case), false);
 
     // Compare → code
     if (eq(op, "compare")) {
@@ -322,6 +323,10 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
     if (eq(op, "issubnormal")) return boolUnary(d.d128_isSubnormal, case, ctx);
     if (eq(op, "iszero")) return boolUnary(d.d128_isZER, case, ctx);
     if (eq(op, "isqnan")) return boolUnary(d.d128_isQNAN, case, ctx);
+
+    // Range predicates (quiet Bool, no ctx). Native corpus only.
+    if (eq(op, "fitsint64")) return boolUnary(toint.d128_fitsInt64, case, ctx);
+    if (eq(op, "fitsuint64")) return boolUnary(toint.d128_fitsUInt64, case, ctx);
 
     // Binary compare predicates → Bool, ctx
     if (eq(op, "isequal")) return boolBin(cmp.d128_isEqual_ctx, case, ctx);

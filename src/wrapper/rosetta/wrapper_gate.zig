@@ -154,6 +154,7 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     if (eq(op, "exp10")) return un1ctxRnd(case, pc, ctx, DecimalContext.exp10, Rounding.exp10);
     if (eq(op, "ln")) return un1ctxRnd(case, pc, ctx, DecimalContext.ln, Rounding.ln);
     if (eq(op, "log10")) return un1ctxRnd(case, pc, ctx, DecimalContext.log10, Rounding.log10);
+    if (eq(op, "square")) return un1ctxRnd(case, pc, ctx, DecimalContext.square, Rounding.square);
 
     // Native-only power/root/compound corpus — cross-checked `_ctx` vs `_rnd`.
     if (eq(op, "pow")) return bin2ctxRnd(case, pc, ctx, DecimalContext.raisedTo, Rounding.raisedTo);
@@ -244,6 +245,10 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     if (eq(op, "issubnormal")) return predBare(case, pc, Decimal128.isSubnormal);
     if (eq(op, "iszero")) return predBare(case, pc, Decimal128.isZero);
     if (eq(op, "issigned")) return predBare(case, pc, Decimal128.isSignNegative);
+
+    // Range predicates (quiet Bool, no flags). Native corpus only.
+    if (eq(op, "fitsint64")) return predBare(case, pc, Decimal128.fitsInt64);
+    if (eq(op, "fitsuint64")) return predBare(case, pc, Decimal128.fitsUInt64);
 
     // Total order (no flags).
     if (eq(op, "totalorder")) {

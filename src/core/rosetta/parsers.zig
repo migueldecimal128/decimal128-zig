@@ -493,6 +493,8 @@ fn nativeOperation(name: []const u8) ?[]const u8 {
         .{ "d128_minimumNumber_ctx", "min" },                                   .{ "d128_maximumNumber_ctx", "max" },
         .{ "d128_minimumMagnitudeNumber_ctx", "minmag" },                       .{ "d128_maximumMagnitudeNumber_ctx", "maxmag" },
         .{ "d128_totalOrder", "totalorder" },                                   .{ "d128_totalOrderMag", "totalordermag" },
+        .{ "d128_fitsInt64", "fitsint64" },                                     .{ "d128_fitsUInt64", "fitsuint64" },
+        .{ "d128_square_ctx", "square" },
     };
     inline for (map) |pair| {
         if (std.mem.eql(u8, name, pair[0])) return pair[1];
