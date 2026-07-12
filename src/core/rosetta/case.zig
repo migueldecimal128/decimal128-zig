@@ -82,6 +82,16 @@ fn parseHex16(chars: []const u8, off: usize) ?i64 {
     return @bitCast(dw);
 }
 
+/// A decimal64 test word: a 16-hex bid64/dpd64 pattern, optionally bracketed
+/// ("[XXXXXXXXXXXXXXXX]"). Parsed op-specifically for from_bid64/from_dpd64 —
+/// NOT via the generic 32-hex bid128/#dpd128 operand decoders. Returns the raw
+/// 64-bit pattern as i64 (mirrors the C harness `decode64Hex`).
+pub fn decimal64Hex(s: []const u8) ?i64 {
+    const off: usize = if (s.len > 0 and s[0] == '[') 1 else 0;
+    if (s.len < off + 16) return null;
+    return parseHex16(s, off);
+}
+
 /// Intel BID test-vector hex: `[hi,lo]` (35 chars) or `[hex32]` (34 chars).
 pub fn bid128ParseIntelHex(s: []const u8) ?U128 {
     const n = s.len;

@@ -250,6 +250,19 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
     if (eq(op, "log10")) return unaryDecCtx(logm.d128_log10_ctx, case, ctx, decOp(case), false);
     if (eq(op, "square")) return unaryDecCtx(muls.d128_square_ctx, case, ctx, decOp(case), false);
 
+    // decimal64 -> decimal128 widening decode (exact; a strict subset, so never
+    // rounds/signals). Operand 0 is a 16-hex bid64/dpd64 word, parsed
+    // op-specifically (NOT the generic 32-hex operand decoder); bitwise compare,
+    // no flags.
+    if (eq(op, "from_bid64")) {
+        const word = cse.decimal64Hex(case.operands[0]) orelse return null;
+        return .{ .observed = .{ .Dec = bidm.d128_from_bid64(word) }, .expected = decOp(case), .value_only = true };
+    }
+    if (eq(op, "from_dpd64")) {
+        const word = cse.decimal64Hex(case.operands[0]) orelse return null;
+        return .{ .observed = .{ .Dec = dpdm.d128_from_dpd64(word) }, .expected = decOp(case), .value_only = true };
+    }
+
     // Compare → code
     if (eq(op, "compare")) {
         const x = decodeOperand(case.operands[0], src, ctx);

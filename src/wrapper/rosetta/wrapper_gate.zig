@@ -284,6 +284,18 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
         return .{ .Cmp = .{ .value = x.totalMagnitudeOrdering(y), .check_flags = false } };
     }
 
+    // decimal64 -> decimal128 widening decode via the public API. Operand 0 is a
+    // 16-hex bid64/dpd64 word, parsed op-specifically (not the generic operand
+    // decoder); exact, so no flags.
+    if (eq(op, "from_bid64")) {
+        const word = cse.decimal64Hex(opAt(case, 0)) orelse return .Skip;
+        return dec(Decimal128.fromBid64(word), .automatic, false);
+    }
+    if (eq(op, "from_dpd64")) {
+        const word = cse.decimal64Hex(opAt(case, 0)) orelse return .Skip;
+        return dec(Decimal128.fromDpd64(word), .automatic, false);
+    }
+
     // Formatting (parse already rounded + flagged an over-precision literal).
     if (eq(op, "tosci")) return un1bareStyle(case, pc, .automatic, true);
     if (eq(op, "toeng")) return un1bareStyle(case, pc, .engineering, true);
