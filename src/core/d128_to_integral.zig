@@ -247,6 +247,13 @@ pub fn d128_toUInt64TowardZero_ctxnull(x: D128, ctxnull: ?*Context) u64 {
     }
     const cu = d.d128_u128(t);
     const qExp = d.d128_qExp(t);
+    // A zero coefficient is zero at any exponent, and a zero can carry a large
+    // qExp (e.g. 0E+100) that fitsUInt64 still accepts -> short-circuit before
+    // scaling, since pow10_128_dw0 is only defined over the coefficient's digit
+    // range. A NONZERO value that fitsUInt64 has qExp <= 19, always in range.
+    if (cu.dw0() == 0 and cu.dw1() == 0) {
+        return 0;
+    }
     const mag: u64 = if (qExp == 0) @bitCast(cu.dw0()) else @as(u64, @bitCast(cu.dw0())) *% @as(u64, @bitCast(tables.pow10_128_dw0(qExp)));
     return mag;
 }
