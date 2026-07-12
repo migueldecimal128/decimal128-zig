@@ -63,6 +63,9 @@ const mulmod = @import("../core/d128_arith_mul.zig");
 pub const d128_multiply_tte = mulmod.d128_multiply_tte;
 pub const d128_multiply_rnd = mulmod.d128_multiply_rnd;
 pub const d128_multiply_ctx = mulmod.d128_multiply_ctx;
+pub const d128_square_tte = mulmod.d128_square_tte;
+pub const d128_square_rnd = mulmod.d128_square_rnd;
+pub const d128_square_ctx = mulmod.d128_square_ctx;
 
 const divmod = @import("../core/d128_arith_div.zig");
 pub const d128_divide_tte = divmod.d128_divide_tte;
@@ -77,6 +80,7 @@ pub const d128_remainderNear_ctx = divmod.d128_remainderNear_ctx;
 
 const fmamod = @import("../core/d128_arith_fma.zig");
 pub const d128_fma_tte = fmamod.d128_fma_tte;
+pub const d128_fma_rnd = fmamod.d128_fma_rnd;
 pub const d128_fma_ctx = fmamod.d128_fma_ctx;
 
 // MARK: - Compare (quiet predicates + partial three-way)
@@ -90,38 +94,47 @@ pub const d128_isLess = cmpmod.d128_isLess;
 pub const d128_isLessEqual = cmpmod.d128_isLessEqual;
 pub const d128_isUnordered = cmpmod.d128_isUnordered;
 
-// MARK: - Transcendental / power math (tte + ctx)
+// MARK: - Transcendental / power math (tte + rnd + ctx)
 
 const sqrtmod = @import("../core/d128_sqrt.zig");
 pub const d128_sqrt_tte = sqrtmod.d128_sqrt_tte;
+pub const d128_sqrt_rnd = sqrtmod.d128_sqrt_rnd;
 pub const d128_sqrt_ctx = sqrtmod.d128_sqrt_ctx;
 
 const expmod = @import("../core/d128_exp.zig");
 pub const d128_exp_tte = expmod.d128_exp_tte;
 pub const d128_exp10_tte = expmod.d128_exp10_tte;
+pub const d128_exp_rnd = expmod.d128_exp_rnd;
+pub const d128_exp10_rnd = expmod.d128_exp10_rnd;
 pub const d128_exp_ctx = expmod.d128_exp_ctx;
 pub const d128_exp10_ctx = expmod.d128_exp10_ctx;
 
 const logmod = @import("../core/d128_log.zig");
 pub const d128_ln_tte = logmod.d128_ln_tte;
 pub const d128_log10_tte = logmod.d128_log10_tte;
+pub const d128_ln_rnd = logmod.d128_ln_rnd;
+pub const d128_log10_rnd = logmod.d128_log10_rnd;
 pub const d128_ln_ctx = logmod.d128_ln_ctx;
 pub const d128_log10_ctx = logmod.d128_log10_ctx;
 
 const powmod = @import("../core/d128_pow.zig");
 pub const d128_pow_tte = powmod.d128_pow_tte;
+pub const d128_pow_rnd = powmod.d128_pow_rnd;
 pub const d128_pow_ctx = powmod.d128_pow_ctx;
 
 const pownmod = @import("../core/d128_pown.zig");
 pub const d128_pown_tte = pownmod.d128_pown_tte;
+pub const d128_pown_rnd = pownmod.d128_pown_rnd;
 pub const d128_pown_ctx = pownmod.d128_pown_ctx;
 
 const rootnmod = @import("../core/d128_rootn.zig");
 pub const d128_rootn_tte = rootnmod.d128_rootn_tte;
+pub const d128_rootn_rnd = rootnmod.d128_rootn_rnd;
 pub const d128_rootn_ctx = rootnmod.d128_rootn_ctx;
 
 const compoundmod = @import("../core/d128_compound.zig");
 pub const d128_compound_tte = compoundmod.d128_compound_tte;
+pub const d128_compound_rnd = compoundmod.d128_compound_rnd;
 pub const d128_compound_ctx = compoundmod.d128_compound_ctx;
 
 // MARK: - Print / parse

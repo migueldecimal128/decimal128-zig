@@ -47,12 +47,18 @@ const FAILURE_CAP: usize = 40;
 // MARK: - Plan
 
 const DecPlan = struct { value: Decimal128, style: DecimalStyle, check_flags: bool };
+// A rounding-bearing op evaluated through BOTH the `_ctx` (flag-tracking) and the
+// `_rnd` (flag-free, direction-on-`Rounding`) wrapper surfaces. The two must be
+// bit-identical (they forward to the same core body); the `_ctx` result then
+// carries the usual value/flags check against expected.
+const DecRndPlan = struct { ctx_value: Decimal128, rnd_value: Decimal128, check_flags: bool };
 const BoolPlan = struct { value: bool, check_flags: bool };
 const CmpPlan = struct { value: DecimalComparison, check_flags: bool };
 const IntPlan = struct { value: i64, check_flags: bool };
 
 const Plan = union(enum) {
     Dec: DecPlan,
+    DecRnd: DecRndPlan,
     Bool: BoolPlan,
     Cmp: CmpPlan,
     Int: IntPlan,
@@ -115,6 +121,10 @@ fn dec(value: Decimal128, style: DecimalStyle, check_flags: bool) Plan {
     return .{ .Dec = .{ .value = value, .style = style, .check_flags = check_flags } };
 }
 
+fn decRnd(ctx_value: Decimal128, rnd_value: Decimal128, check_flags: bool) Plan {
+    return .{ .DecRnd = .{ .ctx_value = ctx_value, .rnd_value = rnd_value, .check_flags = check_flags } };
+}
+
 fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     const pc: ?*DecimalContext = if (case.source == .Dectest) ctx else null;
     const op = case.operation;
@@ -129,20 +139,27 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     if (eq(op, "multiply")) return bin2ctx(case, pc, ctx, DecimalContext.multiply);
     if (eq(op, "divide")) return bin2ctx(case, pc, ctx, DecimalContext.divide);
 
-    // Ternary fma.
+    // Ternary fma — cross-checked through the `_rnd` surface as well as `_ctx`.
     if (eq(op, "fma")) {
         const a = decode(opAt(case, 0), pc) orelse return .Skip;
         const b = decode(opAt(case, 1), pc) orelse return .Skip;
         const c = decode(opAt(case, 2), pc) orelse return .Skip;
-        return dec(ctx.fma(a, b, c), .automatic, true);
+        const rnd = ctx.rounding;
+        return decRnd(ctx.fma(a, b, c), rnd.fma(a, b, c), true);
     }
 
-    // Unary math (flag-tracked).
-    if (eq(op, "sqrt")) return un1ctx(case, pc, ctx, DecimalContext.squareRoot, true);
-    if (eq(op, "exp")) return un1ctx(case, pc, ctx, DecimalContext.exp, true);
-    if (eq(op, "exp10")) return un1ctx(case, pc, ctx, DecimalContext.exp10, true);
-    if (eq(op, "ln")) return un1ctx(case, pc, ctx, DecimalContext.ln, true);
-    if (eq(op, "log10")) return un1ctx(case, pc, ctx, DecimalContext.log10, true);
+    // Unary math (flag-tracked `_ctx`, cross-checked against `_rnd`).
+    if (eq(op, "sqrt")) return un1ctxRnd(case, pc, ctx, DecimalContext.squareRoot, Rounding.squareRoot);
+    if (eq(op, "exp")) return un1ctxRnd(case, pc, ctx, DecimalContext.exp, Rounding.exp);
+    if (eq(op, "exp10")) return un1ctxRnd(case, pc, ctx, DecimalContext.exp10, Rounding.exp10);
+    if (eq(op, "ln")) return un1ctxRnd(case, pc, ctx, DecimalContext.ln, Rounding.ln);
+    if (eq(op, "log10")) return un1ctxRnd(case, pc, ctx, DecimalContext.log10, Rounding.log10);
+
+    // Native-only power/root/compound corpus — cross-checked `_ctx` vs `_rnd`.
+    if (eq(op, "pow")) return bin2ctxRnd(case, pc, ctx, DecimalContext.raisedTo, Rounding.raisedTo);
+    if (eq(op, "pown")) return intCtxRnd(case, pc, ctx, DecimalContext.raisedToInt, Rounding.raisedToInt);
+    if (eq(op, "rootn")) return intCtxRnd(case, pc, ctx, DecimalContext.root, Rounding.root);
+    if (eq(op, "compound")) return intCtxRnd(case, pc, ctx, DecimalContext.compounded, Rounding.compounded);
 
     // Round to integral: context (flag-tracked) then quiet directed forms.
     if (eq(op, "tointegralx")) return un1ctx(case, pc, ctx, DecimalContext.roundToIntegral, true);
@@ -289,6 +306,29 @@ fn un1ctx(case: *const Case, pc: ?*DecimalContext, ctx: *DecimalContext, comptim
     return dec(f(ctx, x), .automatic, check_flags);
 }
 
+// The *Rnd helpers run a math op through both the `_ctx` (flag-tracking) and the
+// `_rnd` (flag-free, direction on `Rounding`) surfaces; the two must be
+// bit-identical. The `_ctx` result carries the value/flags check.
+fn un1ctxRnd(case: *const Case, pc: ?*DecimalContext, ctx: *DecimalContext, comptime fCtx: anytype, comptime fRnd: anytype) Plan {
+    const x = decode(opAt(case, 0), pc) orelse return .Skip;
+    const rnd = ctx.rounding;
+    return decRnd(fCtx(ctx, x), fRnd(rnd, x), true);
+}
+
+fn bin2ctxRnd(case: *const Case, pc: ?*DecimalContext, ctx: *DecimalContext, comptime fCtx: anytype, comptime fRnd: anytype) Plan {
+    const x = decode(opAt(case, 0), pc) orelse return .Skip;
+    const y = decode(opAt(case, 1), pc) orelse return .Skip;
+    const rnd = ctx.rounding;
+    return decRnd(fCtx(ctx, x, y), fRnd(rnd, x, y), true);
+}
+
+fn intCtxRnd(case: *const Case, pc: ?*DecimalContext, ctx: *DecimalContext, comptime fCtx: anytype, comptime fRnd: anytype) Plan {
+    const x = decode(opAt(case, 0), pc) orelse return .Skip;
+    const n = parseI64(opAt(case, 1)) orelse return .Skip;
+    const rnd = ctx.rounding;
+    return decRnd(fCtx(ctx, x, n), fRnd(rnd, x, n), true);
+}
+
 fn un1bare(case: *const Case, pc: ?*DecimalContext, comptime f: anytype) Plan {
     const x = decode(opAt(case, 0), pc) orelse return .Skip;
     return dec(f(x), .automatic, false);
@@ -362,6 +402,19 @@ const Verdict = enum { pass, fail, skip };
 
 fn str(x: Decimal128, style: DecimalStyle, buf: []u8) []const u8 {
     return x.string(style, buf);
+}
+
+/// Verify the `_rnd` wrapper matches the `_ctx` wrapper bit-for-bit (they forward
+/// to the same core `_rnd_ctxnull` body), then run the usual value/flags check on
+/// the `_ctx` result. This validates the flag-free math surface across every port
+/// from the shared corpus with no new vectors required.
+fn compareDecRnd(case: *const Case, ctx_value: Decimal128, rnd_value: Decimal128, ctx: *DecimalContext, check_flags: bool, out: *Outcome, a: std.mem.Allocator) void {
+    if (ctx_value.toBid128() != rnd_value.toBid128()) {
+        var rbuf: [96]u8 = undefined;
+        finish(case, false, false, ctx, str(rnd_value, .automatic, &rbuf), out, a);
+        return;
+    }
+    compareDec(case, ctx_value, .automatic, ctx, check_flags, out, a);
 }
 
 fn compareDec(case: *const Case, actual: Decimal128, style: DecimalStyle, ctx: *DecimalContext, check_flags: bool, out: *Outcome, a: std.mem.Allocator) void {
@@ -602,6 +655,7 @@ fn evaluate(case: *const Case, out: *Outcome, a: std.mem.Allocator) void {
     switch (plan(case, &ctx)) {
         .Skip => out.skipped += 1,
         .Dec => |p| compareDec(case, p.value, p.style, &ctx, p.check_flags, out, a),
+        .DecRnd => |p| compareDecRnd(case, p.ctx_value, p.rnd_value, &ctx, p.check_flags, out, a),
         .Bool => |p| compareBool(case, p.value, &ctx, p.check_flags, out, a),
         .Cmp => |p| compareCmp(case, p.value, &ctx, p.check_flags, out, a),
         .Int => |p| compareInt(case, p.value, &ctx, p.check_flags, out, a),
@@ -643,11 +697,36 @@ pub fn run_all_wrapper(a: std.mem.Allocator) Outcome {
         const path = std.fmt.allocPrint(a, "{s}/intel/{s}", .{ CORPUS_DIR, parsers.INTEL_FILE }) catch @panic("oom");
         parsers.parseIntel(a, readFile(a, io, path), &cases);
     }
+    // Native corpus — the sole vectors exercising pow/pown/rootn/compound (no
+    // dectest/Intel op for them), so these drive the newly-surfaced wrapper math
+    // methods through both the `_ctx` and `_rnd` surfaces. Every `.txt` under
+    // resources/rosetta/native, as the core harness loads them.
+    {
+        const dirpath = std.fmt.allocPrint(a, "{s}/native", .{CORPUS_DIR}) catch @panic("oom");
+        var dir = Dir.cwd().openDir(io, dirpath, .{ .iterate = true }) catch |e| std.debug.panic("native dir: {s}", .{@errorName(e)});
+        defer dir.close(io);
+        var names = std.ArrayList([]const u8).empty;
+        var it = dir.iterate();
+        while (it.next(io) catch null) |entry| {
+            if (entry.kind == .file and std.mem.endsWith(u8, entry.name, ".txt")) {
+                names.append(a, a.dupe(u8, entry.name) catch @panic("oom")) catch @panic("oom");
+            }
+        }
+        std.mem.sort([]const u8, names.items, {}, strLess);
+        for (names.items) |name| {
+            const path = std.fmt.allocPrint(a, "{s}/native/{s}", .{ CORPUS_DIR, name }) catch @panic("oom");
+            parsers.parseNative(a, readFile(a, io, path), &cases);
+        }
+    }
 
     for (cases.items) |*case| {
         evaluate(case, &out, a);
     }
     return out;
+}
+
+fn strLess(_: void, x: []const u8, y: []const u8) bool {
+    return std.mem.lessThan(u8, x, y);
 }
 
 // MARK: - Test entry
