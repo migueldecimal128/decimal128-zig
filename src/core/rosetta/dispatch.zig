@@ -375,6 +375,11 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
     if (eq(op, "to_int64_xfloor")) return intConv(toint.d128_toInt64TowardNegativeSignalInexact_ctxnull, case, ctx);
     if (eq(op, "to_int64_xint")) return intConv(toint.d128_toInt64TowardZeroSignalInexact_ctxnull, case, ctx);
 
+    // decimal → unsigned int64, toward zero (the only directed unsigned form the
+    // core provides). Expected can exceed i64 max (e.g. Intel's 2^63 invalid
+    // sentinel), so the u64 result is parsed/carried as a bit pattern.
+    if (eq(op, "to_uint64_int")) return uintConv(toint.d128_toUInt64TowardZero_ctxnull, case, ctx);
+
     if (eq(op, "samequantum")) {
         const x = decodeOperand(case.operands[0], src, ctx);
         const y = decodeOperand(case.operands[1], src, ctx);
@@ -454,6 +459,18 @@ fn intConv(comptime f: anytype, case: *const Case, ctx: *Context) Dispatched {
     const x = decodeOperand(case.operands[0], case.source, ctx);
     return .{ .observed = .{ .Int = f(x, ctx) }, .expected = .{ .Int = intExpected(case) }, .value_only = false };
 }
+// Unsigned convert-to-integer arm. The expected string can exceed i64 max, so it
+// is parsed with an unsigned parse and both sides carry the u64 bit pattern in
+// the .Int payload; equality is bit-exact (see the invalid allowance in
+// valueMatches: our core returns 0 where Intel uses 2^63 on an invalid input).
+fn uintExpected(case: *const Case) i64 {
+    const v = std.fmt.parseInt(u64, case.result, 10) catch return INT64_MIN;
+    return @bitCast(v);
+}
+fn uintConv(comptime f: anytype, case: *const Case, ctx: *Context) Dispatched {
+    const x = decodeOperand(case.operands[0], case.source, ctx);
+    return .{ .observed = .{ .Int = @bitCast(f(x, ctx)) }, .expected = .{ .Int = uintExpected(case) }, .value_only = false };
+}
 fn decIntArg(comptime f: anytype, case: *const Case, ctx: *Context) Dispatched {
     const x = decodeOperand(case.operands[0], case.source, ctx);
     const n = parseIntArg(case.operands[1]);
@@ -474,7 +491,11 @@ fn valueMatches(observed: Val, expected: Val, invalid: bool) bool {
     if (invalid and observed == .Int and expected == .Int) {
         const sentinel = struct {
             fn f(v: i64) bool {
-                return (v == INT64_MIN) or (v == INT32_MIN);
+                // Invalid convert-to-integer returns an implementation-defined
+                // sentinel: signed ops use Int32.min (Intel) or Int64.min (this
+                // library); unsigned toUInt64 uses 0 (this library) or 2^63 =
+                // Int64.min bit-pattern (Intel). Accept any of those pairings.
+                return (v == INT64_MIN) or (v == INT32_MIN) or (v == 0);
             }
         }.f;
         if (sentinel(observed.Int) and sentinel(expected.Int)) return true;
