@@ -33,8 +33,8 @@ pub const Finance = struct {
     }
 
     /// Future value with compound interest: principal × (1 + rate)^periods.
-    pub fn compoundInterest(principal: Decimal128, rate: Decimal128, periods: i64) Decimal128 {
-        return .{ .core = core.d128_compoundInterest_tte(principal.core, rate.core, periods) };
+    pub fn compoundInterest(principal: Decimal128, rate: Decimal128, numPeriods: i64) Decimal128 {
+        return .{ .core = core.d128_compoundInterest_tte(principal.core, rate.core, numPeriods) };
     }
 
     /// Effective annual rate: (1 + nominalRate / timesPerYear)^timesPerYear − 1.
