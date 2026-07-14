@@ -9,7 +9,7 @@ const cmp_int_128x128 = @import("../primitive/u128_arith.zig").cmp_int_128x128;
 const cmp_int_256x256 = @import("../primitive/u256.zig").cmp_int_256x256;
 const mulPow10_256_128 = @import("../primitive/mul_pow10.zig").mulPow10_256_128;
 
-pub fn cmpMagD38(x: D38, y: D38) i64 {
+pub fn d38_cmpMag(x: D38, y: D38) i64 {
     const qDelta = d38mod.d38_qExp(x) - d38mod.d38_qExp(y);
     if (qDelta == 0) {
         return cmp_int_128x128(x.coeffLo64, x.coeffHi64, y.coeffLo64, y.coeffHi64);
@@ -28,11 +28,11 @@ pub fn cmpMagD38(x: D38, y: D38) i64 {
 
 const expectEqual = std.testing.expectEqual;
 
-test "cmpMagD38 aligns exponents" {
+test "d38_cmpMag aligns exponents" {
     // 5e2 (=500) vs 5e0 (=5): x greater.
-    try expectEqual(@as(i64, 1), cmpMagD38(d38mod.d38_fromSignQExp_64x64(false, 2, 5, 0), d38mod.d38_fromSignQExp_64x64(false, 0, 5, 0)));
+    try expectEqual(@as(i64, 1), d38_cmpMag(d38mod.d38_fromSignQExp_64x64(false, 2, 5, 0), d38mod.d38_fromSignQExp_64x64(false, 0, 5, 0)));
     // 12e0 vs 120e-1 (=12): equal magnitude.
-    try expectEqual(@as(i64, 0), cmpMagD38(d38mod.d38_fromSignQExp_64x64(false, 0, 12, 0), d38mod.d38_fromSignQExp_64x64(false, -1, 120, 0)));
+    try expectEqual(@as(i64, 0), d38_cmpMag(d38mod.d38_fromSignQExp_64x64(false, 0, 12, 0), d38mod.d38_fromSignQExp_64x64(false, -1, 120, 0)));
     // magnitude ignores sign.
-    try expectEqual(@as(i64, -1), cmpMagD38(d38mod.d38_fromSignQExp_64x64(true, 0, 3, 0), d38mod.d38_fromSignQExp_64x64(false, 0, 9, 0)));
+    try expectEqual(@as(i64, -1), d38_cmpMag(d38mod.d38_fromSignQExp_64x64(true, 0, 3, 0), d38mod.d38_fromSignQExp_64x64(false, 0, 9, 0)));
 }

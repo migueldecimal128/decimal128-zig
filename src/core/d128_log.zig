@@ -1,7 +1,7 @@
 //! ln / log10 (correctly rounded). Argument reduction x = k·10^e into [~0.75,
 //! 1.5), variable square-root reduction until z = c'−1 is Padé-small, then a
-//! rational Padé kernel in the 38-digit D38 domain. `padeEval` and
-//! `logMagnitudeD38` are shared with exp / pow.
+//! rational Padé kernel in the 38-digit D38 domain. `d38_padeEval` and
+//! `d38_logMagnitude` are shared with exp / pow.
 
 const std = @import("std");
 const d = @import("d128.zig");
@@ -15,7 +15,7 @@ const residue = @import("../primitive/residue.zig");
 const finalize = @import("finalize.zig");
 const div_pow10 = @import("div_pow10.zig");
 const d38addsub = @import("d38_addsub.zig");
-const cmpMagD38 = @import("d38_compare.zig").cmpMagD38;
+const d38_cmpMag = @import("d38_compare.zig").d38_cmpMag;
 const d38div = @import("d38_div.zig");
 const d38fma = @import("d38_fma.zig");
 const d38sqrt = @import("d38_sqrt.zig");
@@ -23,7 +23,7 @@ const tables = @import("../primitive/primitive_tables.zig");
 const lc = @import("d128_log_constants.zig");
 const verify = @import("../verify.zig").verify;
 
-pub fn padeEval(zArg: D38, P: []const D38, Q: []const D38) D38 {
+pub fn d38_padeEval(zArg: D38, P: []const D38, Q: []const D38) D38 {
     var pAcc = P[P.len - 1];
     var i: i64 = @as(i64, @intCast(P.len)) - 2;
     while (i >= 0) : (i -= 1) {
@@ -58,7 +58,7 @@ fn isExactPowerOf10(x: D128) bool {
     return tables.cmp_int_128x128_pow10(c.dw0(), c.dw1(), digitLen - 1) == 0;
 }
 
-pub fn logMagnitudeD38(xd: D38, isLog10: bool) D38 {
+pub fn d38_logMagnitude(xd: D38, isLog10: bool) D38 {
     var eExp = d38mod.d38_sciExp(xd);
     var k = extractKMostSigDigitRounded(xd);
     if (k == 10) {
@@ -71,14 +71,14 @@ pub fn logMagnitudeD38(xd: D38, isLog10: bool) D38 {
 
     var zArg = d38addsub.d38_subtract(cPrime, lc.D38_ONE);
     var sqrtCount: i64 = 0;
-    while (cmpMagD38(zArg, lc.Z_THRESHOLD) >= 0) {
+    while (d38_cmpMag(zArg, lc.Z_THRESHOLD) >= 0) {
         cPrime = d38sqrt.d38_sqrt(cPrime);
         zArg = d38addsub.d38_subtract(cPrime, lc.D38_ONE);
         sqrtCount += 1;
     }
 
     const pWeights: []const D38 = if (isLog10) &lc.padeLog10PWeights else &lc.padeLnPWeights;
-    var r = padeEval(zArg, pWeights, &lc.padeLogQWeights);
+    var r = d38_padeEval(zArg, pWeights, &lc.padeLogQWeights);
     r = d38mod.d38_multiply(r, zArg); // log(c'^(1/2^N)) ~ z·P(z)/Q(z)
     const twoPowN = d38mod.d38_fromInt32(@as(i64, 1) << @intCast(sqrtCount));
     const eVal = d38mod.d38_fromInt32(eExp);
@@ -95,7 +95,7 @@ pub fn logMagnitudeD38(xd: D38, isLog10: bool) D38 {
 
 fn logImplFNZ(x: D128, isLog10: bool, rounding: Round, ctxnull: ?*Context) D128 {
     const xd = d38mod.d38_fromSignQExp_64x64(false, d.d128_qExp(x), x.ubdLo64, d.d128_hi49(x));
-    const r = logMagnitudeD38(xd, isLog10);
+    const r = d38_logMagnitude(xd, isLog10);
 
     const result = finalize.finalize_128_ctxnull(d38mod.d38_signFlag(r), d38mod.d38_qExp(r), d38mod.d38_u128(r), residue.RESIDUE_EXACT, rounding, ctxnull);
 

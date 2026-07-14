@@ -101,9 +101,9 @@ fn powFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const xd = d38mod.d38_fromSignQExp_64x64(false, d.d128_qExp(x), x.ubdLo64, d.d128_hi49(x));
     const yd = d38mod.d38_fromSignQExp_64x64(d.d128_signFlag(y), d.d128_qExp(y), y.ubdLo64, d.d128_hi49(y));
 
-    const log10X = log.logMagnitudeD38(xd, true);
+    const log10X = log.d38_logMagnitude(xd, true);
     const yLog10X = d38mod.d38_multiply(yd, log10X);
-    const result = exp.exp10FromD38(yLog10X, rounding, ctxnull);
+    const result = exp.d128_exp10_from_d38(yLog10X, rounding, ctxnull);
 
     if (d.d128_isFNZ(result)) {
         return applyPreferredScale(result, powPreferredQExp(x, y, yd));

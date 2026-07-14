@@ -1,6 +1,6 @@
 //! exp / exp10 (correctly rounded). Range reduction (n = round(x/ln10) for exp,
 //! round(x) for exp10), then exp(r) = exp(r/8)^8 via a rational Padé kernel and
-//! three squarings in the 38-digit D38 domain. `exp10FromD38` is shared with pow.
+//! three squarings in the 38-digit D38 domain. `d128_exp10_from_d38` is shared with pow.
 
 const std = @import("std");
 const d = @import("d128.zig");
@@ -21,7 +21,7 @@ const U256 = @import("../primitive/u256.zig").U256;
 const U128 = @import("../primitive/u128.zig").U128;
 const ec = @import("d128_exp_constants.zig");
 const lc = @import("d128_log_constants.zig");
-const padeEval = @import("d128_log.zig").padeEval;
+const d38_padeEval = @import("d128_log.zig").d38_padeEval;
 const verify = @import("../verify.zig").verify;
 
 const INT64_MIN: i64 = std.math.minInt(i64);
@@ -52,12 +52,12 @@ fn expImplFNZ(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
         const nMag: i64 = if (n < 0) -n else n;
         const nLn10 = mul_256_256x256(ec.LN10_50_COEFF.dw0(), ec.LN10_50_COEFF.dw1(), ec.LN10_50_COEFF.dw2(), ec.LN10_50_COEFF.dw3(), nMag, 0, 0, 0);
         const xdCoeff = U256.new(xd.coeffLo64, xd.coeffHi64, 0, 0);
-        r = d38fma.addWide38(d38mod.d38_signFlag(xd), d38mod.d38_qExp(xd), xdCoeff, n > 0, ec.LN10_50_QEXP, nLn10);
+        r = d38fma.d38_addWide(d38mod.d38_signFlag(xd), d38mod.d38_qExp(xd), xdCoeff, n > 0, ec.LN10_50_QEXP, nLn10);
     }
 
     // exp(r) = exp(r/8)^8 — three squarings.
     const rPrime = d38div.d38_divide(r, ec.D38_EIGHT);
-    var e = padeEval(rPrime, &ec.padeExpPWeights, &ec.padeExpQWeights);
+    var e = d38_padeEval(rPrime, &ec.padeExpPWeights, &ec.padeExpQWeights);
     e = d38mod.d38_square(e);
     e = d38mod.d38_square(e);
     e = d38mod.d38_square(e);
@@ -66,7 +66,7 @@ fn expImplFNZ(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     return forceInexact(result, ctxnull);
 }
 
-pub fn exp10FromD38(xd: D38, rounding: Round, ctxnull: ?*Context) D128 {
+pub fn d128_exp10_from_d38(xd: D38, rounding: Round, ctxnull: ?*Context) D128 {
     // Exact fast path: 10^(integer) is exact.
     const l = d38round.d38_toLongOrMin(xd);
     if (l != INT64_MIN) {
@@ -87,7 +87,7 @@ pub fn exp10FromD38(xd: D38, rounding: Round, ctxnull: ?*Context) D128 {
     const r = d38addsub.d38_subtract(xd, nDec);
 
     const rPrime = d38div.d38_divide(r, ec.D38_EIGHT);
-    var z = padeEval(rPrime, &ec.padeExp10PWeights, &ec.padeExp10QWeights);
+    var z = d38_padeEval(rPrime, &ec.padeExp10PWeights, &ec.padeExp10QWeights);
     z = d38mod.d38_square(z);
     z = d38mod.d38_square(z);
     z = d38mod.d38_square(z);
@@ -98,7 +98,7 @@ pub fn exp10FromD38(xd: D38, rounding: Round, ctxnull: ?*Context) D128 {
 
 fn exp10ImplFNZ(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const xd = d38mod.d38_fromSignQExp_64x64(d.d128_signFlag(x), d.d128_qExp(x), x.ubdLo64, d.d128_hi49(x));
-    return exp10FromD38(xd, rounding, ctxnull);
+    return d128_exp10_from_d38(xd, rounding, ctxnull);
 }
 
 fn expDispatch(x: D128, isExp10: bool, rounding: Round, ctxnull: ?*Context) D128 {

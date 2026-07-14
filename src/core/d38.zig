@@ -64,13 +64,13 @@ pub fn d38_multiply(x: D38, y: D38) D38 {
     const zSign = d38_signFlag(x) != d38_signFlag(y);
     const zExp = d38_qExp(x) + d38_qExp(y);
     const u256v = mul_256_128x128(x.coeffLo64, x.coeffHi64, y.coeffLo64, y.coeffHi64);
-    return d38_finalize.finalize38_256(zSign, zExp, u256v, residue.RESIDUE_EXACT);
+    return d38_finalize.d38_finalize_256(zSign, zExp, u256v, residue.RESIDUE_EXACT);
 }
 
 pub fn d38_square(x: D38) D38 {
     const zExp = d38_qExp(x) + d38_qExp(x);
     const u256v = mul_256_128x128(x.coeffLo64, x.coeffHi64, x.coeffLo64, x.coeffHi64);
-    return d38_finalize.finalize38_256(false, zExp, u256v, residue.RESIDUE_EXACT);
+    return d38_finalize.d38_finalize_256(false, zExp, u256v, residue.RESIDUE_EXACT);
 }
 
 pub fn d38_fromInt32(n: i64) D38 {

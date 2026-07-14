@@ -1,6 +1,6 @@
 //! D38 divide (round-half-even). A 38-digit-precision quotient lands in
 //! [10^37, 10^39) — 38 or 39 digits, so it can exceed U128; the full U256
-//! quotient is handed to finalize38_256 which scales the 39-digit case down.
+//! quotient is handed to d38_finalize_256 which scales the 39-digit case down.
 
 const std = @import("std");
 const d38mod = @import("d38.zig");
@@ -29,7 +29,7 @@ pub fn d38_divide(x: D38, y: D38) D38 {
     const res = residue.residueFromRemainderDivisor_128(qr.remDw0, qr.remDw1, yU128.dw0(), yU128.dw1());
 
     const qExp = d38mod.d38_qExp(x) - d38mod.d38_qExp(y) - numeratorScale;
-    return d38fin.finalize38_256(zSign, qExp, quot, res);
+    return d38fin.d38_finalize_256(zSign, qExp, quot, res);
 }
 
 const expect = std.testing.expect;

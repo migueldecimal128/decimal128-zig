@@ -15,7 +15,7 @@ pub fn d38_sqrt(x: D38) D38 {
     verify(!d38mod.d38_signFlag(x), "");
 
     const f = u256_sqrt.sqrtFloorScaled(d38mod.d38_u128(x), d38mod.d38_qExp(x), d38mod.d38_digitLen(x));
-    return d38fin.finalize38_256(false, f.resultQExp, f.s, f.residue);
+    return d38fin.d38_finalize_256(false, f.resultQExp, f.s, f.residue);
 }
 
 const expect = std.testing.expect;

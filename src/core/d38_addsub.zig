@@ -1,11 +1,11 @@
 //! D38 add/subtract (round-half-even, no flags). Aligns operands by exponent,
 //! folding the smaller operand's shifted-out digits into a residue, then routes
-//! through finalize38_128/256.
+//! through d38_finalize_128/256.
 
 const std = @import("std");
 const d38mod = @import("d38.zig");
 const D38 = d38mod.D38;
-const cmpMagD38 = @import("d38_compare.zig").cmpMagD38;
+const d38_cmpMag = @import("d38_compare.zig").d38_cmpMag;
 const d38fin = @import("d38_finalize.zig");
 const U128 = @import("../primitive/u128.zig").U128;
 const U256 = @import("../primitive/u256.zig").U256;
@@ -23,15 +23,15 @@ inline fn imin(a: i64, b: i64) i64 {
     return if (a < b) a else b;
 }
 
-fn addAlignedLikeSign(x: D38, y: D38) D38 {
+fn d38_addAlignedLikeSign(x: D38, y: D38) D38 {
     const sum = arith.add_128_128x128(x.coeffLo64, x.coeffHi64, y.coeffLo64, y.coeffHi64);
     if (tables.cmp_int_128x128_pow10(sum.dw0(), sum.dw1(), 38) < 0) {
         return d38mod.d38_fromQExpAndSignBit_64x64(x.qExpAndSignBit, sum.dw0(), sum.dw1());
     }
-    return d38fin.finalize38_128(d38mod.d38_signFlag(x), d38mod.d38_qExp(x), sum, residue.RESIDUE_EXACT);
+    return d38fin.d38_finalize_128(d38mod.d38_signFlag(x), d38mod.d38_qExp(x), sum, residue.RESIDUE_EXACT);
 }
 
-fn addAlignedUnlikeSign(x: D38, y: D38) D38 {
+fn d38_addAlignedUnlikeSign(x: D38, y: D38) D38 {
     verify(d38mod.d38_qExp(x) == d38mod.d38_qExp(y), "");
     verify(d38mod.d38_signFlag(x) != d38mod.d38_signFlag(y), "");
     const ds = arith.subAbs_d128swap_128x128(x.coeffLo64, x.coeffHi64, y.coeffLo64, y.coeffHi64);
@@ -42,7 +42,7 @@ fn addAlignedUnlikeSign(x: D38, y: D38) D38 {
     return d38mod.d38_fromQExpAndSignBit_64x64(x.qExpAndSignBit ^ @as(i32, if (ds.swap) 1 else 0), ds.diffDw0, ds.diffDw1);
 }
 
-fn addUnalignedLikeSign(x: D38, y: D38) D38 {
+fn d38_addUnalignedLikeSign(x: D38, y: D38) D38 {
     verify((d38mod.d38_digitLen(x) <= 38) and (d38mod.d38_digitLen(y) <= 38), "");
     verify(d38mod.d38_qExp(x) != d38mod.d38_qExp(y), "");
     verify(d38mod.d38_signFlag(x) == d38mod.d38_signFlag(y), "");
@@ -82,12 +82,12 @@ fn addUnalignedLikeSign(x: D38, y: D38) D38 {
         res = qr.residue;
         zU128 = arith.add_128_128x128(zU128.dw0(), zU128.dw1(), qr.quotDw0, qr.quotDw1);
     }
-    return d38fin.finalize38_128(d38mod.d38_signFlag(m), qAlign, zU128, res);
+    return d38fin.d38_finalize_128(d38mod.d38_signFlag(m), qAlign, zU128, res);
 }
 
-fn subMagUnalignedFnzFnz(zSign: bool, m: D38, s: D38) D38 {
+fn d38_subMagUnalignedFnzFnz(zSign: bool, m: D38, s: D38) D38 {
     verify(d38mod.d38_qExp(m) != d38mod.d38_qExp(s), "");
-    verify(cmpMagD38(m, s) > 0, "");
+    verify(d38_cmpMag(m, s) > 0, "");
     const mQ = d38mod.d38_qExp(m);
     const mU128 = d38mod.d38_u128(m);
     const mDigitLen = calc.digitLen_int_128(mU128.dw0(), mU128.dw1());
@@ -136,17 +136,17 @@ fn subMagUnalignedFnzFnz(zSign: bool, m: D38, s: D38) D38 {
             zCoeff = addsub256.sub_256_256x256(zCoeff.dw0(), zCoeff.dw1(), zCoeff.dw2(), zCoeff.dw3(), 1, 0, 0, 0);
         }
     }
-    return d38fin.finalize38_256(zSign, qAlign, zCoeff, res);
+    return d38fin.d38_finalize_256(zSign, qAlign, zCoeff, res);
 }
 
-fn addUnalignedUnlikeSign(x: D38, y: D38) D38 {
+fn d38_addUnalignedUnlikeSign(x: D38, y: D38) D38 {
     verify(d38mod.d38_qExp(x) != d38mod.d38_qExp(y), "");
     verify(d38mod.d38_signFlag(x) != d38mod.d38_signFlag(y), "");
-    const cmp = cmpMagD38(x, y);
+    const cmp = d38_cmpMag(x, y);
     if (cmp > 0) {
-        return subMagUnalignedFnzFnz(d38mod.d38_signFlag(x), x, y);
+        return d38_subMagUnalignedFnzFnz(d38mod.d38_signFlag(x), x, y);
     } else if (cmp < 0) {
-        return subMagUnalignedFnzFnz(d38mod.d38_signFlag(y), y, x);
+        return d38_subMagUnalignedFnzFnz(d38mod.d38_signFlag(y), y, x);
     }
     return d38mod.D38_ZERO;
 }
@@ -156,15 +156,15 @@ pub fn d38_add(x: D38, y: D38) D38 {
     if (d38mod.d38_isZero(y)) return x;
     if (d38mod.d38_isZero(x)) return y;
     if (x.qExpAndSignBit == y.qExpAndSignBit) {
-        return addAlignedLikeSign(x, y);
+        return d38_addAlignedLikeSign(x, y);
     }
     if (d38mod.d38_qExp(x) == d38mod.d38_qExp(y)) {
-        return addAlignedUnlikeSign(x, y);
+        return d38_addAlignedUnlikeSign(x, y);
     }
     if (d38mod.d38_signFlag(x) == d38mod.d38_signFlag(y)) {
-        return addUnalignedLikeSign(x, y);
+        return d38_addUnalignedLikeSign(x, y);
     }
-    return addUnalignedUnlikeSign(x, y);
+    return d38_addUnalignedUnlikeSign(x, y);
 }
 
 pub fn d38_subtract(x: D38, y: D38) D38 {

@@ -1,5 +1,5 @@
 //! D38 fused multiply-add (round-half-even): x·y + c in one rounding step. The
-//! product is a wide U256; addWide38 aligns it against c and rounds once.
+//! product is a wide U256; d38_addWide aligns it against c and rounds once.
 
 const std = @import("std");
 const d38mod = @import("d38.zig");
@@ -23,7 +23,7 @@ inline fn imax(a: i64, b: i64) i64 {
     return if (a > b) a else b;
 }
 
-fn addWide38LikeSign(sign: bool, mQ: i64, mCoeff: U256, nQ: i64, nCoeff: U256) D38 {
+fn d38_addWideLikeSign(sign: bool, mQ: i64, mCoeff: U256, nQ: i64, nCoeff: U256) D38 {
     const qDelta = mQ - nQ;
     verify(qDelta >= 0, "");
     const mDigitLen = calc.digitLen_int_256(mCoeff.dw0(), mCoeff.dw1(), mCoeff.dw2(), mCoeff.dw3());
@@ -38,10 +38,10 @@ fn addWide38LikeSign(sign: bool, mQ: i64, mCoeff: U256, nQ: i64, nCoeff: U256) D
     const qr = div_pow10.div_256_pow10_checked_q256res(nCoeff, gap);
     const nAligned = U256.new(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3);
     const coeffSum = addsub256.add_256_256x256(mAligned.dw0(), mAligned.dw1(), mAligned.dw2(), mAligned.dw3(), nAligned.dw0(), nAligned.dw1(), nAligned.dw2(), nAligned.dw3());
-    return d38fin.finalize38_256(sign, qAlign, coeffSum, qr.residue);
+    return d38fin.d38_finalize_256(sign, qAlign, coeffSum, qr.residue);
 }
 
-fn addWide38UnlikeSign(mSign: bool, mQ: i64, mCoeff: U256, nSign: bool, nQ: i64, nCoeff: U256) D38 {
+fn d38_addWideUnlikeSign(mSign: bool, mQ: i64, mCoeff: U256, nSign: bool, nQ: i64, nCoeff: U256) D38 {
     const qDelta = mQ - nQ;
     verify(qDelta >= 0, "");
     const mDigitLen = calc.digitLen_int_256(mCoeff.dw0(), mCoeff.dw1(), mCoeff.dw2(), mCoeff.dw3());
@@ -66,18 +66,18 @@ fn addWide38UnlikeSign(mSign: bool, mQ: i64, mCoeff: U256, nSign: bool, nQ: i64,
     }
     if (ds.swap) {
         // |n| > |m|: result takes n's sign; m was exact, no inversion.
-        return d38fin.finalize38_256(nSign, qAlign, diff, res);
+        return d38fin.d38_finalize_256(nSign, qAlign, diff, res);
     }
     // |m| >= |n|: result takes m's sign; a non-exact n-residue means diff is one
     // ULP too large by a sub-ULP amount — decrement and invert the residue.
     if (res == residue.RESIDUE_EXACT) {
-        return d38fin.finalize38_256(mSign, qAlign, diff, residue.RESIDUE_EXACT);
+        return d38fin.d38_finalize_256(mSign, qAlign, diff, residue.RESIDUE_EXACT);
     }
     const dec = addsub256.sub_256_256x256(diff.dw0(), diff.dw1(), diff.dw2(), diff.dw3(), 1, 0, 0, 0);
-    return d38fin.finalize38_256(mSign, qAlign, dec, residue.residueSubtractionInverse(res));
+    return d38fin.d38_finalize_256(mSign, qAlign, dec, residue.residueSubtractionInverse(res));
 }
 
-pub fn addWide38(prodSign: bool, prodQ: i64, prodCoeff: U256, cSign: bool, cQ: i64, cCoeff: U256) D38 {
+pub fn d38_addWide(prodSign: bool, prodQ: i64, prodCoeff: U256, cSign: bool, cQ: i64, cCoeff: U256) D38 {
     // m = side with the larger qExp; n = the other.
     var mSign: bool = undefined;
     var nSign: bool = undefined;
@@ -101,9 +101,9 @@ pub fn addWide38(prodSign: bool, prodQ: i64, prodCoeff: U256, cSign: bool, cQ: i
         nCoeff = prodCoeff;
     }
     if (mSign == nSign) {
-        return addWide38LikeSign(mSign, mQ, mCoeff, nQ, nCoeff);
+        return d38_addWideLikeSign(mSign, mQ, mCoeff, nQ, nCoeff);
     }
-    return addWide38UnlikeSign(mSign, mQ, mCoeff, nSign, nQ, nCoeff);
+    return d38_addWideUnlikeSign(mSign, mQ, mCoeff, nSign, nQ, nCoeff);
 }
 
 pub fn d38_fma(x: D38, y: D38, c: D38) D38 {
@@ -114,10 +114,10 @@ pub fn d38_fma(x: D38, y: D38, c: D38) D38 {
     const prodSign = d38mod.d38_signFlag(x) != d38mod.d38_signFlag(y);
     const prodQ = d38mod.d38_qExp(x) + d38mod.d38_qExp(y);
     if (d38mod.d38_isZero(c)) {
-        return d38fin.finalize38_256(prodSign, prodQ, prod, residue.RESIDUE_EXACT);
+        return d38fin.d38_finalize_256(prodSign, prodQ, prod, residue.RESIDUE_EXACT);
     }
     const cCoeff = U256.new(c.coeffLo64, c.coeffHi64, 0, 0);
-    return addWide38(prodSign, prodQ, prod, d38mod.d38_signFlag(c), d38mod.d38_qExp(c), cCoeff);
+    return d38_addWide(prodSign, prodQ, prod, d38mod.d38_signFlag(c), d38mod.d38_qExp(c), cCoeff);
 }
 
 const expect = std.testing.expect;

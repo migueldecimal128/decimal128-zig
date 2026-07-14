@@ -19,7 +19,7 @@ inline fn roundsHalfEven(res: Residue, lowDw0: i64) bool {
     return (res == residue.RESIDUE_GT_HALF) or ((res == residue.RESIDUE_HALF) and ((lowDw0 & 1) != 0));
 }
 
-fn scaleDownTailD38(sign: bool, qExp: i64, u128Dw0: i64, u128Dw1: i64, res: Residue) D38 {
+fn d38_scaleDownTail(sign: bool, qExp: i64, u128Dw0: i64, u128Dw1: i64, res: Residue) D38 {
     const roundUp: i64 = if (roundsHalfEven(res, u128Dw0)) 1 else 0;
     const candidate = arith.add_128_128x128(u128Dw0, u128Dw1, roundUp, 0);
     if (tables.cmp_int_128x128_pow10(candidate.dw0(), candidate.dw1(), 38) < 0) {
@@ -33,7 +33,7 @@ fn scaleDownTailD38(sign: bool, qExp: i64, u128Dw0: i64, u128Dw1: i64, res: Resi
     return d38mod.d38_fromSignQExp_64x64(sign, qExp + 1, tables.pow10_128_dw0(37), tables.pow10_128_dw1(37));
 }
 
-pub fn finalize38_128(sign: bool, qExp: i64, u128v: U128, res: Residue) D38 {
+pub fn d38_finalize_128(sign: bool, qExp: i64, u128v: U128, res: Residue) D38 {
     if (tables.cmp_int_128x128_pow10(u128v.dw0(), u128v.dw1(), 38) < 0) {
         const roundUp: i64 = if (roundsHalfEven(res, u128v.dw0())) 1 else 0;
         const rounded = arith.add_128_128x128(u128v.dw0(), u128v.dw1(), roundUp, 0);
@@ -49,19 +49,19 @@ pub fn finalize38_128(sign: bool, qExp: i64, u128v: U128, res: Residue) D38 {
     // u128v >= 10^38: scale down by 10, merging residues.
     const qr = div1e1_q128res_128_magic(u128v.dw0(), u128v.dw1());
     const totalResidue = residue.residueMerge(qr.residue, res);
-    return scaleDownTailD38(sign, qExp + 1, qr.quotDw0, qr.quotDw1, totalResidue);
+    return d38_scaleDownTail(sign, qExp + 1, qr.quotDw0, qr.quotDw1, totalResidue);
 }
 
-pub fn finalize38_256(sign: bool, qExp: i64, u256v: U256, res: Residue) D38 {
+pub fn d38_finalize_256(sign: bool, qExp: i64, u256v: U256, res: Residue) D38 {
     if (arith.isZero_bool_128(u256v.dw2(), u256v.dw3())) { // hi == 0
-        return finalize38_128(sign, qExp, U128{ .v = u256v.lo() }, res);
+        return d38_finalize_128(sign, qExp, U128{ .v = u256v.lo() }, res);
     }
     const digitLen = calc.digitLen_int_256(u256v.dw0(), u256v.dw1(), u256v.dw2(), u256v.dw3());
     const qDelta = digitLen - 38;
     verify(qDelta > 0, "");
     const qr = div_pow10.div_256_pow10_q128res(u256v, qDelta);
     const totalResidue = residue.residueMerge(qr.residue, res);
-    return scaleDownTailD38(sign, qExp + qDelta, qr.quotDw0, qr.quotDw1, totalResidue);
+    return d38_scaleDownTail(sign, qExp + qDelta, qr.quotDw0, qr.quotDw1, totalResidue);
 }
 
 // MARK: - Tests
@@ -69,9 +69,9 @@ pub fn finalize38_256(sign: bool, qExp: i64, u256v: U256, res: Residue) D38 {
 const expect = std.testing.expect;
 const expectEqual = std.testing.expectEqual;
 
-test "finalize38_128 keeps <= 38-digit exact values" {
+test "d38_finalize_128 keeps <= 38-digit exact values" {
     const c = U128{ .v = std.math.pow(u128, 10, 38) - 1 }; // 38 nines
-    const d = finalize38_128(false, 3, c, residue.RESIDUE_EXACT);
+    const d = d38_finalize_128(false, 3, c, residue.RESIDUE_EXACT);
     try expectEqual(c.v, d38mod.d38_u128(d).v);
     try expectEqual(@as(i64, 3), d38mod.d38_qExp(d));
 }
@@ -79,15 +79,15 @@ test "finalize38_128 keeps <= 38-digit exact values" {
 test "finalize38 rounds a 39-digit coefficient to 38 half-even" {
     // 10^38 exactly (39 digits) → scales to 10^37, qExp+1.
     const c = U128{ .v = std.math.pow(u128, 10, 38) };
-    const d = finalize38_128(false, 0, c, residue.RESIDUE_EXACT);
+    const d = d38_finalize_128(false, 0, c, residue.RESIDUE_EXACT);
     try expectEqual(std.math.pow(u128, 10, 37), d38mod.d38_u128(d).v);
     try expectEqual(@as(i64, 1), d38mod.d38_qExp(d));
 }
 
-test "finalize38_256 reduces a wide product" {
+test "d38_finalize_256 reduces a wide product" {
     // (10^30)^2 = 10^60, 61 digits → 38-digit round-half-even.
     const p = mul30sq();
-    const d = finalize38_256(false, 0, p, residue.RESIDUE_EXACT);
+    const d = d38_finalize_256(false, 0, p, residue.RESIDUE_EXACT);
     // 10^60 truncated to 38 digits = 10^37, qExp = 60-37 = 23.
     try expectEqual(std.math.pow(u128, 10, 37), d38mod.d38_u128(d).v);
     try expectEqual(@as(i64, 23), d38mod.d38_qExp(d));
