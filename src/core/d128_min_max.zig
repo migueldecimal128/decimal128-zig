@@ -7,7 +7,7 @@ const D128 = d.D128;
 const ctx_mod = @import("context.zig");
 const Context = ctx_mod.Context;
 const cmpMagFnzFnz = @import("d128_arith_compare.zig").cmpMagFnzFnz;
-const compareTotalOrder = @import("d128_total_order.zig").compareTotalOrder;
+const d128_compareTotal = @import("d128_total_order.zig").d128_compareTotal;
 const verify = @import("../verify.zig").verify;
 
 const MM_MAX: i64 = 1;
@@ -85,7 +85,7 @@ fn minMaxNonNaN(x: D128, y: D128, op: i64) D128 {
         cmp = compareNumericSigned(x, y);
     }
     if (cmp == 0) {
-        cmp = compareTotalOrder(x, y);
+        cmp = d128_compareTotal(x, y);
     }
     const pickX = (cmp >= 0) == ((op & MM_MAX) != 0);
     return if (pickX) x else y;

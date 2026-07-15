@@ -317,8 +317,8 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
     if (eq(op, "maxmag")) return numberOp(mmx.d128_maximumMagnitudeNumber_ctx, case, ctx, true);
     if (eq(op, "minmag")) return numberOp(mmx.d128_minimumMagnitudeNumber_ctx, case, ctx, false);
 
-    if (eq(op, "comparetotal")) return intBin(tord.compareTotalOrder, case, ctx, true);
-    if (eq(op, "comparetotmag")) return intBin(tord.compareTotalOrderMag, case, ctx, true);
+    if (eq(op, "comparetotal")) return intBin(tord.d128_compareTotal, case, ctx, true);
+    if (eq(op, "comparetotmag")) return intBin(tord.d128_compareTotalMag, case, ctx, true);
 
     // Fixed-direction rounding handled above. min/max NaN-propagating (native).
     if (eq(op, "minimum")) return binDecCtxPlain(mmx.d128_minimum_ctx, case, ctx);
