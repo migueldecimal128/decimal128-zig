@@ -91,11 +91,11 @@ pub const DecimalFlags = struct {
     }
 };
 
-// MARK: - FloatingPointClass
+// MARK: - DecimalClass
 
 /// The IEEE 754 class of a value (the `Double.floatingPointClass` analog).
 /// Mirrors the core's `CLASS_*` codes.
-pub const FloatingPointClass = enum(i64) {
+pub const DecimalClass = enum(i64) {
     signalingNaN = dmod.CLASS_SIGNALING_NAN,
     quietNaN = dmod.CLASS_QUIET_NAN,
     negativeInfinity = dmod.CLASS_NEGATIVE_INFINITY,
@@ -107,7 +107,7 @@ pub const FloatingPointClass = enum(i64) {
     positiveNormal = dmod.CLASS_POSITIVE_NORMAL,
     positiveInfinity = dmod.CLASS_POSITIVE_INFINITY,
 
-    pub inline fn code(self: FloatingPointClass) i64 {
+    pub inline fn code(self: DecimalClass) i64 {
         return @intFromEnum(self);
     }
 };

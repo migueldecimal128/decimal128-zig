@@ -24,7 +24,7 @@ const enums = @import("enums.zig");
 pub const DecimalComparison = enums.DecimalComparison;
 pub const DecimalStyle = enums.DecimalStyle;
 pub const DecimalFlags = enums.DecimalFlags;
-pub const FloatingPointClass = enums.FloatingPointClass;
+pub const DecimalClass = enums.DecimalClass;
 
 // MARK: - Rounding
 
@@ -247,7 +247,7 @@ pub const Decimal128 = struct {
         return !core.d128_isNegative(self.core);
     }
     /// The IEEE 754 class of this value.
-    pub inline fn floatingPointClass(self: Decimal128) FloatingPointClass {
+    pub inline fn decimalClass(self: Decimal128) DecimalClass {
         return @enumFromInt(core.d128_ieeeClass(self.core));
     }
 

@@ -214,7 +214,7 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     // → Int: classification, quantum exponent, int64 conversions.
     if (eq(op, "ieeeclass")) {
         const x = decode(opAt(case, 0), pc) orelse return .Skip;
-        return .{ .Int = .{ .value = @intFromEnum(x.floatingPointClass()), .check_flags = false } };
+        return .{ .Int = .{ .value = @intFromEnum(x.decimalClass()), .check_flags = false } };
     }
     if (eq(op, "quantexp")) {
         const x = decode(opAt(case, 0), pc) orelse return .Skip;

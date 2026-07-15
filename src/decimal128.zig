@@ -16,7 +16,7 @@ const enums = @import("wrapper/enums.zig");
 pub const DecimalComparison = enums.DecimalComparison;
 pub const DecimalStyle = enums.DecimalStyle;
 pub const DecimalFlags = enums.DecimalFlags;
-pub const FloatingPointClass = enums.FloatingPointClass;
+pub const DecimalClass = enums.DecimalClass;
 
 const financemod = @import("wrapper/finance.zig");
 pub const Finance = financemod.Finance;
