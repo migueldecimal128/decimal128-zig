@@ -38,9 +38,9 @@ inline fn isTowardNeg(rounding: Round) bool {
 // MARK: - Add
 
 // Fast path: same sign and exponent, coefficient sum fits. Everything else
-// tail-calls d128_add_slow_rnd_ctxnull, so this body stays tiny and (once the
-// Step 3 inline attributes land) inlines via _tte/_rnd/_ctx into the + operator.
-pub fn d128_add_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+// tail-calls the noinline d128_add_slow_rnd_ctxnull, so this body stays tiny and
+// (being `inline fn`) inlines via _tte/_rnd/_ctx into the + operator.
+pub inline fn d128_add_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const xHi49 = d.d128_hi49(x);
     const yHi49 = d.d128_hi49(y);
     const hi49Sum = xHi49 + yHi49;
@@ -54,7 +54,7 @@ pub fn d128_add_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Contex
 
 // Cold: non-finite, zero, and the general finite-nonzero (aligned/unaligned)
 // cases. Kept out of line so the fast entry stays inlinable.
-pub fn d128_add_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+pub noinline fn d128_add_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (d.d128_isNonFinite(x) or d.d128_isNonFinite(y)) {
         return addNonFinite_rnd_ctxnull(x, y, ctxnull);
     }
@@ -71,18 +71,18 @@ pub fn d128_add_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*C
     return addFnzFnz_rnd_ctxnull(x, y, rounding, ctxnull);
 }
 
-pub fn d128_add_tte(x: D128, y: D128) D128 {
+pub inline fn d128_add_tte(x: D128, y: D128) D128 {
     return d128_add_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
 }
-pub fn d128_add_rnd(x: D128, y: D128, rnd: Round) D128 {
+pub inline fn d128_add_rnd(x: D128, y: D128, rnd: Round) D128 {
     return d128_add_rnd_ctxnull(x, y, rnd, null);
 }
-pub fn d128_add_ctx(x: D128, y: D128, ctx: *Context) D128 {
+pub inline fn d128_add_ctx(x: D128, y: D128, ctx: *Context) D128 {
     return d128_add_rnd_ctxnull(x, y, ctx.round, ctx);
 }
 
 // Module-visible: subtract's aligned magnitude-add subcase delegates here.
-pub fn addFnzFnz_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+pub noinline fn addFnzFnz_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const qAligned = imin(d.d128_qExp(x), d.d128_qExp(y));
     const absXShift = d.d128_qExp(x) - qAligned; // one of these is zero
     const absYShift = d.d128_qExp(y) - qAligned;

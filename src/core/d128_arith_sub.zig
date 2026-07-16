@@ -32,10 +32,10 @@ inline fn imin(a: i64, b: i64) i64 {
 // MARK: - Subtract
 
 // Fast path: same exponent. Opposite signs -> magnitude add; same signs ->
-// magnitude subtract. A zero magnitude-subtract result falls through to
-// d128_subtract_slow_rnd_ctxnull, as does any non-fast case, so this body stays
-// tiny and (once Step 3 lands) inlines via _tte/_rnd/_ctx into the - operator.
-pub fn d128_subtract_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+// magnitude subtract. A zero magnitude-subtract result falls through to the
+// noinline d128_subtract_slow_rnd_ctxnull, as does any non-fast case, so this
+// body stays tiny and (being `inline fn`) inlines via _tte/_rnd/_ctx into `-`.
+pub inline fn d128_subtract_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const xHi49 = d.d128_hi49(x);
     const yHi49 = d.d128_hi49(y);
     const hi49Sum = xHi49 + yHi49;
@@ -55,7 +55,7 @@ pub fn d128_subtract_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*C
 
 // Cold: NaN dispatch, and everything the same-exponent fast path did not
 // resolve — delegates to the add core via negate-and-add.
-pub fn d128_subtract_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+pub noinline fn d128_subtract_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
         return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
@@ -66,13 +66,13 @@ pub fn d128_subtract_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull
     return add.addFnzFnz_rnd_ctxnull(x, yNeg, rounding, ctxnull);
 }
 
-pub fn d128_subtract_tte(x: D128, y: D128) D128 {
+pub inline fn d128_subtract_tte(x: D128, y: D128) D128 {
     return d128_subtract_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
 }
-pub fn d128_subtract_rnd(x: D128, y: D128, rnd: Round) D128 {
+pub inline fn d128_subtract_rnd(x: D128, y: D128, rnd: Round) D128 {
     return d128_subtract_rnd_ctxnull(x, y, rnd, null);
 }
-pub fn d128_subtract_ctx(x: D128, y: D128, ctx: *Context) D128 {
+pub inline fn d128_subtract_ctx(x: D128, y: D128, ctx: *Context) D128 {
     return d128_subtract_rnd_ctxnull(x, y, ctx.round, ctx);
 }
 
