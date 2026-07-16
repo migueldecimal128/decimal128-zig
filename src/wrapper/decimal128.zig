@@ -696,6 +696,31 @@ pub const DecimalContext = struct {
         return self.run2(core.d128_maximumMagnitudeNumber_ctx, x, y);
     }
 
+    /// The lesser of `x` and `y`; NaN if either is NaN (IEEE `minimum`); flag-tracked
+    /// (a signaling-NaN operand raises `invalidOperation`). Differs from
+    /// `minimumNumber` only in quiet-NaN handling.
+    pub fn minimum(self: *DecimalContext, x: Decimal128, y: Decimal128) Decimal128 {
+        return self.run2(core.d128_minimum_ctx, x, y);
+    }
+    /// The greater of `x` and `y`; NaN if either is NaN (IEEE `maximum`); flag-tracked
+    /// (a signaling-NaN operand raises `invalidOperation`). Differs from
+    /// `maximumNumber` only in quiet-NaN handling.
+    pub fn maximum(self: *DecimalContext, x: Decimal128, y: Decimal128) Decimal128 {
+        return self.run2(core.d128_maximum_ctx, x, y);
+    }
+    /// The lesser-magnitude operand; NaN if either is NaN; flag-tracked
+    /// (a signaling-NaN operand raises `invalidOperation`). Differs from
+    /// `minimumMagnitudeNumber` only in quiet-NaN handling.
+    pub fn minimumMagnitude(self: *DecimalContext, x: Decimal128, y: Decimal128) Decimal128 {
+        return self.run2(core.d128_minimumMagnitude_ctx, x, y);
+    }
+    /// The greater-magnitude operand; NaN if either is NaN; flag-tracked
+    /// (a signaling-NaN operand raises `invalidOperation`). Differs from
+    /// `maximumMagnitudeNumber` only in quiet-NaN handling.
+    pub fn maximumMagnitude(self: *DecimalContext, x: Decimal128, y: Decimal128) Decimal128 {
+        return self.run2(core.d128_maximumMagnitude_ctx, x, y);
+    }
+
     /// The adjusted (scientific) exponent of `x` as a `Decimal128` (IEEE `logB`),
     /// flag-tracked.
     pub fn logB(self: *DecimalContext, x: Decimal128) Decimal128 {

@@ -180,11 +180,18 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     if (eq(op, "remainder")) return bin2ctx(case, pc, ctx, DecimalContext.remainderTrunc);
     if (eq(op, "divideint")) return bin2ctx(case, pc, ctx, DecimalContext.integerDivided);
 
-    // min/max *Number forms.
+    // min/max *Number forms (NaN-ignoring).
     if (eq(op, "max")) return bin2ctx(case, pc, ctx, DecimalContext.maximumNumber);
     if (eq(op, "min")) return bin2ctx(case, pc, ctx, DecimalContext.minimumNumber);
     if (eq(op, "maxmag")) return bin2ctx(case, pc, ctx, DecimalContext.maximumMagnitudeNumber);
     if (eq(op, "minmag")) return bin2ctx(case, pc, ctx, DecimalContext.minimumMagnitudeNumber);
+
+    // min/max NaN-propagating forms — flag-tracked (a signaling NaN raises
+    // invalidOperation); differ from the *Number forms only in quiet-NaN handling.
+    if (eq(op, "maximum")) return bin2ctx(case, pc, ctx, DecimalContext.maximum);
+    if (eq(op, "minimum")) return bin2ctx(case, pc, ctx, DecimalContext.minimum);
+    if (eq(op, "maximummag")) return bin2ctx(case, pc, ctx, DecimalContext.maximumMagnitude);
+    if (eq(op, "minimummag")) return bin2ctx(case, pc, ctx, DecimalContext.minimumMagnitude);
 
     // strip (quiet) / logB (flag-tracked).
     if (eq(op, "reduce")) return un1bare(case, pc, Decimal128.strippingTrailingZeros);

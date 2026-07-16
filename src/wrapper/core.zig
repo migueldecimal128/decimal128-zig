@@ -217,6 +217,10 @@ pub const d128_minimumNumber_ctx = mmxmod.d128_minimumNumber_ctx;
 pub const d128_maximumNumber_ctx = mmxmod.d128_maximumNumber_ctx;
 pub const d128_minimumMagnitudeNumber_ctx = mmxmod.d128_minimumMagnitudeNumber_ctx;
 pub const d128_maximumMagnitudeNumber_ctx = mmxmod.d128_maximumMagnitudeNumber_ctx;
+pub const d128_minimum_ctx = mmxmod.d128_minimum_ctx;
+pub const d128_maximum_ctx = mmxmod.d128_maximum_ctx;
+pub const d128_minimumMagnitude_ctx = mmxmod.d128_minimumMagnitude_ctx;
+pub const d128_maximumMagnitude_ctx = mmxmod.d128_maximumMagnitude_ctx;
 
 // MARK: - Total order
 
