@@ -495,7 +495,7 @@ fn nativeOperation(name: []const u8) ?[]const u8 {
         .{ "d128_totalOrder", "totalorder" },                                   .{ "d128_totalOrderMag", "totalordermag" },
         .{ "d128_fitsInt64", "fitsint64" },                                     .{ "d128_fitsUInt64", "fitsuint64" },
         .{ "d128_square_ctx", "square" },                                        .{ "d128_from_bid64", "from_bid64" },
-        .{ "d128_from_dpd64", "from_dpd64" },
+        .{ "d128_from_dpd64", "from_dpd64" },                                    .{ "d128_parse", "parse" },
     };
     inline for (map) |pair| {
         if (std.mem.eql(u8, name, pair[0])) return pair[1];

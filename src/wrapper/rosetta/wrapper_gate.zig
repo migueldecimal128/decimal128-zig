@@ -63,6 +63,11 @@ const Plan = union(enum) {
     Cmp: CmpPlan,
     Int: IntPlan,
     Skip,
+    // An unconditional pass the arm already adjudicated (e.g. strict parse
+    // correctly rejected a malformed string — there is no value/flag column to
+    // compare). And a hard failure with a ready-made diagnostic message.
+    Pass,
+    Fail: []const u8,
 };
 
 // MARK: - Operand / expected decode (public construction only)
@@ -294,6 +299,20 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     if (eq(op, "from_dpd64")) {
         const word = cse.decimal64Hex(opAt(case, 0)) orelse return .Skip;
         return dec(Decimal128.fromDpd64(word), .automatic, false);
+    }
+
+    // Strict parse (decimal character sequence -> Decimal128) via the public
+    // failable `Decimal128.parse`. Native-only; operand 0 is the RAW string (NOT
+    // the generic decode). A `FAIL` result asserts the parse returns null (→ an
+    // unconditional pass); otherwise the parsed value is compared as a decimal.
+    if (eq(op, "parse")) {
+        const parsed = Decimal128.parse(opAt(case, 0));
+        if (eq(case.result, "FAIL")) {
+            if (parsed == null) return .Pass;
+            return .{ .Fail = "d128_parse: input should have failed to parse" };
+        }
+        const v = parsed orelse return .{ .Fail = "d128_parse: input unexpectedly failed to parse" };
+        return dec(v, .automatic, false);
     }
 
     // Formatting (parse already rounded + flagged an over-precision literal).
@@ -676,6 +695,13 @@ fn evaluate(case: *const Case, out: *Outcome, a: std.mem.Allocator) void {
         .Bool => |p| compareBool(case, p.value, &ctx, p.check_flags, out, a),
         .Cmp => |p| compareCmp(case, p.value, &ctx, p.check_flags, out, a),
         .Int => |p| compareInt(case, p.value, &ctx, p.check_flags, out, a),
+        .Pass => out.passed += 1,
+        .Fail => |msg| {
+            out.failed += 1;
+            if (out.failures.items.len < FAILURE_CAP) {
+                out.failures.append(a, std.fmt.allocPrint(a, "[{s}] {s}: {s}\n  {s}", .{ @tagName(case.source), case.operation, case.text, msg }) catch "?") catch {};
+            }
+        },
     }
 }
 

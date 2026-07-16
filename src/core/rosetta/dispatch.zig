@@ -263,6 +263,21 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
         return .{ .observed = .{ .Dec = dpdm.d128_from_dpd64(word) }, .expected = decOp(case), .value_only = true };
     }
 
+    // decimal character sequence -> decimal128 (strict, failable parse). Native
+    // only. Operand 0 is the RAW string taken verbatim (NOT the dialect decoder —
+    // a failure operand is deliberately un-parseable). Rounding ignored, no flags.
+    // A `FAIL` result asserts the parser REJECTS the input: observed = did-parse-
+    // succeed, expected = false. Otherwise the parsed value is bitwise-compared
+    // against the decoded expected (an impossible failure poisons with sNaN0).
+    if (eq(op, "parse")) {
+        var pv: D128 = undefined;
+        const ok = parsem.d128_parse(case.operands[0], &pv);
+        if (eqStr(case.result, "FAIL")) {
+            return .{ .observed = .{ .Bool = ok }, .expected = .{ .Bool = eqStr(case.result, "1") }, .value_only = false };
+        }
+        return .{ .observed = .{ .Dec = if (ok) pv else d.D128_SNAN0 }, .expected = decOp(case), .value_only = true };
+    }
+
     // Compare → code
     if (eq(op, "compare")) {
         const x = decodeOperand(case.operands[0], src, ctx);
