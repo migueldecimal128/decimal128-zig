@@ -95,7 +95,8 @@ test {
     _ = @import("core/bexp_minmax.zig");
     _ = @import("core/d128_arith_compare.zig");
     _ = @import("core/d128_arith_mul.zig");
-    _ = @import("core/d128_arith_addsub.zig");
+    _ = @import("core/d128_arith_add.zig");
+    _ = @import("core/d128_arith_sub.zig");
     // Core wave G — divide / fma / sqrt / parse
     _ = @import("core/d128_constants.zig");
     _ = @import("core/d128_arith_fma.zig");

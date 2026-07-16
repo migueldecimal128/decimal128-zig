@@ -17,7 +17,8 @@ const Flags = @import("../flags.zig").Flags;
 const D128 = @import("../d128.zig").D128;
 const d = @import("../d128.zig");
 const nc = @import("../d128_non_computational.zig");
-const addsub = @import("../d128_arith_addsub.zig");
+const add = @import("../d128_arith_add.zig");
+const sub = @import("../d128_arith_sub.zig");
 const muls = @import("../d128_arith_mul.zig");
 const divs = @import("../d128_arith_div.zig");
 const fmas = @import("../d128_arith_fma.zig");
@@ -231,8 +232,8 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
     }
 
     // Arithmetic (flags checked), with Intel NaN-payload rewrite on the expected.
-    if (eq(op, "add")) return binDec(addsub.d128_add_ctx, case, ctx, true);
-    if (eq(op, "subtract")) return binDec(addsub.d128_subtract_ctx, case, ctx, true);
+    if (eq(op, "add")) return binDec(add.d128_add_ctx, case, ctx, true);
+    if (eq(op, "subtract")) return binDec(sub.d128_subtract_ctx, case, ctx, true);
     if (eq(op, "multiply")) return binDec(muls.d128_multiply_ctx, case, ctx, true);
     if (eq(op, "divide")) return binDec(divs.d128_divide_ctx, case, ctx, true);
     if (eq(op, "fma")) {

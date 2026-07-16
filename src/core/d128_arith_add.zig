@@ -1,9 +1,10 @@
-//! IEEE 754 decimal128 add / subtract. d128_*_rnd_ctxnull is the general body;
-//! the _tte / _rnd / _ctx forms are thin specializations. The FNZ alignment
+//! IEEE 754 decimal128 addition. d128_add_rnd_ctxnull is the general body; the
+//! _tte / _rnd / _ctx forms are thin specializations. The FNZ alignment
 //! machinery folds the smaller operand's shifted-out digits into a residue, with
-//! Fully/Borderline Swamped fast paths for the dominant far case.
+//! Fully/Borderline Swamped fast paths for the dominant far case. Subtract
+//! (d128_arith_sub.zig) delegates its aligned magnitude-add subcase back here via
+//! the module-visible addFnzFnz_rnd_ctxnull.
 
-const std = @import("std");
 const d = @import("d128.zig");
 const D128 = d.D128;
 const nc = @import("d128_non_computational.zig");
@@ -22,6 +23,7 @@ const calc = @import("../primitive/calc_bit_len_digit_len.zig");
 const ushr_64_64 = @import("../primitive/tier0.zig").ushr_64_64;
 const U128 = @import("../primitive/u128.zig").U128;
 const verify = @import("../verify.zig").verify;
+const sub = @import("d128_arith_sub.zig");
 
 inline fn imin(a: i64, b: i64) i64 {
     return if (a < b) a else b;
@@ -70,7 +72,8 @@ pub fn d128_add_ctx(x: D128, y: D128, ctx: *Context) D128 {
     return d128_add_rnd_ctxnull(x, y, ctx.round, ctx);
 }
 
-fn addFnzFnz_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+// Module-visible: subtract's aligned magnitude-add subcase delegates here.
+pub fn addFnzFnz_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const qAligned = imin(d.d128_qExp(x), d.d128_qExp(y));
     const absXShift = d.d128_qExp(x) - qAligned; // one of these is zero
     const absYShift = d.d128_qExp(y) - qAligned;
@@ -102,43 +105,6 @@ fn addFnzFnz_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) 
     } else {
         return addFnzFnzUnalignedUnlikeSign_rnd_ctxnull(x, y, rounding, ctxnull);
     }
-}
-
-// MARK: - Subtract
-
-pub fn d128_subtract_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    const xHi49 = d.d128_hi49(x);
-    const yHi49 = d.d128_hi49(y);
-    const hi49Sum = xHi49 + yHi49;
-    if ((ushr_64_64(hi49Sum, 48) == 0) and (d.d128_qExp(x) == d.d128_qExp(y))) {
-        if (d.d128_qExpAndSignBit(x) != d.d128_qExpAndSignBit(y)) {
-            const coeffSum = arith.add_128_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
-            return D128.from_qexpsign_coeff(d.d128_qExpAndSignBit(x), coeffSum);
-        }
-        const ds = arith.subAbs_d128swap_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
-        if (!arith.isZero_bool_128(ds.diffDw0, ds.diffDw1)) {
-            const resultQExpAndSignBit = d.d128_qExpAndSignBit(x) ^ @as(i64, if (ds.swap) 1 else 0);
-            return D128.from_qexpsign_coeff(resultQExpAndSignBit, arith.fromLoHi_128_64x64(ds.diffDw0, ds.diffDw1));
-        }
-    }
-    if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
-        return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
-    }
-    const yNeg = nc.d128_negate(y);
-    if (d.d128_isNonFinite(x) or d.d128_isNonFinite(yNeg) or d.d128_isZER(x) or d.d128_isZER(yNeg)) {
-        return d128_add_rnd_ctxnull(x, yNeg, rounding, ctxnull);
-    }
-    return addFnzFnz_rnd_ctxnull(x, yNeg, rounding, ctxnull);
-}
-
-pub fn d128_subtract_tte(x: D128, y: D128) D128 {
-    return d128_subtract_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
-}
-pub fn d128_subtract_rnd(x: D128, y: D128, rnd: Round) D128 {
-    return d128_subtract_rnd_ctxnull(x, y, rnd, null);
-}
-pub fn d128_subtract_ctx(x: D128, y: D128, ctx: *Context) D128 {
-    return d128_subtract_rnd_ctxnull(x, y, ctx.round, ctx);
 }
 
 // MARK: - Unaligned helpers
@@ -186,9 +152,9 @@ fn addFnzFnzUnalignedUnlikeSign_rnd_ctxnull(x: D128, y: D128, rounding: Round, c
     verify(d.d128_signFlag(x) != d.d128_signFlag(y), "");
     const cmp = cmpMagFnzFnz(x, y);
     if (cmp > 0) {
-        return subMagUnalignedFnzFnz_rnd_ctxnull(d.d128_signFlag(x), x, y, rounding, ctxnull);
+        return sub.subMagUnalignedFnzFnz_rnd_ctxnull(d.d128_signFlag(x), x, y, rounding, ctxnull);
     } else if (cmp < 0) {
-        return subMagUnalignedFnzFnz_rnd_ctxnull(d.d128_signFlag(y), y, x, rounding, ctxnull);
+        return sub.subMagUnalignedFnzFnz_rnd_ctxnull(d.d128_signFlag(y), y, x, rounding, ctxnull);
     } else {
         return d.d128_zero(isTowardNeg(rounding), imin(d.d128_qExp(x), d.d128_qExp(y)));
     }
@@ -225,80 +191,6 @@ pub fn preferMinimumQExp_exact(x: D128, otherExp: i64) D128 {
     const zQ = xQ - shiftLeft;
     verify(finalize.isCanonical34_128(zQ, zCoeff), "");
     return D128.from_sign_qexp_coeff(xSign, zQ, zCoeff);
-}
-
-fn subMagUnalignedFnzFnz_rnd_ctxnull(zSign: bool, m: D128, s: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    verify(d.d128_isFNZ(m) and d.d128_isFNZ(s), "");
-    verify(d.d128_qExp(m) != d.d128_qExp(s), "");
-    verify(cmpMagFnzFnz(m, s) > 0, "");
-    const mQ = d.d128_qExp(m);
-    const mCoeff = d.d128_u128(m);
-    const mDigitLen = calc.digitLen_int_128(mCoeff.dw0(), mCoeff.dw1());
-    const sQ = d.d128_qExp(s);
-    const sCoeff = d.d128_u128(s);
-    var sDigitLen: i64 = -1;
-    const gap = mQ - sQ;
-    if (gap < 0) {
-        // |m| > |s| but qExp(m) < qExp(s): scale s up and subtract.
-        const prod = mulPow10_128_128(sCoeff.dw0(), sCoeff.dw1(), -gap);
-        const diff = arith.sub_128_128x128(mCoeff.dw0(), mCoeff.dw1(), prod.dw0(), prod.dw1());
-        return finalize.finalize_128_ctxnull(zSign, mQ, diff, residue.RESIDUE_EXACT, rounding, ctxnull);
-    }
-    verify(mDigitLen <= 34, "");
-
-    // Fully + Borderline Swamped fast path, at 34-digit (headroom) scale.
-    const headroom = 34 - mDigitLen;
-    const shiftM34 = imin(gap, headroom);
-    const qAlign34 = mQ - shiftM34;
-    const shiftS34 = qAlign34 - sQ;
-    var isSwamped = (shiftS34 >= 35);
-    if (!isSwamped) {
-        sDigitLen = calc.digitLen_int_128(sCoeff.dw0(), sCoeff.dw1());
-        isSwamped = (shiftS34 >= sDigitLen);
-    }
-    if (isSwamped) {
-        const mScaled = if (shiftM34 == 0) mCoeff else mulPow10_128_128(mCoeff.dw0(), mCoeff.dw1(), shiftM34);
-        if (tables.cmp_int_128x128_pow10(mScaled.dw0(), mScaled.dw1(), 33) != 0) { // not 10^33
-            var raw: Residue = undefined;
-            if ((shiftS34 >= 35) or (shiftS34 > sDigitLen)) {
-                raw = residue.RESIDUE_LT_HALF;
-            } else {
-                raw = residue.residueFromDecadeWithDigitLen_128(sCoeff.dw0(), sCoeff.dw1(), sDigitLen);
-            }
-            const z = arith.sub_128_128x128(mScaled.dw0(), mScaled.dw1(), 1, 0);
-            return finalize.finalizeSwampedFnz_128_ctxnull(zSign, qAlign34, z, residue.residueSubtractionInverse(raw), rounding, ctxnull);
-        }
-        // mScaled == 10^33: fall through to the guard path.
-    }
-
-    // Power-of-ten swamped (the 10^33 exception) and partial overlap: keep the guard.
-    const headroomWithGuard = 1 + headroom;
-    const shiftMLeft = imin(gap, headroomWithGuard);
-
-    const qAlign = mQ - shiftMLeft;
-    const shiftSRight = qAlign - sQ;
-    verify(shiftSRight >= 0, "");
-
-    var zCoeff = mulPow10_128_128(mCoeff.dw0(), mCoeff.dw1(), shiftMLeft);
-    if (sDigitLen == -1) {
-        sDigitLen = calc.digitLen_int_128(sCoeff.dw0(), sCoeff.dw1());
-    }
-    // Fully Swamped fast path (at guard scale).
-    if (shiftSRight > sDigitLen) {
-        const z = arith.sub_128_128x128(zCoeff.dw0(), zCoeff.dw1(), 1, 0);
-        return finalize.finalizeAddSubFnz_128_ctxnull(zSign, qAlign, z, residue.residueSubtractionInverse(residue.RESIDUE_LT_HALF), rounding, ctxnull);
-    }
-    const qr = div_pow10.div_128_pow10_checked_q128res(sCoeff, shiftSRight);
-    const rawResidue = qr.residue;
-    zCoeff = arith.sub_128_128x128(zCoeff.dw0(), zCoeff.dw1(), qr.quotDw0, qr.quotDw1);
-    var res: Residue = undefined;
-    if (rawResidue == residue.RESIDUE_EXACT) {
-        res = residue.RESIDUE_EXACT;
-    } else {
-        res = residue.residueSubtractionInverse(rawResidue);
-        zCoeff = arith.sub_128_128x128(zCoeff.dw0(), zCoeff.dw1(), 1, 0);
-    }
-    return finalize.finalizeAddSubFnz_128_ctxnull(zSign, qAlign, zCoeff, res, rounding, ctxnull);
 }
 
 // MARK: - Tests

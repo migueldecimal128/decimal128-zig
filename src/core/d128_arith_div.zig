@@ -25,7 +25,8 @@ const U128 = @import("../primitive/u128.zig").U128;
 const Flags = @import("flags.zig").Flags;
 const toint = @import("d128_to_integral.zig");
 const fma = @import("d128_arith_fma.zig");
-const addsub = @import("d128_arith_addsub.zig");
+const add = @import("d128_arith_add.zig");
+const sub = @import("d128_arith_sub.zig");
 const nc = @import("d128_non_computational.zig");
 const cmpMagFnzFnz = @import("d128_arith_compare.zig").cmpMagFnzFnz;
 const verify = @import("../verify.zig").verify;
@@ -271,7 +272,7 @@ fn remainderNearFnzFnz(x: D128, y: D128, ctxnull: ?*Context) D128 {
 
     var fl = Flags.new();
     var truncCtx = Context.make(Round.ROUND_TOWARD_ZERO, &fl);
-    const r2 = if (d.d128_signFlag(r1)) addsub.d128_add_ctx(r1, y, &truncCtx) else addsub.d128_subtract_ctx(r1, y, &truncCtx);
+    const r2 = if (d.d128_signFlag(r1)) add.d128_add_ctx(r1, y, &truncCtx) else sub.d128_subtract_ctx(r1, y, &truncCtx);
 
     const cmp = cmpMagFnzFnz(r1, r2);
     if ((cmp > 0) or ((cmp == 0) and rt.truncIsOdd)) {

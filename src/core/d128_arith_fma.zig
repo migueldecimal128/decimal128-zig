@@ -8,7 +8,7 @@ const D128 = d.D128;
 const ctx_mod = @import("context.zig");
 const Context = ctx_mod.Context;
 const Round = @import("round.zig").Round;
-const addsub = @import("d128_arith_addsub.zig");
+const add = @import("d128_arith_add.zig");
 const finalize = @import("finalize.zig");
 const div_pow10 = @import("div_pow10.zig");
 const mul_pow10 = @import("../primitive/mul_pow10.zig");
@@ -39,7 +39,7 @@ pub fn d128_fma_rnd_ctxnull(x: D128, y: D128, av: D128, rounding: Round, ctxnull
     // Fast path: product fits 128 bits, exponent in range, a finite.
     if (((prod.dw3() | prod.dw2()) == 0) and (ushr_64_64(prod.dw1(), 48) == 0) and (prodQExp >= -6176) and (prodQExp <= 6111) and d.d128_isFIN(av)) {
         const product = D128.from_sign_qexp_coeff(prodSignFlag, prodQExp, U128{ .v = prod.lo() });
-        return addsub.d128_add_rnd_ctxnull(product, av, rounding, ctxnull);
+        return add.d128_add_rnd_ctxnull(product, av, rounding, ctxnull);
     }
     return fmaSlow_rnd_ctxnull(x, y, av, prod, rounding, ctxnull);
 }
@@ -128,7 +128,7 @@ fn fmaZeroProd_ctxnull(x: D128, y: D128, av: D128, rounding: Round, ctxnull: ?*C
         return d.d128_zero(fmaSign, imin(prodQ, d.d128_qExp(av)));
     }
     if (prodQ < d.d128_qExp(av)) {
-        return addsub.preferMinimumQExp_exact(av, prodQ);
+        return add.preferMinimumQExp_exact(av, prodQ);
     }
     return av;
 }
@@ -141,7 +141,7 @@ fn fmaInfProdCtx(infSign: bool, av: D128) D128 {
 fn fmaFnzFnzZer_ctxnull(prodSign: bool, prodQ: i64, prod: U256, av: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const productD128 = finalize.finalize_256_ctxnull(prodSign, prodQ, prod, residue.RESIDUE_EXACT, rounding, ctxnull);
     if (d.d128_isFIN(productD128) and !d.d128_isZER(productD128)) {
-        return addsub.preferMinimumQExp_exact(productD128, d.d128_qExp(av));
+        return add.preferMinimumQExp_exact(productD128, d.d128_qExp(av));
     }
     return productD128;
 }

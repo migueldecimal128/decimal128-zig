@@ -51,13 +51,14 @@ pub const d128_copySign = ncmod.d128_copySign;
 
 // MARK: - Arithmetic (tte / rnd / ctx)
 
-const addsub = @import("../core/d128_arith_addsub.zig");
-pub const d128_add_tte = addsub.d128_add_tte;
-pub const d128_subtract_tte = addsub.d128_subtract_tte;
-pub const d128_add_rnd = addsub.d128_add_rnd;
-pub const d128_subtract_rnd = addsub.d128_subtract_rnd;
-pub const d128_add_ctx = addsub.d128_add_ctx;
-pub const d128_subtract_ctx = addsub.d128_subtract_ctx;
+const add = @import("../core/d128_arith_add.zig");
+const sub = @import("../core/d128_arith_sub.zig");
+pub const d128_add_tte = add.d128_add_tte;
+pub const d128_subtract_tte = sub.d128_subtract_tte;
+pub const d128_add_rnd = add.d128_add_rnd;
+pub const d128_subtract_rnd = sub.d128_subtract_rnd;
+pub const d128_add_ctx = add.d128_add_ctx;
+pub const d128_subtract_ctx = sub.d128_subtract_ctx;
 
 const mulmod = @import("../core/d128_arith_mul.zig");
 pub const d128_multiply_tte = mulmod.d128_multiply_tte;

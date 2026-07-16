@@ -7,12 +7,12 @@ const D128 = d.D128;
 const ctx_mod = @import("context.zig");
 const Context = ctx_mod.Context;
 const Round = @import("round.zig").Round;
-const addsub = @import("d128_arith_addsub.zig");
+const add = @import("d128_arith_add.zig");
 const pown = @import("d128_pown.zig");
 const verify = @import("../verify.zig").verify;
 
 fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
-    const t = addsub.d128_add_rnd_ctxnull(d.d128_fromInt64(1), x, rounding, ctxnull);
+    const t = add.d128_add_rnd_ctxnull(d.d128_fromInt64(1), x, rounding, ctxnull);
     if (d.d128_signFlag(t) and !d.d128_isZER(t)) {
         return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .COMPOUND_X_LT_NEG_ONE); // x < −1
     }

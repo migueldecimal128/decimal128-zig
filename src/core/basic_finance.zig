@@ -15,7 +15,8 @@ const D128 = d.D128;
 const D128_ZERO = d.D128_ZERO;
 const D128_QNAN0 = d.D128_QNAN0;
 
-const addsub = @import("d128_arith_addsub.zig");
+const addmod = @import("d128_arith_add.zig");
+const submod = @import("d128_arith_sub.zig");
 const muls = @import("d128_arith_mul.zig");
 const divs = @import("d128_arith_div.zig");
 const nc = @import("d128_non_computational.zig");
@@ -28,8 +29,8 @@ const verify = verifymod.verify;
 const demand = verifymod.demand;
 
 // Short aliases for the core ops these compositions lean on.
-const add = addsub.d128_add_tte;
-const sub = addsub.d128_subtract_tte;
+const add = addmod.d128_add_tte;
+const sub = submod.d128_subtract_tte;
 const mul = muls.d128_multiply_tte;
 const div = divs.d128_divide_tte;
 const compound = compoundm.d128_compound_tte;
