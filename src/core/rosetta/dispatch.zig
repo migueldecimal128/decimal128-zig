@@ -408,10 +408,19 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
     if (eq(op, "to_int64_xfloor")) return intConv(toint.d128_toInt64TowardNegativeSignalInexact_ctxnull, case, ctx);
     if (eq(op, "to_int64_xint")) return intConv(toint.d128_toInt64TowardZeroSignalInexact_ctxnull, case, ctx);
 
-    // decimal → unsigned int64, toward zero (the only directed unsigned form the
-    // core provides). Expected can exceed i64 max (e.g. Intel's 2^63 invalid
-    // sentinel), so the u64 result is parsed/carried as a bit pattern.
+    // decimal → unsigned int64, full directed family (five directions ×
+    // {quiet, signal-inexact}). Expected can exceed i64 max (e.g. Intel's 2^63
+    // invalid sentinel), so the u64 result is parsed/carried as a bit pattern.
+    if (eq(op, "to_uint64_rnint")) return uintConv(toint.d128_toUInt64TiesToEven_ctxnull, case, ctx);
+    if (eq(op, "to_uint64_rninta")) return uintConv(toint.d128_toUInt64TiesToAway_ctxnull, case, ctx);
+    if (eq(op, "to_uint64_ceil")) return uintConv(toint.d128_toUInt64TowardPositive_ctxnull, case, ctx);
+    if (eq(op, "to_uint64_floor")) return uintConv(toint.d128_toUInt64TowardNegative_ctxnull, case, ctx);
     if (eq(op, "to_uint64_int")) return uintConv(toint.d128_toUInt64TowardZero_ctxnull, case, ctx);
+    if (eq(op, "to_uint64_xrnint")) return uintConv(toint.d128_toUInt64TiesToEvenSignalInexact_ctxnull, case, ctx);
+    if (eq(op, "to_uint64_xrninta")) return uintConv(toint.d128_toUInt64TiesToAwaySignalInexact_ctxnull, case, ctx);
+    if (eq(op, "to_uint64_xceil")) return uintConv(toint.d128_toUInt64TowardPositiveSignalInexact_ctxnull, case, ctx);
+    if (eq(op, "to_uint64_xfloor")) return uintConv(toint.d128_toUInt64TowardNegativeSignalInexact_ctxnull, case, ctx);
+    if (eq(op, "to_uint64_xint")) return uintConv(toint.d128_toUInt64TowardZeroSignalInexact_ctxnull, case, ctx);
 
     if (eq(op, "samequantum")) {
         const x = decodeOperand(case.operands[0], src, ctx);

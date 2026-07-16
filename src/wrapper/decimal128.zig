@@ -107,6 +107,30 @@ pub const Rounding = enum(i64) {
         };
     }
 
+    /// Converts `x` to `u64`, discarding any fraction in this direction, no flag
+    /// tracking. A NaN/infinite/negative/out-of-range operand returns 0.
+    pub fn toUInt64(self: Rounding, x: Decimal128) u64 {
+        return switch (self) {
+            .tiesToEven => core.d128_toUInt64TiesToEven_ctxnull(x.core, null),
+            .tiesToAway => core.d128_toUInt64TiesToAway_ctxnull(x.core, null),
+            .towardZero => core.d128_toUInt64TowardZero_ctxnull(x.core, null),
+            .towardPositive => core.d128_toUInt64TowardPositive_ctxnull(x.core, null),
+            .towardNegative => core.d128_toUInt64TowardNegative_ctxnull(x.core, null),
+        };
+    }
+
+    /// Like `toUInt64`, but the signaling form (IEEE convertToIntegerExact).
+    /// Without a context there is no sink, so the `inexact` signal is dropped.
+    pub fn toUInt64SignalingInexact(self: Rounding, x: Decimal128) u64 {
+        return switch (self) {
+            .tiesToEven => core.d128_toUInt64TiesToEvenSignalInexact_ctxnull(x.core, null),
+            .tiesToAway => core.d128_toUInt64TiesToAwaySignalInexact_ctxnull(x.core, null),
+            .towardZero => core.d128_toUInt64TowardZeroSignalInexact_ctxnull(x.core, null),
+            .towardPositive => core.d128_toUInt64TowardPositiveSignalInexact_ctxnull(x.core, null),
+            .towardNegative => core.d128_toUInt64TowardNegativeSignalInexact_ctxnull(x.core, null),
+        };
+    }
+
     // Math family on the rounding direction (flag-free): the direction is the
     // receiver, the operand(s) are parameters, and no flags are raised — the
     // no-flag counterpart of the `DecimalContext` math. WrapperLayer.md §11.
@@ -797,6 +821,35 @@ pub const DecimalContext = struct {
             .towardZero => core.d128_toInt64TowardZeroSignalInexact_ctxnull(x.core, &ctx),
             .towardPositive => core.d128_toInt64TowardPositiveSignalInexact_ctxnull(x.core, &ctx),
             .towardNegative => core.d128_toInt64TowardNegativeSignalInexact_ctxnull(x.core, &ctx),
+        };
+        self.flags = ctx.flags.*;
+        return r;
+    }
+
+    /// Converts `x` to `u64`, discarding any fraction by this context's rounding.
+    /// Raises `invalidOperation` for a NaN/infinite/negative/out-of-range operand.
+    pub fn toUInt64(self: *DecimalContext, x: Decimal128) u64 {
+        var ctx = self.coreCtx();
+        const r = switch (self.rounding) {
+            .tiesToEven => core.d128_toUInt64TiesToEven_ctxnull(x.core, &ctx),
+            .tiesToAway => core.d128_toUInt64TiesToAway_ctxnull(x.core, &ctx),
+            .towardZero => core.d128_toUInt64TowardZero_ctxnull(x.core, &ctx),
+            .towardPositive => core.d128_toUInt64TowardPositive_ctxnull(x.core, &ctx),
+            .towardNegative => core.d128_toUInt64TowardNegative_ctxnull(x.core, &ctx),
+        };
+        self.flags = ctx.flags.*;
+        return r;
+    }
+    /// Like `toUInt64`, but additionally raises `inexact` when a fraction is
+    /// discarded (IEEE convertToIntegerExact).
+    pub fn toUInt64SignalingInexact(self: *DecimalContext, x: Decimal128) u64 {
+        var ctx = self.coreCtx();
+        const r = switch (self.rounding) {
+            .tiesToEven => core.d128_toUInt64TiesToEvenSignalInexact_ctxnull(x.core, &ctx),
+            .tiesToAway => core.d128_toUInt64TiesToAwaySignalInexact_ctxnull(x.core, &ctx),
+            .towardZero => core.d128_toUInt64TowardZeroSignalInexact_ctxnull(x.core, &ctx),
+            .towardPositive => core.d128_toUInt64TowardPositiveSignalInexact_ctxnull(x.core, &ctx),
+            .towardNegative => core.d128_toUInt64TowardNegativeSignalInexact_ctxnull(x.core, &ctx),
         };
         self.flags = ctx.flags.*;
         return r;

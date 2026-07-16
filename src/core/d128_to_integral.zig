@@ -237,13 +237,48 @@ pub fn d128_toInt64TowardNegativeSignalInexact_ctxnull(x: D128, c: ?*Context) i6
     return d128ConvertToInt64_ctxnull(x, Round.ROUND_TOWARD_NEGATIVE, false, c);
 }
 
-// MARK: - Convert to UInt64 (toward zero)
+// MARK: - Convert to UInt64 (all five directions, quiet + signalInexact)
+//
+// The unsigned counterpart of the signed convertToInteger family, mirroring it
+// one-to-one: a directed form per rounding direction plus a `SignalInexact`
+// (IEEE 754-2019 §5.4.1 "Exact") twin for each. Naming follows the Intel libbid
+// op surface:
+//   bid128_to_uint64_rnint   -> toUInt64TiesToEven
+//   bid128_to_uint64_rninta  -> toUInt64TiesToAway
+//   bid128_to_uint64_int     -> toUInt64TowardZero
+//   bid128_to_uint64_ceil    -> toUInt64TowardPositive
+//   bid128_to_uint64_floor   -> toUInt64TowardNegative
+//   bid128_to_uint64_xrnint  -> toUInt64TiesToEvenSignalInexact
+//   ... and similarly for the other four "x"-prefixed (exact) variants.
+//
+// On invalid range (NaN, infinity, a negative value whose rounded magnitude is
+// >= 1, or a magnitude >= 2^64) the result is `0` and `invalidOperation` is
+// raised (matching Intel's bid128_to_uint64_* sentinel convention).
 
-pub fn d128_toUInt64TowardZero_ctxnull(x: D128, ctxnull: ?*Context) u64 {
-    const t = d128_roundToIntegralTowardZero(x);
+// Rounds `x` to an integral value in `rounding`'s direction, then requires the
+// result to lie in `[0, UInt64.max]`. Rounding first makes the range test exact
+// and *direction-dependent*: e.g. a value in `(-1, 0]` rounds to `0` (valid)
+// while `-0.7` toward-negative rounds to `-1` (invalid), and `2^64 - 0.5` fits
+// toward-zero but overflows toward-positive.
+pub fn d128ConvertToUInt64_ctxnull(x: D128, rounding: Round, suppressInexact: bool, ctxnull: ?*Context) u64 {
+    // Round to integral QUIETLY in the requested direction (no flags yet), then
+    // range-check the rounded result. NaN/infinity survive rounding as
+    // non-finite and are rejected by `fitsUInt64`, so the out-of-range branch is
+    // the single INVALID signal (an sNaN is quieted here without a separate
+    // signal — the invalid it deserves is raised below). IEEE mutual exclusion:
+    // inexact is NEVER raised on the invalid path.
+    const t = d128_roundToIntegral_rnd(x, rounding);
     if (!d128_fitsUInt64(t)) {
         _ = ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .CONVERT_NON_FINITE_TO_INTEGER, d.D128_QNAN0);
         return 0;
+    }
+    // In range. For the `Exact` variants, signal `inexact` iff a fraction was
+    // discarded — i.e. the integral result differs in value from the operand.
+    // `isEqual` compares values (not cohorts), so `5.00 -> 5` is exact.
+    if (!suppressInexact) {
+        if (ctxnull) |c| {
+            if (!compare.d128_isEqual(t, x)) _ = ctx_mod.ctxSignalInexact_ctxnull(c, x);
+        }
     }
     const cu = d.d128_u128(t);
     const qExp = d.d128_qExp(t);
@@ -256,6 +291,37 @@ pub fn d128_toUInt64TowardZero_ctxnull(x: D128, ctxnull: ?*Context) u64 {
     }
     const mag: u64 = if (qExp == 0) @bitCast(cu.dw0()) else @as(u64, @bitCast(cu.dw0())) *% @as(u64, @bitCast(tables.pow10_128_dw0(qExp)));
     return mag;
+}
+
+pub fn d128_toUInt64TiesToEven_ctxnull(x: D128, c: ?*Context) u64 {
+    return d128ConvertToUInt64_ctxnull(x, Round.ROUND_TIES_TO_EVEN, true, c);
+}
+pub fn d128_toUInt64TiesToAway_ctxnull(x: D128, c: ?*Context) u64 {
+    return d128ConvertToUInt64_ctxnull(x, Round.ROUND_TIES_TO_AWAY, true, c);
+}
+pub fn d128_toUInt64TowardZero_ctxnull(x: D128, c: ?*Context) u64 {
+    return d128ConvertToUInt64_ctxnull(x, Round.ROUND_TOWARD_ZERO, true, c);
+}
+pub fn d128_toUInt64TowardPositive_ctxnull(x: D128, c: ?*Context) u64 {
+    return d128ConvertToUInt64_ctxnull(x, Round.ROUND_TOWARD_POSITIVE, true, c);
+}
+pub fn d128_toUInt64TowardNegative_ctxnull(x: D128, c: ?*Context) u64 {
+    return d128ConvertToUInt64_ctxnull(x, Round.ROUND_TOWARD_NEGATIVE, true, c);
+}
+pub fn d128_toUInt64TiesToEvenSignalInexact_ctxnull(x: D128, c: ?*Context) u64 {
+    return d128ConvertToUInt64_ctxnull(x, Round.ROUND_TIES_TO_EVEN, false, c);
+}
+pub fn d128_toUInt64TiesToAwaySignalInexact_ctxnull(x: D128, c: ?*Context) u64 {
+    return d128ConvertToUInt64_ctxnull(x, Round.ROUND_TIES_TO_AWAY, false, c);
+}
+pub fn d128_toUInt64TowardZeroSignalInexact_ctxnull(x: D128, c: ?*Context) u64 {
+    return d128ConvertToUInt64_ctxnull(x, Round.ROUND_TOWARD_ZERO, false, c);
+}
+pub fn d128_toUInt64TowardPositiveSignalInexact_ctxnull(x: D128, c: ?*Context) u64 {
+    return d128ConvertToUInt64_ctxnull(x, Round.ROUND_TOWARD_POSITIVE, false, c);
+}
+pub fn d128_toUInt64TowardNegativeSignalInexact_ctxnull(x: D128, c: ?*Context) u64 {
+    return d128ConvertToUInt64_ctxnull(x, Round.ROUND_TOWARD_NEGATIVE, false, c);
 }
 
 // MARK: - Range predicates

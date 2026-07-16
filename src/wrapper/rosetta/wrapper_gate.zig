@@ -54,7 +54,10 @@ const DecPlan = struct { value: Decimal128, style: DecimalStyle, check_flags: bo
 const DecRndPlan = struct { ctx_value: Decimal128, rnd_value: Decimal128, check_flags: bool };
 const BoolPlan = struct { value: bool, check_flags: bool };
 const CmpPlan = struct { value: DecimalComparison, check_flags: bool };
-const IntPlan = struct { value: i64, check_flags: bool };
+// `value` carries the i64 result, or — when `unsigned` is set — the u64 result
+// reinterpreted as an i64 bit pattern (so values up to 2^64-1, e.g. Intel's 2^63
+// invalid sentinel, round-trip). `compareInt` picks the parse/compare width.
+const IntPlan = struct { value: i64, check_flags: bool, unsigned: bool = false };
 
 const Plan = union(enum) {
     Dec: DecPlan,
@@ -115,6 +118,17 @@ fn toInt64Direction(op: []const u8) ?Rounding {
     if (eq(op, "to_int64_ceil") or eq(op, "to_int64_xceil")) return .towardPositive;
     if (eq(op, "to_int64_floor") or eq(op, "to_int64_xfloor")) return .towardNegative;
     if (eq(op, "to_int64_int") or eq(op, "to_int64_xint")) return .towardZero;
+    return null;
+}
+
+/// The fixed rounding direction encoded in a direction-fixed unsigned
+/// convertToInteger op name (§11.2.3), or null.
+fn toUInt64Direction(op: []const u8) ?Rounding {
+    if (eq(op, "to_uint64_rnint") or eq(op, "to_uint64_xrnint")) return .tiesToEven;
+    if (eq(op, "to_uint64_rninta") or eq(op, "to_uint64_xrninta")) return .tiesToAway;
+    if (eq(op, "to_uint64_ceil") or eq(op, "to_uint64_xceil")) return .towardPositive;
+    if (eq(op, "to_uint64_floor") or eq(op, "to_uint64_xfloor")) return .towardNegative;
+    if (eq(op, "to_uint64_int") or eq(op, "to_uint64_xint")) return .towardZero;
     return null;
 }
 
@@ -245,6 +259,21 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     {
         const x = decode(opAt(case, 0), pc) orelse return .Skip;
         return .{ .Int = .{ .value = ctx.toInt64SignalingInexact(x), .check_flags = true } };
+    }
+    // Convert to UInt64 — 5 directions × {quiet, signal-inexact}. `evaluate` has
+    // pre-set the context rounding to this op's fixed direction (§11.2.3). The u64
+    // result is carried as an i64 bit pattern (unsigned = true).
+    if (eq(op, "to_uint64_rnint") or eq(op, "to_uint64_rninta") or eq(op, "to_uint64_ceil") or
+        eq(op, "to_uint64_floor") or eq(op, "to_uint64_int"))
+    {
+        const x = decode(opAt(case, 0), pc) orelse return .Skip;
+        return .{ .Int = .{ .value = @bitCast(ctx.toUInt64(x)), .check_flags = true, .unsigned = true } };
+    }
+    if (eq(op, "to_uint64_xrnint") or eq(op, "to_uint64_xrninta") or eq(op, "to_uint64_xceil") or
+        eq(op, "to_uint64_xfloor") or eq(op, "to_uint64_xint"))
+    {
+        const x = decode(opAt(case, 0), pc) orelse return .Skip;
+        return .{ .Int = .{ .value = @bitCast(ctx.toUInt64SignalingInexact(x)), .check_flags = true, .unsigned = true } };
     }
 
     // Unary class predicates (no flags).
@@ -605,16 +634,29 @@ fn containsNan(s: []const u8) bool {
     return false;
 }
 
-fn compareInt(case: *const Case, actual: i64, ctx: *DecimalContext, check_flags: bool, out: *Outcome, a: std.mem.Allocator) void {
+fn compareInt(case: *const Case, actual: i64, ctx: *DecimalContext, check_flags: bool, unsigned: bool, out: *Outcome, a: std.mem.Allocator) void {
     const exp = stripQuotes(case.result);
-    const want = std.fmt.parseInt(i64, exp, 10) catch {
+    // Unsigned expecteds can reach 2^64-1 (and Intel's 2^63 invalid sentinel), so
+    // parse them as u64 and carry the bit pattern; signed as i64.
+    const want: i64 = if (unsigned) blk: {
+        const v = std.fmt.parseInt(u64, exp, 10) catch {
+            out.skipped += 1;
+            return;
+        };
+        break :blk @bitCast(v);
+    } else std.fmt.parseInt(i64, exp, 10) catch {
         out.skipped += 1;
         return;
     };
-    // Invalid conversion returns an unspecified sentinel; only the flag matters.
+    // Invalid conversion returns an unspecified sentinel (our core: 0 unsigned /
+    // Int64.min signed; Intel: 2^63); only the flag matters there.
     const value_ok = (std.mem.indexOfScalar(u8, case.expected_flags, 'i') != null) or (actual == want);
     var b: [32]u8 = undefined;
-    finish(case, value_ok, check_flags, ctx, std.fmt.bufPrint(&b, "{d}", .{actual}) catch "?", out, a);
+    const repr = if (unsigned)
+        std.fmt.bufPrint(&b, "{d}", .{@as(u64, @bitCast(actual))}) catch "?"
+    else
+        std.fmt.bufPrint(&b, "{d}", .{actual}) catch "?";
+    finish(case, value_ok, check_flags, ctx, repr, out, a);
 }
 
 fn compareBool(case: *const Case, actual: bool, ctx: *DecimalContext, check_flags: bool, out: *Outcome, a: std.mem.Allocator) void {
@@ -693,7 +735,11 @@ fn evaluate(case: *const Case, out: *Outcome, a: std.mem.Allocator) void {
 
     var ctx = DecimalContext.init(Rounding.fromCore(case.rounding));
     // Direction-fixed convertToInteger ops carry rounding in the op name.
-    if (toInt64Direction(case.operation)) |d| ctx.setRounding(d);
+    if (toInt64Direction(case.operation)) |d| {
+        ctx.setRounding(d);
+    } else if (toUInt64Direction(case.operation)) |d| {
+        ctx.setRounding(d);
+    }
 
     switch (plan(case, &ctx)) {
         .Skip => out.skipped += 1,
@@ -701,7 +747,7 @@ fn evaluate(case: *const Case, out: *Outcome, a: std.mem.Allocator) void {
         .DecRnd => |p| compareDecRnd(case, p.ctx_value, p.rnd_value, &ctx, p.check_flags, out, a),
         .Bool => |p| compareBool(case, p.value, &ctx, p.check_flags, out, a),
         .Cmp => |p| compareCmp(case, p.value, &ctx, p.check_flags, out, a),
-        .Int => |p| compareInt(case, p.value, &ctx, p.check_flags, out, a),
+        .Int => |p| compareInt(case, p.value, &ctx, p.check_flags, p.unsigned, out, a),
         .Pass => out.passed += 1,
         .Fail => |msg| {
             out.failed += 1;
