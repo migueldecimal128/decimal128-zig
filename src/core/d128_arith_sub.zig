@@ -31,6 +31,10 @@ inline fn imin(a: i64, b: i64) i64 {
 
 // MARK: - Subtract
 
+// Fast path: same exponent. Opposite signs -> magnitude add; same signs ->
+// magnitude subtract. A zero magnitude-subtract result falls through to
+// d128_subtract_slow_rnd_ctxnull, as does any non-fast case, so this body stays
+// tiny and (once Step 3 lands) inlines via _tte/_rnd/_ctx into the - operator.
 pub fn d128_subtract_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const xHi49 = d.d128_hi49(x);
     const yHi49 = d.d128_hi49(y);
@@ -46,6 +50,12 @@ pub fn d128_subtract_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*C
             return D128.from_qexpsign_coeff(resultQExpAndSignBit, arith.fromLoHi_128_64x64(ds.diffDw0, ds.diffDw1));
         }
     }
+    return d128_subtract_slow_rnd_ctxnull(x, y, rounding, ctxnull);
+}
+
+// Cold: NaN dispatch, and everything the same-exponent fast path did not
+// resolve — delegates to the add core via negate-and-add.
+pub fn d128_subtract_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
         return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
     }

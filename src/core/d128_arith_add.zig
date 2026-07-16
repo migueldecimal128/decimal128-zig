@@ -37,15 +37,24 @@ inline fn isTowardNeg(rounding: Round) bool {
 
 // MARK: - Add
 
+// Fast path: same sign and exponent, coefficient sum fits. Everything else
+// tail-calls d128_add_slow_rnd_ctxnull, so this body stays tiny and (once the
+// Step 3 inline attributes land) inlines via _tte/_rnd/_ctx into the + operator.
 pub fn d128_add_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const xHi49 = d.d128_hi49(x);
     const yHi49 = d.d128_hi49(y);
     const hi49Sum = xHi49 + yHi49;
     if ((ushr_64_64(hi49Sum, 48) == 0) and (d.d128_qExpAndSignBit(x) == d.d128_qExpAndSignBit(y))) {
-        // Fast path: same sign and exponent, sum fits in 112 bits.
+        // Same sign and exponent; sum fits in 112 bits (+ carry). No rounding.
         const coeffSum = arith.add_128_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
         return D128.from_qexpsign_coeff(d.d128_qExpAndSignBit(x), coeffSum);
     }
+    return d128_add_slow_rnd_ctxnull(x, y, rounding, ctxnull);
+}
+
+// Cold: non-finite, zero, and the general finite-nonzero (aligned/unaligned)
+// cases. Kept out of line so the fast entry stays inlinable.
+pub fn d128_add_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (d.d128_isNonFinite(x) or d.d128_isNonFinite(y)) {
         return addNonFinite_rnd_ctxnull(x, y, ctxnull);
     }
