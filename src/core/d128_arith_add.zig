@@ -46,8 +46,12 @@ pub inline fn d128_add_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?
     const hi49Sum = xHi49 + yHi49;
     if ((ushr_64_64(hi49Sum, 48) == 0) and (d.d128_qExpAndSignBit(x) == d.d128_qExpAndSignBit(y))) {
         // Same sign and exponent; sum fits in 112 bits (+ carry). No rounding.
-        const coeffSum = arith.add_128_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
-        return D128.from_qexpsign_coeff(d.d128_qExpAndSignBit(x), coeffSum);
+        // Add y's coefficient (its top 15 bits are zero) straight onto x's full
+        // UBD word: qExpAndSign(x) rides along untouched, so there is no
+        // re-extract/rebuild. The guard above (hi49Sum < 2^48) guarantees the
+        // coefficient carry cannot reach the qExp/sign field.
+        const sum = arith.add_128_128x128(x.ubdLo64, x.ubdHi64, y.ubdLo64, yHi49);
+        return D128.new(sum.dw0(), sum.dw1());
     }
     return d128_add_slow_rnd_ctxnull(x, y, rounding, ctxnull);
 }
