@@ -102,26 +102,11 @@ fn eq(dd: D128, sign: bool, qExp: i64, coeff: u128) bool {
     return (d.d128_isNegative(dd) == sign) and (d.d128_qExp(dd) == qExp) and (d.d128_u128(dd).v == coeff);
 }
 
-test "multiply fast path and sign" {
-    // 6e2 * 7e-1 = 42e1.
-    try expect(eq(d128_multiply_tte(d.decimalFNZ_64x64(false, 2, 6, 0), d.decimalFNZ_64x64(false, -1, 7, 0)), false, 1, 42));
-    // -3 * 4 = -12.
-    try expect(eq(d128_multiply_tte(d.decimalFNZ_64x64(true, 0, 3, 0), d.decimalFNZ_64x64(false, 0, 4, 0)), true, 0, 12));
-}
-
-test "multiply wide product rounds to 34 digits" {
-    // (10^20) * (10^20) = 10^40 → 34-digit result 10^33 at qExp 7, exact.
-    const big = d.decimalFNZ_128(false, 0, U128{ .v = std.math.pow(u128, 10, 20) });
-    try expect(eq(d128_multiply_tte(big, big), false, 7, std.math.pow(u128, 10, 33)));
-}
-
-test "multiply special cases" {
-    // inf * 0 = NaN (invalid).
-    try expect(d.d128_isQNAN(d128_multiply_tte(d.D128_POS_INFINITY, d.d128_zero(false, 0))));
-    // inf * 2 = inf.
-    try expect(d.d128_isINF(d128_multiply_tte(d.D128_POS_INFINITY, d.decimalFNZ_64x64(false, 0, 2, 0))));
-    // NaN * 2 = NaN.
-    try expect(d.d128_isNAN(d128_multiply_tte(d.D128_QNAN0, d.decimalFNZ_64x64(false, 0, 2, 0))));
-    // square is non-negative: (-3)^2 = 9.
+// Multiply value/flags coverage (fast path, sign, wide-product rounding, and the
+// inf/NaN dispatch) lives in the shared Rosetta corpus (dectest dqMultiply +
+// native multiply / mul*). Retained here: the `square` self-op, kept per the
+// punchlist as a deferred-dedup residual.
+test "square is non-negative" {
+    // (-3)^2 = 9.
     try expect(eq(d128_square_tte(d.decimalFNZ_64x64(true, 0, 3, 0)), false, 0, 9));
 }

@@ -85,21 +85,7 @@ pub fn d128_isTotallyOrderedMag(x: D128, other: D128) bool {
 
 // MARK: - Tests
 
-const expect = std.testing.expect;
-const expectEqual = std.testing.expectEqual;
-
-test "total order ranks cohorts, zeros, NaNs" {
-    // 1.0 < 1.00 in total order (finer cohort is larger — same magnitude, smaller exp).
-    const a = d.decimalFNZ_64x64(false, -1, 10, 0); // 1.0
-    const b = d.decimalFNZ_64x64(false, -2, 100, 0); // 1.00
-    try expectEqual(@as(i64, 1), d128_compareTotal(a, b)); // 1.0 has larger exponent → after 1.00
-    // -0 < +0.
-    try expectEqual(@as(i64, -1), d128_compareTotal(d.d128_zero(true, 0), d.d128_zero(false, 0)));
-    // positive half: finite < +Infinity < +sNaN < +qNaN.
-    try expect(d128_compareTotal(d.decimalFNZ_64x64(false, 0, 5, 0), d.D128_POS_INFINITY) < 0);
-    try expect(d128_compareTotal(d.D128_POS_INFINITY, d.D128_SNAN0) < 0);
-    try expect(d128_compareTotal(d.D128_SNAN0, d.D128_QNAN0) < 0);
-    // reflexive.
-    try expectEqual(@as(i64, 0), d128_compareTotal(a, a));
-    try expect(d128_isTotallyOrdered(b, a)); // 1.00 <= 1.0 in total order
-}
+// compareTotal cohort/zero/infinity/NaN ranking, reflexivity, and the derived
+// isTotallyOrdered predicate are reconciled by the shared Rosetta corpus (dectest
+// dqCompareTotal / dqCompareTotalMag + native totalorder). No standalone tuples
+// here.

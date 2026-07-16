@@ -98,22 +98,6 @@ pub fn d128_nextDown_ctxnull(x: D128, ctxnull: ?*Context) D128 {
 
 // MARK: - Tests
 
-const expect = std.testing.expect;
-
-test "nextUp / nextDown step one ulp" {
-    // nextUp(1) = 1 + 1e-33 (full precision), one ulp above.
-    const one = d.decimalFNZ_64x64(false, 0, 1, 0);
-    const up = d128_nextUp_ctxnull(one, null);
-    try expect(d.d128_digitLen(up) == 34 and d.d128_qExp(up) == -33);
-    // nextDown(nextUp(1)) == 1 (round-trips at full precision back to 10^33 form).
-    const back = d128_nextDown_ctxnull(up, null);
-    try expect(d.d128_u128(back).v == std.math.pow(u128, 10, 33) and d.d128_qExp(back) == -33);
-    // nextUp(+0) = smallest positive subnormal (minFinite).
-    const tiny = d128_nextUp_ctxnull(d.d128_zero(false, 0), null);
-    try expect(!d.d128_isNegative(tiny) and d.d128_qExp(tiny) == -6176 and d.d128_u128(tiny).v == 1);
-    // nextUp(+Infinity) = +Infinity.
-    try expect(d.d128_isINF(d128_nextUp_ctxnull(d.D128_POS_INFINITY, null)));
-    // nextUp(-Infinity) = -maxFinite.
-    const fromNegInf = d128_nextUp_ctxnull(d.D128_NEG_INFINITY, null);
-    try expect(d.d128_isNegative(fromNegInf) and d.d128_isFIN(fromNegInf));
-}
+// nextUp / nextDown one-ulp stepping, the round-trip, the +0 → smallest
+// subnormal boundary, and the infinity boundaries are reconciled by the shared
+// Rosetta corpus (dectest dqNextPlus / dqNextMinus). No standalone tuples here.

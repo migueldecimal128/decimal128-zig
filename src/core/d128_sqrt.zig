@@ -72,30 +72,11 @@ pub fn d128_sqrt_ctx(x: D128, ctx: *Context) D128 {
 
 const expect = std.testing.expect;
 
-fn eq(dd: D128, sign: bool, qExp: i64, coeff: u128) bool {
-    return (d.d128_isNegative(dd) == sign) and (d.d128_qExp(dd) == qExp) and (d.d128_u128(dd).v == coeff);
-}
-
-test "sqrt of perfect squares reduces to ideal exponent" {
-    // sqrt(4) = 2.
-    try expect(eq(d128_sqrt_tte(d.decimalFNZ_64x64(false, 0, 4, 0)), false, 0, 2));
-    // sqrt(144) = 12.
-    try expect(eq(d128_sqrt_tte(d.decimalFNZ_64x64(false, 0, 144, 0)), false, 0, 12));
-    // sqrt(0) = 0.
-    try expect(d.d128_isZER(d128_sqrt_tte(d.d128_zero(false, 0))));
-}
-
-test "sqrt special cases" {
-    // sqrt(-1) = NaN (invalid).
-    var sink = @import("flags.zig").Flags.new();
-    var ctx = Context.ieee754(&sink);
-    try expect(d.d128_isQNAN(d128_sqrt_ctx(d.decimalFNZ_64x64(true, 0, 1, 0), &ctx)));
-    try expect(ctx.isSet(.INVALID_OPERATION));
-    // sqrt(+inf) = +inf.
-    try expect(d.d128_isINF(d128_sqrt_tte(d.D128_POS_INFINITY)));
-    // sqrt(NaN) = NaN.
-    try expect(d.d128_isNAN(d128_sqrt_tte(d.D128_QNAN0)));
-}
+// The exact perfect-square value tuples and the special-class (negative / inf /
+// NaN) dispatch now live as native Rosetta cases in
+// resources/rosetta/native/sqrt.txt (run by the native corpus gate). What remains
+// here is the correctly-rounded structural property: a non-square radicand must
+// round to a full-precision 34-digit result and signal inexact.
 
 test "sqrt of 2 is correctly rounded to 34 digits" {
     var sink = @import("flags.zig").Flags.new();

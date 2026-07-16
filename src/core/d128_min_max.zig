@@ -168,35 +168,7 @@ pub fn d128_maximumMagnitudeNumber_ctx(x: D128, y: D128, ctx: *Context) D128 {
 
 const expect = std.testing.expect;
 
-fn eq(dd: D128, sign: bool, coeff: u128) bool {
-    return (d.d128_isNegative(dd) == sign) and (d.d128_u128(dd).v == coeff);
-}
-
-test "min / max numeric and magnitude" {
-    const a = d.decimalFNZ_64x64(false, 0, 3, 0); // 3
-    const b = d.decimalFNZ_64x64(true, 0, 5, 0); // -5
-    try expect(eq(d128_minimum(a, b), true, 5)); // min(3,-5) = -5
-    try expect(eq(d128_maximum(a, b), false, 3)); // max(3,-5) = 3
-    try expect(eq(d128_minimumMagnitude(a, b), false, 3)); // |3| < |-5|
-    try expect(eq(d128_maximumMagnitude(a, b), true, 5)); // |-5| larger
-}
-
-test "min / max NaN handling" {
-    const a = d.decimalFNZ_64x64(false, 0, 7, 0);
-    // minimum with a qNaN propagates the NaN; minimumNumber ignores it.
-    try expect(d.d128_isNAN(d128_minimum(a, d.D128_QNAN0)));
-    try expect(eq(d128_minimumNumber(a, d.D128_QNAN0), false, 7));
-    // ctx variant flags on sNaN.
-    var sink = @import("flags.zig").Flags.new();
-    var ctx = Context.ieee754(&sink);
-    _ = d128_maximumNumber_ctx(a, d.D128_SNAN0, &ctx);
-    try expect(ctx.isSet(.INVALID_OPERATION));
-}
-
-test "min / max ties break by total order (cohort)" {
-    // max(2.0, 2.00): numerically equal; total order prefers the larger exponent.
-    const c1 = d.decimalFNZ_64x64(false, -1, 20, 0); // 2.0
-    const c2 = d.decimalFNZ_64x64(false, -2, 200, 0); // 2.00
-    const mx = d128_maximum(c1, c2);
-    try expect(d.d128_qExp(mx) == -1); // 2.0 (larger exponent) wins max
-}
+// minimum / maximum / minimumMagnitude / maximumMagnitude, the Number variants'
+// NaN-skipping, the sNaN → Invalid flag, and the cohort tie-break by total order
+// are all reconciled by the shared Rosetta corpus (dectest dqMin / dqMax /
+// dqMinMag / dqMaxMag + native minmax). No standalone tuples here.

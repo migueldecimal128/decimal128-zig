@@ -227,32 +227,7 @@ fn addWideAndFinalizeUnlikeSign_rnd_ctxnull(mSign: bool, mQ: i64, mCoeff: U256, 
     return finalize.finalize_256_ctxnull(mSign, qAlign, diffMinus1, residue.residueSubtractionInverse(res), rounding, ctxnull);
 }
 
-const expect = std.testing.expect;
-
-fn eq(dd: D128, sign: bool, qExp: i64, coeff: u128) bool {
-    return (d.d128_isNegative(dd) == sign) and (d.d128_qExp(dd) == qExp) and (d.d128_u128(dd).v == coeff);
-}
-
-test "fma single rounding" {
-    // 3*4 + 5 = 17.
-    try expect(eq(d128_fma_tte(d.decimalFNZ_64x64(false, 0, 3, 0), d.decimalFNZ_64x64(false, 0, 4, 0), d.decimalFNZ_64x64(false, 0, 5, 0)), false, 0, 17));
-    // 2*3 - 6 = 0.
-    try expect(d.d128_isZER(d128_fma_tte(d.decimalFNZ_64x64(false, 0, 2, 0), d.decimalFNZ_64x64(false, 0, 3, 0), d.decimalFNZ_64x64(true, 0, 6, 0))));
-}
-
-test "fma special cases" {
-    // 0*inf + 1 = NaN.
-    try expect(d.d128_isQNAN(d128_fma_tte(d.d128_zero(false, 0), d.D128_POS_INFINITY, d.decimalFNZ_64x64(false, 0, 1, 0))));
-    // inf*2 + (-inf) = NaN.
-    try expect(d.d128_isQNAN(d128_fma_tte(d.D128_POS_INFINITY, d.decimalFNZ_64x64(false, 0, 2, 0), d.D128_NEG_INFINITY)));
-    // 2*3 + inf = inf.
-    try expect(d.d128_isINF(d128_fma_tte(d.decimalFNZ_64x64(false, 0, 2, 0), d.decimalFNZ_64x64(false, 0, 3, 0), d.D128_POS_INFINITY)));
-}
-
-test "fma exact single rounding beats separate mul+add" {
-    // A classic: fma preserves the low product bits before adding.
-    // 1e20 * 1e20 + 1 = 10^40 + 1, which rounds to 10^33 (34 digits) at qExp 7.
-    const big = d.decimalFNZ_128(false, 0, U128{ .v = std.math.pow(u128, 10, 20) });
-    const r = d128_fma_tte(big, big, d.decimalFNZ_64x64(false, 0, 1, 0));
-    try expect(eq(r, false, 7, std.math.pow(u128, 10, 33)));
-}
+// FMA value/flags coverage — single-rounding correctness, exact cancellation,
+// the 0*inf / inf+(-inf) invalid dispatch, and the wide-product single-rounding
+// path — is reconciled by the shared Rosetta corpus (dectest dqFMA + native
+// fma / fma2). No standalone tuples here.

@@ -306,53 +306,8 @@ pub fn d128_remainderNear_ctx(x: D128, y: D128, ctx: *Context) D128 {
     return d128_remainderNear_ctxnull(x, y, ctx);
 }
 
-const expect = std.testing.expect;
-
-fn eq(dd: D128, sign: bool, qExp: i64, coeff: u128) bool {
-    return (d.d128_isNegative(dd) == sign) and (d.d128_qExp(dd) == qExp) and (d.d128_u128(dd).v == coeff);
-}
-
-test "divide exact and by power of ten" {
-    // 6 / 3 = 2.
-    try expect(eq(d128_divide_tte(d.decimalFNZ_64x64(false, 0, 6, 0), d.decimalFNZ_64x64(false, 0, 3, 0)), false, 0, 2));
-    // 100 / 100 (power of ten divisor) = 1.
-    try expect(eq(d128_divide_tte(d.decimalFNZ_64x64(false, 0, 100, 0), d.decimalFNZ_64x64(false, 0, 100, 0)), false, 0, 1));
-    // 1 / 4 = 0.25 exact.
-    try expect(eq(d128_divide_tte(d.decimalFNZ_64x64(false, 0, 1, 0), d.decimalFNZ_64x64(false, 0, 4, 0)), false, -2, 25));
-    // -8 / 2 = -4.
-    try expect(eq(d128_divide_tte(d.decimalFNZ_64x64(true, 0, 8, 0), d.decimalFNZ_64x64(false, 0, 2, 0)), true, 0, 4));
-}
-
-test "divide non-terminating rounds to 34 digits" {
-    var sink = @import("flags.zig").Flags.new();
-    var ctx = Context.ieee754(&sink);
-    // 1 / 3 = 0.333...3 (34 threes), inexact.
-    const r = d128_divide_ctx(d.decimalFNZ_64x64(false, 0, 1, 0), d.decimalFNZ_64x64(false, 0, 3, 0), &ctx);
-    try expect(d.d128_digitLen(r) == 34 and d.d128_sciExp(r) == -1 and ctx.isSet(.INEXACT));
-}
-
-test "divide special cases" {
-    var sink = @import("flags.zig").Flags.new();
-    var ctx = Context.ieee754(&sink);
-    // 1 / 0 = inf, division-by-zero.
-    const inf = d128_divide_ctx(d.decimalFNZ_64x64(false, 0, 1, 0), d.d128_zero(false, 0), &ctx);
-    try expect(d.d128_isINF(inf) and ctx.isSet(.DIVISION_BY_ZERO));
-    // 0 / 0 = NaN.
-    try expect(d.d128_isQNAN(d128_divide_tte(d.d128_zero(false, 0), d.d128_zero(false, 0))));
-    // inf / inf = NaN.
-    try expect(d.d128_isQNAN(d128_divide_tte(d.D128_POS_INFINITY, d.D128_POS_INFINITY)));
-    // 5 / inf = 0.
-    try expect(d.d128_isZER(d128_divide_tte(d.decimalFNZ_64x64(false, 0, 5, 0), d.D128_POS_INFINITY)));
-}
-
-test "divideInteger and remainder" {
-    // 7 // 2 = 3, 7 rem 2 = 1.
-    try expect(eq(d128_divideInteger(d.decimalFNZ_64x64(false, 0, 7, 0), d.decimalFNZ_64x64(false, 0, 2, 0)), false, 0, 3));
-    try expect(eq(d128_remainderTrunc(d.decimalFNZ_64x64(false, 0, 7, 0), d.decimalFNZ_64x64(false, 0, 2, 0)), false, 0, 1));
-    // remainderNear(7, 2): 7 - 4*2 = -1 (nearer than 1).
-    const rn = d128_remainderNear(d.decimalFNZ_64x64(false, 0, 7, 0), d.decimalFNZ_64x64(false, 0, 2, 0));
-    try expect(d.d128_isNegative(rn) and d.d128_u128(rn).v == 1);
-    // 10 // 3 = 3, 10 rem 3 = 1.
-    try expect(eq(d128_divideInteger(d.decimalFNZ_64x64(false, 0, 10, 0), d.decimalFNZ_64x64(false, 0, 3, 0)), false, 0, 3));
-    try expect(eq(d128_remainderTrunc(d.decimalFNZ_64x64(false, 0, 10, 0), d.decimalFNZ_64x64(false, 0, 3, 0)), false, 0, 1));
-}
+// Divide value/flags coverage — exact, power-of-ten divisor, non-terminating
+// round-to-34, the inf/NaN/divByZero dispatch, and divideInteger / remainderTrunc
+// / remainderNear — is exhaustively reconciled by the shared Rosetta corpus
+// (dectest dqDivide / dqDivideInt / dqRemainder / dqRemainderNear + native
+// divide / div1). No standalone tuples here.

@@ -351,41 +351,8 @@ pub fn d128_isLessUnorderedSignaling_ctx(x: D128, y: D128, ctx: *Context) bool {
 
 // MARK: - Tests
 
-const expect = std.testing.expect;
-const expectEqual = std.testing.expectEqual;
-
-test "comparePartial orders finite values and cohorts equally" {
-    const a = d.decimalFNZ_64x64(false, 0, 3, 0); // 3
-    const b = d.decimalFNZ_64x64(false, 0, 5, 0); // 5
-    try expectEqual(LT, comparePartialQuiet754(a, b));
-    try expectEqual(GT, comparePartialQuiet754(b, a));
-    // 1.0 vs 1.00 are numerically equal (cohorts).
-    const c1 = d.decimalFNZ_64x64(false, -1, 10, 0); // 1.0
-    const c2 = d.decimalFNZ_64x64(false, -2, 100, 0); // 1.00
-    try expectEqual(EQ, comparePartialQuiet754(c1, c2));
-    // signed zeros compare equal.
-    try expectEqual(EQ, comparePartialQuiet754(d.d128_zero(false, 0), d.d128_zero(true, 5)));
-}
-
-test "NaN is unordered; infinities order" {
-    try expectEqual(UNORDERED, comparePartialQuiet754(d.D128_QNAN0, d.decimalFNZ_64x64(false, 0, 1, 0)));
-    try expectEqual(LT, comparePartialQuiet754(d.D128_NEG_INFINITY, d.D128_POS_INFINITY));
-    try expectEqual(GT, comparePartialQuiet754(d.D128_POS_INFINITY, d.decimalFNZ_64x64(false, 0, 1, 0)));
-    try expect(d.d128_isNegative(d.D128_NEG_INFINITY));
-}
-
-test "signaling compare flags on sNaN via ctx" {
-    var sink = @import("flags.zig").Flags.new();
-    var ctx = Context.ieee754(&sink);
-    const snan = d.d128_nan_64x64(false, true, 0, 0);
-    _ = comparePartialSignaling754_ctx(snan, d.decimalFNZ_64x64(false, 0, 1, 0), &ctx);
-    try expect(ctx.isSet(.INVALID_OPERATION));
-}
-
-test "predicate family sanity" {
-    const a = d.decimalFNZ_64x64(false, 0, 3, 0);
-    const b = d.decimalFNZ_64x64(false, 0, 5, 0);
-    try expect(d128_isLess(a, b) and d128_isLessEqual(a, b) and d128_isNotEqual(a, b));
-    try expect(!d128_isGreater(a, b) and d128_isNotGreater(a, b));
-    try expect(d128_isUnordered(d.D128_QNAN0, a) and d128_isLessUnordered(d.D128_QNAN0, a));
-}
+// comparePartial ordering (finite, cohorts, signed zeros, NaN-unordered,
+// infinities), the signaling-on-sNaN flag behavior, and the derived quiet/
+// signaling predicate spellings are all reconciled by the shared Rosetta corpus
+// (dectest dqCompare / dqCompareSig / dqCompareTotal + native compare / isequal /
+// isless). The public wrapper predicate methods keep their own idiom tests.

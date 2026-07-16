@@ -303,45 +303,6 @@ fn subMagUnalignedFnzFnz_rnd_ctxnull(zSign: bool, m: D128, s: D128, rounding: Ro
 
 // MARK: - Tests
 
-const expect = std.testing.expect;
-
-fn eq(dd: D128, sign: bool, qExp: i64, coeff: u128) bool {
-    return (d.d128_isNegative(dd) == sign) and (d.d128_qExp(dd) == qExp) and (d.d128_u128(dd).v == coeff);
-}
-
-test "aligned add fast path" {
-    // 12e0 + 34e0 = 46e0 (same exp+sign fast path).
-    try expect(eq(d128_add_tte(d.decimalFNZ_64x64(false, 0, 12, 0), d.decimalFNZ_64x64(false, 0, 34, 0)), false, 0, 46));
-}
-
-test "add with zero prefers minimum exponent" {
-    // 5e2 + 0e-1 → 5e2 pushed toward e-1 exactly = 50000e-2? preferMinimumQExp.
-    const r = d128_add_tte(d.decimalFNZ_64x64(false, 2, 5, 0), d.d128_zero(false, -1));
-    try expect(d.d128_u128(r).v == 5000 and d.d128_qExp(r) == -1); // 500 at e-1 with headroom
-}
-
-test "unaligned add and subtract" {
-    // 100 + 2.5 = 102.5.
-    try expect(eq(d128_add_tte(d.decimalFNZ_64x64(false, 2, 1, 0), d.decimalFNZ_64x64(false, -1, 25, 0)), false, -1, 1025));
-    // 1 - 0.001 = 0.999.
-    try expect(eq(d128_subtract_tte(d.decimalFNZ_64x64(false, 0, 1, 0), d.decimalFNZ_64x64(false, -3, 1, 0)), false, -3, 999));
-    // opposite-sign cancellation.
-    try expect(d.d128_isZER(d128_add_tte(d.decimalFNZ_64x64(false, 0, 7, 0), d.decimalFNZ_64x64(true, 0, 7, 0))));
-}
-
-test "add/subtract with infinities and NaN" {
-    // inf + (-inf) = NaN.
-    try expect(d.d128_isQNAN(d128_add_tte(d.D128_POS_INFINITY, d.D128_NEG_INFINITY)));
-    // inf + 3 = inf.
-    try expect(d.d128_isINF(d128_add_tte(d.D128_POS_INFINITY, d.decimalFNZ_64x64(false, 0, 3, 0))));
-    // 5 - NaN = NaN.
-    try expect(d.d128_isNAN(d128_subtract_tte(d.decimalFNZ_64x64(false, 0, 5, 0), d.D128_QNAN0)));
-}
-
-test "swamped far addition" {
-    // 1 + 1e-40: tiny operand fully swamped → result ~1 (34 digits), inexact.
-    var sink = @import("flags.zig").Flags.new();
-    var ctx = Context.ieee754(&sink);
-    const r = d128_add_ctx(d.decimalFNZ_64x64(false, 0, 1, 0), d.decimalFNZ_64x64(false, -40, 1, 0), &ctx);
-    try expect(d.d128_sciExp(r) == 0 and ctx.isSet(.INEXACT));
-}
+// Value/flags coverage for add/subtract (aligned, unaligned, swamped, and the
+// non-finite dispatch) is exhaustively exercised by the shared Rosetta corpus
+// (dectest dqAdd/dqSubtract + native add/subtract). No standalone tuples here.

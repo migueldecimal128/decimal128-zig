@@ -279,20 +279,11 @@ pub fn d128_fitsUInt64(x: D128) bool {
 const expect = std.testing.expect;
 const expectEqual = std.testing.expectEqual;
 
-test "round to integral directions" {
-    // 2.5 → ties-to-even 2, ties-to-away 3, toward-zero 2, toward-positive 3.
-    const x = d.decimalFNZ_64x64(false, -1, 25, 0);
-    try expect(d.d128_u128(d128_roundToIntegralTiesToEven(x)).v == 2 and d.d128_qExp(d128_roundToIntegralTiesToEven(x)) == 0);
-    try expect(d.d128_u128(d128_roundToIntegralTiesToAway(x)).v == 3);
-    try expect(d.d128_u128(d128_roundToIntegralTowardZero(x)).v == 2);
-    try expect(d.d128_u128(d128_roundToIntegralTowardPositive(x)).v == 3);
-    // -2.5 toward negative → -3.
-    const nx = d.decimalFNZ_64x64(true, -1, 25, 0);
-    const r = d128_roundToIntegralTowardNegative(nx);
-    try expect(d.d128_isNegative(r) and d.d128_u128(r).v == 3);
-    // already integral / infinity unchanged.
-    try expect(d.d128_bitwiseEQ(d128_roundToIntegral(d.D128_POS_INFINITY), d.D128_POS_INFINITY));
-}
+// roundToIntegral (all five directions + already-integral / infinity passthrough)
+// value coverage is reconciled by the shared Rosetta corpus (dectest dqToIntegral
+// + native roundintegral_ctx / roundintegral_quiet). Retained below: the int
+// conversions and fits predicates, kept per the punchlist as deferred-dedup
+// residuals (no corpus op).
 
 test "convert to int64" {
     try expectEqual(@as(i64, 42), d128_toInt64TowardZero_ctxnull(d.decimalFNZ_64x64(false, 0, 42, 0), null));

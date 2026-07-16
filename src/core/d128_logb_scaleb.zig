@@ -119,38 +119,7 @@ pub fn d128_quantize_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*C
 const expect = std.testing.expect;
 const expectEqual = std.testing.expectEqual;
 
-fn eq(dd: D128, sign: bool, qExp: i64, coeff: u128) bool {
-    return (d.d128_isNegative(dd) == sign) and (d.d128_qExp(dd) == qExp) and (d.d128_u128(dd).v == coeff);
-}
-
-test "logB and scaleB" {
-    // logB(1000) = 3.
-    try expect(eq(d128_logB_ctxnull(d.decimalFNZ_64x64(false, 0, 1000, 0), null), false, 0, 3));
-    // scaleB(1.5, 2) = 150.
-    try expect(eq(d128_scaleB_ctxnull(d.decimalFNZ_64x64(false, -1, 15, 0), 2, null), false, 1, 15));
-    // logB(0) = -inf + divByZero.
-    var sink = @import("flags.zig").Flags.new();
-    var ctx = Context.ieee754(&sink);
-    try expect(d.d128_isINF(d128_logB_ctxnull(d.d128_zero(false, 0), &ctx)) and ctx.isSet(.DIVISION_BY_ZERO));
-}
-
-test "quantize matches y's exponent" {
-    // quantize(2.3456, 0.01) → 2.35 (round half-even), qExp -2.
-    const r = d128_quantize_tte(d.decimalFNZ_64x64(false, -4, 23456, 0), d.decimalFNZ_64x64(false, -2, 1, 0));
-    try expect(eq(r, false, -2, 235));
-    // quantize(5, 0.001) → 5.000, qExp -3.
-    const s = d128_quantize_tte(d.decimalFNZ_64x64(false, 0, 5, 0), d.decimalFNZ_64x64(false, -3, 1, 0));
-    try expect(eq(s, false, -3, 5000));
-    // sameQuantum.
-    try expect(d128_isSameQuantum(d.decimalFNZ_64x64(false, -2, 1, 0), d.decimalFNZ_64x64(false, -2, 999, 0)));
-    try expect(!d128_isSameQuantum(d.decimalFNZ_64x64(false, -2, 1, 0), d.decimalFNZ_64x64(false, -1, 1, 0)));
-}
-
-test "quantize overflow-precision is invalid" {
-    var sink = @import("flags.zig").Flags.new();
-    var ctx = Context.ieee754(&sink);
-    // quantize(10^34-scale into a finer quantum that exceeds 34 digits) → NaN.
-    const big = d.decimalFNZ_128(false, 5, @import("../primitive/u128.zig").U128{ .v = std.math.pow(u128, 10, 34) - 1 });
-    const r = d128_quantize_ctx(big, d.decimalFNZ_64x64(false, 0, 1, 0), &ctx);
-    try expect(d.d128_isQNAN(r) and ctx.isSet(.INVALID_OPERATION));
-}
+// logB, scaleB, quantize (including the finer-quantum overflow → NaN Invalid),
+// and sameQuantum value/flags coverage is reconciled by the shared Rosetta corpus
+// (dectest dqLogB / dqScaleB / dqQuantize / dqSameQuantum). No standalone tuples
+// here.
