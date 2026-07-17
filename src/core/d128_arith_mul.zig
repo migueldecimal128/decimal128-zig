@@ -1,5 +1,8 @@
-//! IEEE 754 decimal128 multiply / square. The _rnd_ctxnull body is general; the
-//! _tte / _rnd / _ctx forms are thin specializations, with a 64×64 fast path.
+//! IEEE 754 decimal128 multiply / square. The compact 64×64 hot path lives
+//! inline in d128_multiply_rnd_ctxnull (below) so it collapses into the caller;
+//! every other case tail-calls the noinline d128_multiply_slow_rnd_ctxnull. The
+//! bare _tte / _rnd / _ctx forms are thin `inline fn` specializations that all
+//! share the compact fast path.
 
 const std = @import("std");
 const d = @import("d128.zig");
@@ -15,7 +18,29 @@ const mul_128_64x64 = @import("../primitive/u128_arith.zig").mul_128_64x64;
 const ushr_64_64 = @import("../primitive/tier0.zig").ushr_64_64;
 const verify = @import("../verify.zig").verify;
 
-pub fn d128_multiply_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+// Fast path: both coefficients fit in 64 bits (compact product), exponent sum in
+// range, and the 64×64 product fits in 112 bits (canonical significand) -> return
+// directly, no rounding, no flags. Otherwise tail-call the noinline slow entry;
+// this body stays tiny and (being `inline fn`) inlines via _tte/_rnd/_ctx.
+pub inline fn d128_multiply_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    const x128 = d.d128_u128(x);
+    const y128 = d.d128_u128(y);
+    const allHiBits = x128.dw1() | y128.dw1();
+    const prodQExp = d.d128_qExp(x) + d.d128_qExp(y);
+    if ((allHiBits == 0) and (prodQExp >= -6176) and (prodQExp <= 6111)) {
+        const prodSignFlag = d.d128_signFlag(x) != d.d128_signFlag(y);
+        const prod = mul_128_64x64(x128.dw0(), y128.dw0());
+        if (ushr_64_64(prod.dw1(), 48) == 0) {
+            return D128.from_sign_qexp_coeff(prodSignFlag, prodQExp, prod);
+        }
+    }
+    return d128_multiply_slow_rnd_ctxnull(x, y, rounding, ctxnull);
+}
+
+// Cold: wide 128×128->256 product (with its own fits-in-112 early-out before
+// finalize), plus the FNZ and non-finite cases. Kept out of line so the fast
+// entry stays inlinable; also called by square's fast entry.
+pub noinline fn d128_multiply_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const xHi49 = d.d128_hi49(x);
     const yHi49 = d.d128_hi49(y);
     const prod = mul_256_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
@@ -23,7 +48,8 @@ pub fn d128_multiply_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*C
     const prodQExp = d.d128_qExp(x) + d.d128_qExp(y);
     const prodSignFlag = d.d128_signFlag(x) != d.d128_signFlag(y);
     if ((ushr_64_64(hi49Sum, 48) == 0) and (prodQExp >= -6176) and (prodQExp <= 6111) and ((prod.dw3() | prod.dw2()) == 0) and (ushr_64_64(prod.dw1(), 48) == 0)) {
-        // Fast path: product fits in 112 bits, exponent in range.
+        // Secondary fast return: coefficients too wide for the 64×64 guard, but
+        // the full product still fits in 112 bits canonical -> skip finalize.
         return D128.from_sign_qexp_coeff(prodSignFlag, prodQExp, U128{ .v = prod.lo() });
     }
     if (d.bothFinite(x, y)) {
@@ -39,34 +65,22 @@ pub fn d128_multiply_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*C
     return d.d128_infinity(prodSignFlag);
 }
 
-pub fn d128_multiply_tte(x: D128, y: D128) D128 {
-    const x128 = d.d128_u128(x);
-    const y128 = d.d128_u128(y);
-    const allHiBits = x128.dw1() | y128.dw1();
-    const prodQExp = d.d128_qExp(x) + d.d128_qExp(y);
-    if ((allHiBits == 0) and (prodQExp >= -6176) and (prodQExp <= 6111)) {
-        const prodSignFlag = d.d128_signFlag(x) != d.d128_signFlag(y);
-        const prod = mul_128_64x64(x128.dw0(), y128.dw0());
-        if (ushr_64_64(prod.dw1(), 48) == 0) {
-            return D128.from_sign_qexp_coeff(prodSignFlag, prodQExp, prod);
-        }
-    }
+pub inline fn d128_multiply_tte(x: D128, y: D128) D128 {
     return d128_multiply_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
 }
 
-pub fn d128_multiply_rnd(x: D128, y: D128, rnd: Round) D128 {
+pub inline fn d128_multiply_rnd(x: D128, y: D128, rnd: Round) D128 {
     return d128_multiply_rnd_ctxnull(x, y, rnd, null);
 }
 
-pub fn d128_multiply_ctx(x: D128, y: D128, ctx: *Context) D128 {
+pub inline fn d128_multiply_ctx(x: D128, y: D128, ctx: *Context) D128 {
     return d128_multiply_rnd_ctxnull(x, y, ctx.round, ctx);
 }
 
-pub fn d128_square_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    return d128_multiply_rnd_ctxnull(x, x, rounding, ctxnull);
-}
-
-pub fn d128_square_tte(x: D128) D128 {
+// Square: x*x. The fast entry carries an x^2-specialized compact guard (single
+// operand check, sign always non-negative) and tail-calls the shared multiply
+// cold body for everything else.
+pub inline fn d128_square_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const x128 = d.d128_u128(x);
     const xQ = d.d128_qExp(x);
     const prodQExp = xQ + xQ;
@@ -76,15 +90,19 @@ pub fn d128_square_tte(x: D128) D128 {
             return D128.from_sign_qexp_coeff(false, prodQExp, prod); // a square is non-negative
         }
     }
-    return d128_multiply_rnd_ctxnull(x, x, Round.ROUND_TIES_TO_EVEN, null);
+    return d128_multiply_slow_rnd_ctxnull(x, x, rounding, ctxnull);
 }
 
-pub fn d128_square_rnd(x: D128, rnd: Round) D128 {
-    return d128_multiply_rnd_ctxnull(x, x, rnd, null);
+pub inline fn d128_square_tte(x: D128) D128 {
+    return d128_square_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
 }
 
-pub fn d128_square_ctx(x: D128, ctx: *Context) D128 {
-    return d128_multiply_rnd_ctxnull(x, x, ctx.round, ctx);
+pub inline fn d128_square_rnd(x: D128, rnd: Round) D128 {
+    return d128_square_rnd_ctxnull(x, rnd, null);
+}
+
+pub inline fn d128_square_ctx(x: D128, ctx: *Context) D128 {
+    return d128_square_rnd_ctxnull(x, ctx.round, ctx);
 }
 
 fn mulFnzFnz_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
