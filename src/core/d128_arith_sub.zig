@@ -41,8 +41,13 @@ pub inline fn d128_subtract_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnu
     const hi49Sum = xHi49 + yHi49;
     if ((ushr_64_64(hi49Sum, 48) == 0) and (d.d128_qExp(x) == d.d128_qExp(y))) {
         if (d.d128_qExpAndSignBit(x) != d.d128_qExpAndSignBit(y)) {
-            const coeffSum = arith.add_128_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
-            return D128.from_qexpsign_coeff(d.d128_qExpAndSignBit(x), coeffSum);
+            // Opposite signs at equal qExp: this is a magnitude ADD. The only
+            // differing field is the sign, and x's full UBD word already carries
+            // the correct result qExp+sign, so add y's coefficient (its top 15
+            // bits are zero) straight onto x's full word and return via the raw
+            // two-word ctor -- no hi49 re-extract / rebuild. Mirrors add's Step 4.
+            const sum = arith.add_128_128x128(x.ubdLo64, x.ubdHi64, y.ubdLo64, yHi49);
+            return D128.new(sum.dw0(), sum.dw1());
         }
         const ds = arith.subAbs_d128swap_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
         if (!arith.isZero_bool_128(ds.diffDw0, ds.diffDw1)) {
