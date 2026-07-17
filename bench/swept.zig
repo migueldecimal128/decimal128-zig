@@ -12,7 +12,7 @@
 // sub, CP/WP/XP feed mul, CD/WD/XD/ET/PT feed div. Operators map to the flag-free
 // `_tte` rung (the public add/subtract/multiply/divide). Folding/LICM is defeated
 // by feeding the running result through std.mem.doNotOptimizeAway each op; the
-// headline is the min over reps (throughput). ns/op = total_ns / (passes * 4096).
+// headline is the median over reps (throughput). ns/op = total_ns / (passes * 4096).
 //
 // The magnitude profile (BenchmarkMatrix.md §2.1) is chosen by the SWEPT_PROFILE
 // env var — P-gen (default, all 12 bands), P-fin (financial 64-bit: MIX + CP/WP +
@@ -28,13 +28,23 @@ const D = decimal128.Decimal128;
 const Io = std.Io;
 const Dir = std.Io.Dir;
 
-const reps = 7;
+const reps = 15;
 const MAX_FILE: usize = 32 * 1024 * 1024;
 
 fn nowNs() u64 {
     var ts: std.c.timespec = undefined;
     _ = std.c.clock_gettime(.MONOTONIC, &ts);
     return @as(u64, @intCast(ts.sec)) * 1_000_000_000 + @as(u64, @intCast(ts.nsec));
+}
+
+// Median of the per-rep ns samples (sorts in place). Odd rep count (15) ⇒ a true single
+// central order statistic (even branch = mean of two, fallback). Median (not min) is the cross-port estimator: it is
+// robust to the one-sided right tail of scheduler/interrupt contamination without
+// reporting an unachievable best case, and matches Google Benchmark's median aggregate.
+fn median(xs: []f64) f64 {
+    std.mem.sort(f64, xs, {}, std.sort.asc(f64));
+    const m = xs.len / 2;
+    return if (xs.len % 2 == 1) xs[m] else (xs[m - 1] + xs[m]) / 2.0;
 }
 
 fn parse(s: []const u8) D {
@@ -179,7 +189,7 @@ fn nsSweptFma(band: Band3) f64 {
     const one_sweep = @max(nowNs() - t0, 1);
     const passes: u64 = @max(1, 30_000_000 / one_sweep);
 
-    var best: f64 = std.math.floatMax(f64);
+    var samples: [reps]f64 = undefined;
     var r: usize = 0;
     while (r < reps) : (r += 1) {
         t0 = nowNs();
@@ -193,16 +203,17 @@ fn nsSweptFma(band: Band3) f64 {
         }
         const dt = nowNs() - t0;
         std.mem.doNotOptimizeAway(&sink);
-        const v = @as(f64, @floatFromInt(dt)) / @as(f64, @floatFromInt(passes * n));
-        if (v < best) best = v;
+        samples[r] = @as(f64, @floatFromInt(dt)) / @as(f64, @floatFromInt(passes * n));
     }
-    return best;
+    return median(samples[0..]);
 }
 
 // ns/op swept over the whole band. One warmup sweep sets the pass count targeting
-// ~30 ms/measurement; min over reps. doNotOptimizeAway(&sink) every op prevents
+// ~30 ms/measurement; median over reps. doNotOptimizeAway(&sink) every op prevents
 // whole-loop elision (the operands already reload from the arrays, defeating LICM).
-fn nsSwept(op: Op, band: Band) f64 {
+// `op` is comptime so the per-band call monomorphizes to a dedicated straight-line
+// loop (no runtime switch, no pointer-merge result round-trip through the shared tail).
+fn nsSwept(comptime op: Op, band: Band) f64 {
     const n = band.xs.len;
     var sink: D = band.xs[0];
 
@@ -218,7 +229,7 @@ fn nsSwept(op: Op, band: Band) f64 {
     const one_sweep = @max(nowNs() - t0, 1);
     const passes: u64 = @max(1, 30_000_000 / one_sweep);
 
-    var best: f64 = std.math.floatMax(f64);
+    var samples: [reps]f64 = undefined;
     var r: usize = 0;
     while (r < reps) : (r += 1) {
         t0 = nowNs();
@@ -232,10 +243,9 @@ fn nsSwept(op: Op, band: Band) f64 {
         }
         const dt = nowNs() - t0;
         std.mem.doNotOptimizeAway(&sink);
-        const v = @as(f64, @floatFromInt(dt)) / @as(f64, @floatFromInt(passes * n));
-        if (v < best) best = v;
+        samples[r] = @as(f64, @floatFromInt(dt)) / @as(f64, @floatFromInt(passes * n));
     }
-    return best;
+    return median(samples[0..]);
 }
 
 // Emit one store row. With SWEPT_JSONL set, a `results.zig.jsonl`-shaped JSON line
@@ -263,7 +273,7 @@ pub fn main() void {
     const run: []const u8 = if (std.c.getenv("SWEPT_RUN")) |p| std.mem.span(p) else "Rzgsw2";
 
     if (!jsonl) {
-        std.debug.print("== decimal128-zig swept (ns/op, _tte, 4096-avg {s}; min over reps) ==\n", .{profile});
+        std.debug.print("== decimal128-zig swept (ns/op, _tte, 4096-avg {s}; median over reps) ==\n", .{profile});
         std.debug.print("op   band     ns/op\n", .{});
     }
 
