@@ -53,7 +53,8 @@ pub noinline fn d128_multiply_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round
         return D128.from_sign_qexp_coeff(prodSignFlag, prodQExp, U128{ .v = prod.lo() });
     }
     if (d.bothFinite(x, y)) {
-        return mulFnzFnz_rnd_ctxnull(x, y, rounding, ctxnull);
+        // Reuse the product computed above (no recompute) and round.
+        return finalize.finalize_256_ctxnull(prodSignFlag, prodQExp, prod, residue.RESIDUE_EXACT, rounding, ctxnull);
     }
     if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
         return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
@@ -103,13 +104,6 @@ pub inline fn d128_square_rnd(x: D128, rnd: Round) D128 {
 
 pub inline fn d128_square_ctx(x: D128, ctx: *Context) D128 {
     return d128_square_rnd_ctxnull(x, ctx.round, ctx);
-}
-
-fn mulFnzFnz_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    const prod = mul_256_128x128(x.ubdLo64, d.d128_hi49(x), y.ubdLo64, d.d128_hi49(y));
-    const prodSign = d.d128_signFlag(x) != d.d128_signFlag(y);
-    const prodQExp = d.d128_qExp(x) + d.d128_qExp(y);
-    return finalize.finalize_256_ctxnull(prodSign, prodQExp, prod, residue.RESIDUE_EXACT, rounding, ctxnull);
 }
 
 // MARK: - Tests
