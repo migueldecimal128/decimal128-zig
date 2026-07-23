@@ -58,6 +58,8 @@ test {
     // Primitive wave 4
     _ = @import("primitive/div_pow10_recipmul256_tables.zig");
     _ = @import("primitive/div_pow10_recipmul256.zig");
+    _ = @import("primitive/div_pow10_recipmul192_tables.zig");
+    _ = @import("primitive/div_pow10_recipmul192.zig");
     _ = @import("primitive/div_pow10_barrett.zig");
     // Primitive wave 5
     _ = @import("primitive/stripped128_strip_count.zig");
