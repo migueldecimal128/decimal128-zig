@@ -14,6 +14,8 @@ const Residue = residue.Residue;
 const div1e1_q128res_128_magic = @import("../primitive/div_magic.zig").div1e1_q128res_128_magic;
 const divPow10_q128res_128_recipmul = @import("../primitive/div_pow10_recipmul128.zig").divPow10_q128res_128_recipmul;
 const divPow10_q128res_256_recipmul = @import("../primitive/div_pow10_recipmul256.zig").divPow10_q128res_256_recipmul;
+const divPow10_q128res_192_recipmul = @import("../primitive/div_pow10_recipmul192.zig").divPow10_q128res_192_recipmul;
+const bitLen_int_256 = @import("../primitive/calc_bit_len_digit_len.zig").bitLen_int_256;
 const barrett = @import("../primitive/div_pow10_barrett.zig");
 const calc = @import("../primitive/calc_bit_len_digit_len.zig");
 const isZero_bool_128 = @import("../primitive/u128_arith.zig").isZero_bool_128;
@@ -88,6 +90,13 @@ pub fn div_256_pow10_q128res(x: U256, pow10: i64) Quot128Residue {
     }
     if (isZero_bool_128(x.dw2(), x.dw3())) {
         return div_128_pow10_q128res(U128{ .v = x.lo() }, pow10);
+    }
+    // 3x3 fast path: when the stripped dividend A = x>>(pow10-1) fits 3 limbs
+    // (A < 2^191) the reciprocal also fits 3 limbs, so the recip multiply is a
+    // 192x192 product -- 9 macs vs the 4x4's 16 (DivPow10RecipMul192WorkOrder.md).
+    // aBits(A) = bitLen(x)-(pow10-1), so A < 2^191  <=>  bitLen(x) <= 190 + pow10.
+    if (bitLen_int_256(x.dw0(), x.dw1(), x.dw2(), x.dw3()) <= 190 + pow10) {
+        return divPow10_q128res_192_recipmul(x.dw0(), x.dw1(), x.dw2(), x.dw3(), pow10);
     }
     // A single reciprocal-multiply kernel (D47) covers the whole 256-bit-dividend
     // q128res range pow10 1..77.
