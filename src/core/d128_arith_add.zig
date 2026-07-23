@@ -151,6 +151,17 @@ fn addFnzFnzUnalignedLikeSign_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctx
     var zCoeff = if (shiftLeft == 0) d.d128_u128(m) else mulPow10_128_128(m.ubdLo64, d.d128_hi49(m), shiftLeft);
     const qAlign = mQ - shiftLeft;
     const shiftRight = qAlign - nQ;
+    // MQ FAST TAIL: gap fully absorbed into m's headroom (shiftRight == 0), so n
+    // already sits at the result scale and, being the same sign, its coefficient
+    // simply adds. The sum is EXACT: skip the div-by-zero and residue finalize.
+    if (shiftRight == 0) {
+        const nCoeff = d.d128_u128(n);
+        const sum = arith.add_128_128x128(zCoeff.dw0(), zCoeff.dw1(), nCoeff.dw0(), nCoeff.dw1());
+        if (tables.isLt_pow10_34_bool_128(sum.dw0(), sum.dw1())) {
+            return D128.from_sign_qexp_coeff(d.d128_signFlag(m), qAlign, sum);
+        }
+        return finalize.finalize_128_ctxnull(d.d128_signFlag(m), qAlign, sum, residue.RESIDUE_EXACT, rounding, ctxnull);
+    }
     // Fully Swamped fast path: n lies strictly below the result's LSD.
     if ((shiftRight >= 35) or (shiftRight > d.d128_digitLen(n))) {
         return finalize.finalizeSwampedFnz_128_ctxnull(d.d128_signFlag(m), qAlign, zCoeff, residue.RESIDUE_LT_HALF, rounding, ctxnull);

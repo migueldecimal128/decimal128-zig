@@ -101,9 +101,23 @@ pub fn subMagUnalignedFnzFnz_rnd_ctxnull(zSign: bool, m: D128, s: D128, rounding
         return finalize.finalize_128_ctxnull(zSign, mQ, diff, residue.RESIDUE_EXACT, rounding, ctxnull);
     }
     verify(mDigitLen <= 34, "");
+    const headroom = 34 - mDigitLen;
+
+    // MQ FAST TAIL (magnitude subtraction): gap fully absorbed into m's headroom
+    // (gap <= headroom), so s already sits at the result scale and m*10^gap - s is
+    // EXACT — no guard digit, no divide, no residue. diff < 10^34 because |m| > |s|
+    // and m*10^gap has <= 34 digits; result exponent sQ is the preferred (minimum)
+    // exponent for an exact subtraction.
+    if (gap <= headroom) {
+        const mScaled = mulPow10_128_128(mCoeff.dw0(), mCoeff.dw1(), gap);
+        const diff = arith.sub_128_128x128(mScaled.dw0(), mScaled.dw1(), sCoeff.dw0(), sCoeff.dw1());
+        if (tables.isLt_pow10_34_bool_128(diff.dw0(), diff.dw1())) {
+            return D128.from_sign_qexp_coeff(zSign, sQ, diff);
+        }
+        return finalize.finalize_128_ctxnull(zSign, sQ, diff, residue.RESIDUE_EXACT, rounding, ctxnull);
+    }
 
     // Fully + Borderline Swamped fast path, at 34-digit (headroom) scale.
-    const headroom = 34 - mDigitLen;
     const shiftM34 = imin(gap, headroom);
     const qAlign34 = mQ - shiftM34;
     const shiftS34 = qAlign34 - sQ;
