@@ -1,7 +1,7 @@
-//! IEEE 754 decimal128 divide. PT (power-of-ten divisor) and quotient-first
-//! (CD-width divisor) fast paths, else a scaled-numerator 256/128 divide, all
-//! feeding finalize. (divideInteger / remainder land in wave I — they need
-//! d128_roundToIntegral*.)
+//! IEEE 754 decimal128 divide. PT (power-of-ten divisor) and CD-width-divisor
+//! fast paths (integer-exact early-out, else a single scaled 128/64), else a
+//! scaled-numerator 256/128 divide, all feeding finalize. (divideInteger /
+//! remainder land in wave I — they need d128_roundToIntegral*.)
 
 const std = @import("std");
 const d = @import("d128.zig");
@@ -47,34 +47,6 @@ fn divPow10Divisor_rnd_ctx(x: D128, resultSign: bool, qPreferred: i64, m: i64, r
     return finalize.finalize_128_ctxnull(resultSign, qZ, coefficient, residue.RESIDUE_EXACT, rounding, ctxnull);
 }
 
-// Quotient-first finish for a single-word divisor (CD/WD bands; ET at CD width).
-fn divQuotientFirstFinish_rnd_ctx(qr: Quot128Rem64, cy: i64, resultSign: bool, qPreferred: i64, rounding: Round, ctxnull: ?*Context) D128 {
-    if (qr.remDw0 == 0) {
-        return finalize.finalize_128_ctxnull(resultSign, qPreferred, arith.fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1), residue.RESIDUE_EXACT, rounding, ctxnull);
-    }
-
-    const qILen = calc.digitLen_int_128(qr.quotDw0, qr.quotDw1);
-    const fracScale = 34 - qILen;
-    if (fracScale == 0) {
-        // qI already fills 34 digits; the integer remainder is the whole residue.
-        const res = residue.residueFromRemainderDivisor_64(qr.remDw0, cy);
-        return finalize.finalize_128_ctxnull(resultSign, qPreferred, arith.fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1), res, rounding, ctxnull);
-    }
-
-    // Fractional digits from the remainder only: (R0 * 10^fracScale) / cy.
-    const scaledRemainder = mul_pow10.mulPow10_256_128(qr.remDw0, 0, fracScale);
-    const frac = u256DivResidue_128(scaledRemainder, arith.fromLoHi_128_64x64(cy, 0));
-    const qIscaled = mul_pow10.mulPow10_128_128(qr.quotDw0, qr.quotDw1, fracScale);
-    var coefficient = arith.add_128_128x128(qIscaled.dw0(), qIscaled.dw1(), frac.quotDw0, frac.quotDw1);
-    var qZ = qPreferred - fracScale;
-    if (frac.residue == residue.RESIDUE_EXACT) {
-        const ss = strip_s128sc_128(coefficient.dw0(), coefficient.dw1(), fracScale);
-        coefficient = arith.fromLoHi_128_64x64(ss.strippedDw0, ss.strippedDw1);
-        qZ += ss.stripCount;
-    }
-    return finalize.finalize_128_ctxnull(resultSign, qZ, coefficient, frac.residue, rounding, ctxnull);
-}
-
 fn divFnzFnz_rnd_ctx(x: D128, y: D128, resultSign: bool, rounding: Round, ctxnull: ?*Context) D128 {
     const m = d.d128_digitLen(y) - 1;
     const yCoeff = d.d128_u128(y);
@@ -83,13 +55,35 @@ fn divFnzFnz_rnd_ctx(x: D128, y: D128, resultSign: bool, rounding: Round, ctxnul
         return divPow10Divisor_rnd_ctx(x, resultSign, qPreferred, m, rounding, ctxnull);
     }
 
-    // Quotient-first for a CD-width divisor (digitLen(y) <= 4).
+    // CD-width divisor (digitLen(y) <= 4, so m <= 3). Two sub-paths:
+    //   (a) integer-exact: cx / cy has remainder 0, so qI already sits at the preferred
+    //       exponent as the canonical cohort member -- return it directly, no scale and
+    //       no trailing-zero strip. This is the ET band: one 128/64 divide.
+    //   (b) inexact: the scaled dividend is exactly 34 + digitLen(y) <= 38 digits, so it
+    //       fits 128 bits, and the divisor fits 64 bits -- the whole correctly-rounded
+    //       result is a single 128/64 on the scaled numerator. This is the WD/XD
+    //       scaled-numerator path (below) narrowed to 128-bit width; it stays 128 bits
+    //       throughout rather than widening the dividend to 256 for a full-width divide.
     if (m <= 3) {
         const cx = d.d128_u128(x);
-        const qr = divRem_q128r64_128x64(cx.dw0(), cx.dw1(), yCoeff.dw0());
-        if (!arith.isZero_bool_128(qr.quotDw0, qr.quotDw1)) {
-            return divQuotientFirstFinish_rnd_ctx(qr, yCoeff.dw0(), resultSign, qPreferred, rounding, ctxnull);
+        const qint = divRem_q128r64_128x64(cx.dw0(), cx.dw1(), yCoeff.dw0());
+        if ((qint.remDw0 == 0) and !arith.isZero_bool_128(qint.quotDw0, qint.quotDw1)) {
+            return finalize.finalize_128_ctxnull(resultSign, qPreferred, arith.fromLoHi_128_64x64(qint.quotDw0, qint.quotDw1), residue.RESIDUE_EXACT, rounding, ctxnull);
         }
+        const digitLenDeltaCD = d.d128_digitLen(x) - (m + 1);
+        const numeratorScaleCD = 34 - digitLenDeltaCD;
+        verify(numeratorScaleCD > 0, "");
+        const scaledNumCD = mulPow10_128_128(x.ubdLo64, d.d128_hi49(x), numeratorScaleCD);
+        const qr = divRem_q128r64_128x64(scaledNumCD.dw0(), scaledNumCD.dw1(), yCoeff.dw0());
+        const residueCD = residue.residueFromRemainderDivisor_64(qr.remDw0, yCoeff.dw0());
+        var qZcd = qPreferred - numeratorScaleCD;
+        var coefficientCD = arith.fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
+        if ((residueCD == residue.RESIDUE_EXACT) and (qZcd < qPreferred)) {
+            const ss = strip_s128sc_128(coefficientCD.dw0(), coefficientCD.dw1(), qPreferred - qZcd);
+            coefficientCD = arith.fromLoHi_128_64x64(ss.strippedDw0, ss.strippedDw1);
+            qZcd += ss.stripCount;
+        }
+        return finalize.finalize_128_ctxnull(resultSign, qZcd, coefficientCD, residueCD, rounding, ctxnull);
     }
 
     const digitLenDelta = d.d128_digitLen(x) - (m + 1);
