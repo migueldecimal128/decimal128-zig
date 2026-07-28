@@ -59,6 +59,26 @@ pub inline fn d128_add_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?
 // Cold: non-finite, zero, and the general finite-nonzero (aligned/unaligned)
 // cases. Kept out of line so the fast entry stays inlinable.
 pub noinline fn d128_add_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    // Aligned unlike-sign magnitude subtraction, hoisted ahead of the cold
+    // ladder. hi49Sum fitting in 48 bits proves BOTH operands finite (nonfinite
+    // coefficients are >= 10^34, whose bit 48 is set), and the sole caller is
+    // the inline fast path, which consumed every aligned like-sign pair with
+    // this property — so the signs differ here. Both coefficients are canonical
+    // and unscaled, so the difference is < 10^34 and packs raw; swapped means
+    // |x| < |y|, and the result takes the larger magnitude's sign. Mirror of
+    // the subtract fast path's subAbs arm.
+    const xHi49 = d.d128_hi49(x);
+    const yHi49 = d.d128_hi49(y);
+    const hi49Sum = xHi49 + yHi49;
+    if ((ushr_64_64(hi49Sum, 48) == 0) and (d.d128_qExp(x) == d.d128_qExp(y))) {
+        verify(d.d128_signFlag(x) != d.d128_signFlag(y), "");
+        const ds = arith.subAbs_d128swap_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
+        if (arith.isZero_bool_128(ds.diffDw0, ds.diffDw1)) {
+            return d.d128_zero(isTowardNeg(rounding), d.d128_qExp(x));
+        }
+        const resultQExpAndSignBit = d.d128_qExpAndSignBit(x) ^ @as(i64, if (ds.swap) 1 else 0);
+        return D128.from_qexpsign_coeff(resultQExpAndSignBit, arith.fromLoHi_128_64x64(ds.diffDw0, ds.diffDw1));
+    }
     if (d.d128_isNonFinite(x) or d.d128_isNonFinite(y)) {
         return addNonFinite_rnd_ctxnull(x, y, ctxnull);
     }
