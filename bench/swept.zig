@@ -67,10 +67,13 @@ const Band = struct { xs: []D, ys: []D };
 // The band set feasible under each magnitude profile (BenchmarkMatrix.md §2.1;
 // see decimal128-resources/swept/README.md). P-gen = all 12; P-fin folds add/sub
 // into the single realistic MIX stream and drops the >19-digit XP/XD; P-max keeps
-// only the wide-path bands.
-const BANDS_GEN = [_][]const u8{ "SQ", "NQ", "MQ", "OQ", "FQ", "CP", "WP", "XP", "CD", "WD", "XD", "ET", "PT" };
+// only the wide-path bands. Add/sub alignment bands are sign-split dataset pairs
+// (AddSubSignSplitWorkOrder): <band>_ss (same-sign) / <band>_os (opposite-sign),
+// identical magnitudes; each runs on BOTH add and sub so every cell is one path.
+// MIX stays blended by design (workload realism).
+const BANDS_GEN = [_][]const u8{ "SQ_ss", "SQ_os", "NQ_ss", "NQ_os", "MQ_ss", "MQ_os", "OQ_ss", "OQ_os", "FQ_ss", "FQ_os", "CP", "WP", "XP", "CD", "WD", "XD", "ET", "PT" };
 const BANDS_FIN = [_][]const u8{ "MIX", "CP", "WP", "CD", "WD", "ET", "PT" };
-const BANDS_MAX = [_][]const u8{ "SQ", "OQ", "FQ", "XP", "XD" };
+const BANDS_MAX = [_][]const u8{ "SQ_ss", "SQ_os", "OQ_ss", "OQ_os", "FQ_ss", "FQ_os", "XP", "XD" };
 // FMA is regime-based (3-operand self+lhs*rhs): FN (near ⇒ Barrett), FF (far ⇒ fits-128).
 const BANDS_FMA = [_][]const u8{ "FN", "FF" };
 
@@ -86,9 +89,11 @@ fn profileBands(profile: []const u8) []const []const u8 {
 // add and sub, CP/WP/XP feed mul, FN/FF feed the ternary FMA, the rest feed div.
 const Cat = enum { addsub, mul, div, fma };
 fn bandCat(name: []const u8) Cat {
-    for ([_][]const u8{ "SQ", "NQ", "MQ", "OQ", "FQ", "MIX" }) |b| {
-        if (std.mem.eql(u8, b, name)) return .addsub;
+    // Sign-split add/sub datasets: "<band>_ss" / "<band>_os".
+    for ([_][]const u8{ "SQ", "NQ", "MQ", "OQ", "FQ" }) |b| {
+        if (std.mem.startsWith(u8, name, b)) return .addsub;
     }
+    if (std.mem.eql(u8, name, "MIX")) return .addsub;
     for ([_][]const u8{ "CP", "WP", "XP" }) |b| {
         if (std.mem.eql(u8, b, name)) return .mul;
     }
@@ -286,13 +291,23 @@ pub fn main() void {
             continue;
         }
         const band = loadBand(a, io, profile, name);
+        // Store cat = band file name minus the underscore ("SQ_ss" -> "SQss").
+        var catBuf: [8]u8 = undefined;
+        var catLen: usize = 0;
+        for (name) |ch| {
+            if (ch != '_') {
+                catBuf[catLen] = ch;
+                catLen += 1;
+            }
+        }
+        const cat = catBuf[0..catLen];
         switch (bandCat(name)) {
             .addsub => {
-                emit(jsonl, run, "add", name, profile, nsSwept(.add, band));
-                emit(jsonl, run, "sub", name, profile, nsSwept(.sub, band));
+                emit(jsonl, run, "add", cat, profile, nsSwept(.add, band));
+                emit(jsonl, run, "sub", cat, profile, nsSwept(.sub, band));
             },
-            .mul => emit(jsonl, run, "mul", name, profile, nsSwept(.mul, band)),
-            .div => emit(jsonl, run, "div", name, profile, nsSwept(.div, band)),
+            .mul => emit(jsonl, run, "mul", cat, profile, nsSwept(.mul, band)),
+            .div => emit(jsonl, run, "div", cat, profile, nsSwept(.div, band)),
             .fma => unreachable,
         }
     }
