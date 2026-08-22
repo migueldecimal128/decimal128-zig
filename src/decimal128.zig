@@ -106,11 +106,11 @@ test {
     _ = @import("core/d128_sqrt.zig");
     _ = @import("core/d128_arith_div.zig");
     _ = @import("core/d128_parse.zig");
-    // Core wave H — print + BID/DPD serde
+    // Core wave H — print + BID/DPD codec
     _ = @import("core/integer_parse_print.zig");
     _ = @import("core/d128_print.zig");
-    _ = @import("core/d128_serde_bid.zig");
-    _ = @import("core/d128_serde_dpd.zig");
+    _ = @import("core/d128_codec_bid.zig");
+    _ = @import("core/d128_codec_dpd.zig");
     // Core wave I — deferred required ops
     _ = @import("core/d128_total_order.zig");
     _ = @import("core/d128_to_integral.zig");

@@ -150,12 +150,12 @@ pub const d128_parse_ctx = parsemod.d128_parse_ctx;
 
 // MARK: - Interchange (BID / DPD)
 
-const bidmod = @import("../core/d128_serde_bid.zig");
+const bidmod = @import("../core/d128_codec_bid.zig");
 pub const d128_from_bid128 = bidmod.d128_from_bid128;
 pub const d128_to_bid128 = bidmod.d128_to_bid128;
 pub const d128_from_bid64 = bidmod.d128_from_bid64;
 
-const dpdmod = @import("../core/d128_serde_dpd.zig");
+const dpdmod = @import("../core/d128_codec_dpd.zig");
 pub const d128_from_dpd128 = dpdmod.d128_from_dpd128;
 pub const d128_to_dpd128 = dpdmod.d128_to_dpd128;
 pub const d128_from_dpd64 = dpdmod.d128_from_dpd64;

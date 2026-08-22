@@ -1,6 +1,6 @@
 //! The neutral Rosetta case model shared by the corpus parsers, plus the flag-
 //! string canonicalizer and the test-vector hex decoders. Ported from the Rust
-//! value-return-arm harness (case.rs + the serde hex parsers). Test-only code,
+//! value-return-arm harness (case.rs + the codec hex parsers). Test-only code,
 //! written in idiomatic Zig (allocator-backed).
 
 const std = @import("std");

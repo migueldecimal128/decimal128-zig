@@ -1,4 +1,4 @@
-//! ASCII byte aliases used by the parse/print/serde text paths. The case-
+//! ASCII byte aliases used by the parse/print/codec text paths. The case-
 //! sensitive A/a distinction is preserved; names mirror the Swift `ascii_*` lets.
 
 pub const ascii_minus: u8 = 0x2D;

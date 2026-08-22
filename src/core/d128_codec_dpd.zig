@@ -348,7 +348,7 @@ pub fn d128_from_dpd64(dpd64: i64) D128 {
 // MARK: - Tests
 
 const parse = @import("d128_parse.zig");
-const bidmod = @import("d128_serde_bid.zig");
+const bidmod = @import("d128_codec_bid.zig");
 const expect = std.testing.expect;
 
 test "declet codec round-trips 0..999" {
