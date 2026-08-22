@@ -104,6 +104,7 @@ fn parseFiniteValueText(sign: bool, chFirst: u8, txt: *Txt, maxDigitLen: i64) Fi
             fractionalDigitCount += if (hasDot) 1 else 0;
         } else if (ch == a.ascii_dot) {
             if (hasDot) return finiteFailure(.DOUBLE_DOT);
+            if (chPrev == a.ascii_underbar) return finiteFailure(.INVALID_UNDERSCORE_LOCATION);
             hasDot = true;
         } else if (ch == a.ascii_underbar) {
             if ((chPrev < a.ascii_0) or (chPrev > a.ascii_9)) {
@@ -118,6 +119,7 @@ fn parseFiniteValueText(sign: bool, chFirst: u8, txt: *Txt, maxDigitLen: i64) Fi
     if (!hasCoefficientDigit) {
         return finiteFailure(.NO_COEFFICIENT_DIGIT);
     }
+    if (chPrev == a.ascii_underbar) return finiteFailure(.INVALID_UNDERSCORE_LOCATION);
     if ((ch | 0x20) == a.ascii_e) {
         if (chPrev == a.ascii_underbar) return finiteFailure(.INVALID_UNDERSCORE_LOCATION);
         chPrev = ch;
