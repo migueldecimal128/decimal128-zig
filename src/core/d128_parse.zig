@@ -197,6 +197,19 @@ fn parseInfinityText(sign: bool, chFirst: u8, txt: *Txt) D128ParseResult {
     return parseSuccess(d.d128_infinity(sign));
 }
 
+// Parse "NaN", "qNaN" or "sNaN" (case-insensitive) with an optional decimal
+// payload. The payload may be written bare (NaN123) or parenthesised
+// (NaN(123)); the two spellings produce bit-identical values.
+//
+// The parenthesised form is positional and balanced: the '(' must follow the
+// word immediately, at least one digit must appear, and the ')' must be the
+// last character of the input. So "NaN()", "NaN(1", "NaN(1]", "NaN(1)2(3)"
+// and "NaN (1)" are all rejected, and "NaN[1]" / "NaN{1}" are not this form
+// at all. The payload alphabet stays decimal digits -- this is a
+// paren-tolerant spelling of our own payload syntax, not C strtod's
+// NAN(n-char-sequence), which reads letters and underscores too.
+//
+// Rendering never emits parentheses: NaN(123) prints back as NaN123.
 fn parseNanText(sign: bool, chFirst: u8, txt: *Txt) D128ParseResult {
     var ch = chFirst | 0x20;
     const hasS = ch == a.ascii_s;
@@ -211,11 +224,14 @@ fn parseNanText(sign: bool, chFirst: u8, txt: *Txt) D128ParseResult {
     var first19accumulator: u64 = 0;
     var remainingDigitCount: i64 = 0;
     ch = txt.nextChar();
+    const hasParen = ch == a.ascii_lParen;
+    if (hasParen) {
+        ch = txt.nextChar();
+    }
     var payloadDigitCount: i64 = 0;
-    while (ch != 0) {
-        if ((ch < a.ascii_0) or (ch > a.ascii_9)) {
-            return parseFailure(.FAILURE_PARSING_NAN);
-        }
+    // The loop stops ON the first non-digit rather than failing there, so the
+    // terminating character is available to the balance check below.
+    while ((ch >= a.ascii_0) and (ch <= a.ascii_9)) {
         if (payloadDigitCount < 33) {
             const digit: u64 = ch - a.ascii_0;
             if (payloadDigitCount < 19) {
@@ -235,6 +251,15 @@ fn parseNanText(sign: bool, chFirst: u8, txt: *Txt) D128ParseResult {
         }
         payloadDigitCount += 1;
         ch = txt.nextChar();
+    }
+    if (hasParen) {
+        // at least one digit, and the ')' must be the last character of the input
+        if ((payloadDigitCount == 0) or (ch != a.ascii_rParen) or (txt.nextChar() != 0)) {
+            return parseFailure(.FAILURE_PARSING_NAN);
+        }
+    } else if (ch != 0) {
+        // unchanged: a bare payload runs to end of input
+        return parseFailure(.FAILURE_PARSING_NAN);
     }
     var payload: U128 = undefined;
     if (first19accumulator == 0) {
@@ -376,4 +401,109 @@ test "d38 parse exact" {
     const x = d38_parse("3.14");
     try expectEqual(@as(u128, 314), d38mod.d38_u128(x).v);
     try expectEqual(@as(i64, -2), d38mod.d38_qExp(x));
+}
+
+// MARK: - Tests: the parenthesised NaN payload
+//
+// NanParenPayloadWorkOrder.md §5. "NaN(123)" is an alternative spelling of
+// "NaN123", positional and balanced: the '(' must follow the word immediately,
+// at least one digit must appear, and the ')' must be the last character of the
+// input. The two spellings are required to produce bit-identical values, so
+// every acceptance case here asserts against its bare twin rather than against
+// a second table of expected encodings -- the forms cannot drift apart.
+//
+// The reject set fails as FAILURE_PARSING_NAN, which the boundary API surfaces
+// only as a false return; ParseStatus does not cross d128_parse.
+
+const print = @import("d128_print.zig");
+
+// Parenthesised spelling paired with the bare spelling it must equal.
+const nanParenEquivalentPairs = [_][2][]const u8{
+    .{ "NaN(123)", "NaN123" },
+    .{ "sNaN(5)", "sNaN5" },
+    .{ "-qNaN(7)", "-qNaN7" },
+    .{ "nan(0)", "nan0" },
+    .{ "NaN(0001)", "NaN0001" },
+    .{ "-sNaN(45)", "-sNaN45" },
+};
+
+const nanParenRejects = [_][]const u8{
+    "NaN()", // no digit inside the parentheses
+    "NaN(", // unbalanced, no digit
+    "NaN(1", // unbalanced
+    "NaN(1]", // mismatched closer
+    "NaN(1)2(3)", // the legacy base read this as payload 123; not this form
+    "NaN(1)x", // ')' is not the last character
+    "NaN)1(", // reversed
+    "NaN (1)", // '(' does not follow the word immediately
+    "NaN[1]", // square brackets are not this form
+    "NaN{1}", // curly braces are not this form
+    "NaN(abc)", // the payload alphabet is decimal digits, not strtod's
+    "NaN(0x1c8)", // likewise
+    "NaN(1_2)", // the underscore separator does not reach NaN payloads
+};
+
+// The spellings the restructured digit loop must not regress.
+const nanParenBareStillAccepted = [_][]const u8{
+    "NaN",    "nan",   "-NaN",  "qNaN",    "sNaN", "-sNaN",
+    "NaN123", "qNaN7", "sNaN5", "-sNaN45", "NaN0",
+};
+
+test "nan paren payload: paren form equals bare form" {
+    for (nanParenEquivalentPairs) |pair| {
+        var paren: D128 = undefined;
+        var bare: D128 = undefined;
+        try expect(d128_parse(pair[0], &paren));
+        try expect(d128_parse(pair[1], &bare));
+        try expect(d.d128_bitwiseEQ(paren, bare));
+    }
+}
+
+test "nan paren payload: rejects malformed spellings" {
+    for (nanParenRejects) |input| {
+        var out: D128 = undefined;
+        try expect(!d128_parse(input, &out));
+    }
+}
+
+test "nan paren payload: bare spellings still parse" {
+    for (nanParenBareStillAccepted) |input| {
+        var out: D128 = undefined;
+        try expect(d128_parse(input, &out));
+    }
+}
+
+// Rendering never emits parentheses -- a value parsed from the parenthesised
+// form prints back in the bare form.
+test "nan paren payload: renders bare" {
+    const cases = [_][2][]const u8{
+        .{ "NaN(123)", "NaN123" },
+        .{ "-sNaN(45)", "-sNaN45" },
+        .{ "NaN(0001)", "NaN1" },
+        .{ "NaN(0)", "NaN" },
+    };
+    var buf: [64]u8 = undefined;
+    for (cases) |c| {
+        const n = print.d128_format(d128_parseOrNaN(c[0]), print.FORMAT_AUTO, &buf);
+        try expect(std.mem.eql(u8, buf[0..@intCast(n)], c[1]));
+    }
+}
+
+// The 33-digit limit counts digits AS WRITTEN, inside the parentheses exactly
+// as it counts bare ones: 34 digits is non-canonical and reads as payload zero
+// (IEEE 754-2019 §3.5.2).
+test "nan paren payload: digit limit counts as written" {
+    const nines33 = "9" ** 33;
+    const nines34 = "9" ** 34;
+
+    var paren33: D128 = undefined;
+    var bare33: D128 = undefined;
+    var paren34: D128 = undefined;
+    try expect(d128_parse("NaN(" ++ nines33 ++ ")", &paren33));
+    try expect(d128_parse("NaN" ++ nines33, &bare33));
+    try expect(d128_parse("NaN(" ++ nines34 ++ ")", &paren34));
+
+    try expect(d.d128_bitwiseEQ(paren33, bare33));
+    try expect(d.d128_nanPayload(paren33).v != 0);
+    try expect(d.d128_nanPayload(paren34).v == 0);
 }
