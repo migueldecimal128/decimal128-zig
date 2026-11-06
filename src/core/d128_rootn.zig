@@ -7,6 +7,7 @@ const D128 = d.D128;
 const ctx_mod = @import("context.zig");
 const Context = ctx_mod.Context;
 const Round = @import("round.zig").Round;
+const forMagnitude = @import("round.zig").forMagnitude;
 const nc = @import("d128_non_computational.zig");
 const divmod = @import("d128_arith_div.zig");
 const sqrtmod = @import("d128_sqrt.zig");
@@ -34,7 +35,7 @@ fn rootnFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     // General case: |x|^(1/n), sign restored for odd n.
     const absX = nc.d128_abs(x);
     const nReciprocal = divmod.d128_divide_tte(d.d128_fromInt64(1), d.d128_fromInt64(n));
-    const z = pow.d128_pow_rnd_ctxnull(absX, nReciprocal, rounding, ctxnull);
+    const z = pow.d128_pow_rnd_ctxnull(absX, nReciprocal, forMagnitude(rounding, d.d128_signFlag(x)), ctxnull);
     return if (d.d128_signFlag(x)) nc.d128_negate(z) else z;
 }
 

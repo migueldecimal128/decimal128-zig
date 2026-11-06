@@ -53,7 +53,7 @@ inline fn ulpBias(rounding: Round, isOdd: bool, residue: Residue) i64 {
 /// Maps a (signed-space) rounding direction to the equivalent direction for
 /// operating on the unsigned magnitude. The two directional rules swap on a
 /// negative sign; the three sign-symmetric rules are unchanged.
-inline fn forMagnitude(rounding: Round, sign: bool) Round {
+pub inline fn forMagnitude(rounding: Round, sign: bool) Round {
     const magnitude_map: i64 = 0x0003_4210_0004_3210;
     const index = (@as(i64, @intFromBool(sign)) << 3) | rounding.code;
     const shift = index << 2; // index * 4
