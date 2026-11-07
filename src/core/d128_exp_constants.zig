@@ -14,8 +14,8 @@ inline fn w(lo: u64, hi: u64, qeb: i32) D38 {
 
 pub const D38_EIGHT: D38 = w(0x8, 0x0, 0); // 8
 
-// ln(10) to 50 digits: LN10_50_COEFF × 10^-49.
-pub const LN10_50_COEFF: U256 = U256.new(
+// ln(10) to 50 digits: U256_LN10_50_COEFF × 10^-49.
+pub const U256_LN10_50_COEFF: U256 = U256.new(
     @bitCast(@as(u64, 15733924570658476943)),
     @bitCast(@as(u64, 10197472284333201977)),
     67666894227,

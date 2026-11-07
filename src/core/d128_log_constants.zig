@@ -11,8 +11,8 @@ inline fn w(lo: u64, hi: u64, qeb: i32) D38 {
 }
 
 pub const D38_ONE: D38 = w(0x1, 0x0, 0); // 1
-pub const Z_THRESHOLD: D38 = w(0x2, 0x0, -4); // 0.02
-pub const LN10: D38 = w(0x00f92d091faa68dc, 0x11529e19baaed959, -74); // 2.302585092994...
+pub const D38_Z_THRESHOLD: D38 = w(0x2, 0x0, -4); // 0.02
+pub const D38_LN10: D38 = w(0x00f92d091faa68dc, 0x11529e19baaed959, -74); // 2.302585092994...
 
 pub const padeLnPWeights = [9]D38{
     w(0x0000000000000001, 0x0000000000000000, 0),
@@ -48,7 +48,7 @@ pub const padeLogQWeights = [10]D38{
     w(0xefc22a5ad3aa7dbc, 0x0ded11e030c53a60, -80),
     w(0xedf42f0f95d9e10a, 0x0f79304e6f1407f9, -84),
 };
-pub const LN_TABLE = [10]D38{
+pub const D38_LN_TABLE = [10]D38{
     w(0x0000000000000000, 0x0000000000000000, 0),
     w(0x0000000000000000, 0x0000000000000000, 0),
     w(0x43d4c3f714899de8, 0x34258773b151f6b7, -76),
@@ -60,7 +60,7 @@ pub const LN_TABLE = [10]D38{
     w(0x61263aca1fc2e292, 0x0fa4dbd5e865639d, -74),
     w(0xf2cb7e00bb9520ad, 0x1087b35b0c5769ab, -74),
 };
-pub const LOG10_TABLE = [10]D38{
+pub const D38_LOG10_TABLE = [10]D38{
     w(0x0000000000000000, 0x0000000000000000, 0),
     w(0x0000000000000000, 0x0000000000000000, 0),
     w(0x68f5642dab7d5095, 0x16a5a077ce18b916, -76),

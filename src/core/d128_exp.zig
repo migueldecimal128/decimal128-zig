@@ -45,12 +45,12 @@ fn expImplFNZ(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const xd = d38mod.d38_fromSignQExp_64x64(d.d128_signFlag(x), d.d128_qExp(x), x.ubdLo64, d.d128_hi49(x));
 
     // Range reduction: n = round(x/ln10), r = x − n·ln10.
-    const nDec = d38round.d38_roundToIntegralTiesToAway(d38div.d38_divide(xd, lc.LN10));
+    const nDec = d38round.d38_roundToIntegralTiesToAway(d38div.d38_divide(xd, lc.D38_LN10));
     const n = d38round.d38_toLongOrMin(nDec);
     var r = xd;
     if (n != 0) {
         const nMag: i64 = if (n < 0) -n else n;
-        const nLn10 = mul_256_256x256(ec.LN10_50_COEFF.dw0(), ec.LN10_50_COEFF.dw1(), ec.LN10_50_COEFF.dw2(), ec.LN10_50_COEFF.dw3(), nMag, 0, 0, 0);
+        const nLn10 = mul_256_256x256(ec.U256_LN10_50_COEFF.dw0(), ec.U256_LN10_50_COEFF.dw1(), ec.U256_LN10_50_COEFF.dw2(), ec.U256_LN10_50_COEFF.dw3(), nMag, 0, 0, 0);
         const xdCoeff = U256.new(xd.coeffLo64, xd.coeffHi64, 0, 0);
         r = d38fma.d38_addWide(d38mod.d38_signFlag(xd), d38mod.d38_qExp(xd), xdCoeff, n > 0, ec.LN10_50_QEXP, nLn10);
     }

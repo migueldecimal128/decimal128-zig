@@ -205,10 +205,7 @@ pub inline fn pow10U128(p: i64) U128 {
     return U128{ .v = POW10[idx(p)] };
 }
 
-pub inline fn POW10_34() U128 {
-    return pow10U128(34);
-}
-pub inline fn POW10_38() U128 {
+pub inline fn U128_POW10_38() U128 {
     return pow10U128(38);
 }
 

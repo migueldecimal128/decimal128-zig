@@ -71,7 +71,7 @@ pub fn d38_logMagnitude(xd: D38, isLog10: bool) D38 {
 
     var zArg = d38addsub.d38_subtract(cPrime, lc.D38_ONE);
     var sqrtCount: i64 = 0;
-    while (d38_cmpMag(zArg, lc.Z_THRESHOLD) >= 0) {
+    while (d38_cmpMag(zArg, lc.D38_Z_THRESHOLD) >= 0) {
         cPrime = d38sqrt.d38_sqrt(cPrime);
         zArg = d38addsub.d38_subtract(cPrime, lc.D38_ONE);
         sqrtCount += 1;
@@ -84,11 +84,11 @@ pub fn d38_logMagnitude(xd: D38, isLog10: bool) D38 {
     const eVal = d38mod.d38_fromInt32(eExp);
 
     if (isLog10) {
-        r = d38fma.d38_fma(r, twoPowN, lc.LOG10_TABLE[@intCast(k)]);
+        r = d38fma.d38_fma(r, twoPowN, lc.D38_LOG10_TABLE[@intCast(k)]);
         r = d38addsub.d38_add(r, eVal);
     } else {
-        r = d38fma.d38_fma(r, twoPowN, lc.LN_TABLE[@intCast(k)]);
-        r = d38fma.d38_fma(eVal, lc.LN10, r);
+        r = d38fma.d38_fma(r, twoPowN, lc.D38_LN_TABLE[@intCast(k)]);
+        r = d38fma.d38_fma(eVal, lc.D38_LN10, r);
     }
     return r;
 }
