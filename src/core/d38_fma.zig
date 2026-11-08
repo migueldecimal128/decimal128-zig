@@ -23,12 +23,23 @@ inline fn imax(a: i64, b: i64) i64 {
     return if (a > b) a else b;
 }
 
+// D38_EXACT_ALIGN_DIGITS bounds how far m may be scaled up so that alignment is exact.
+// Both operands are then below 10^76 (callers pass at most 76-digit coefficients),
+// so their sum is below 2*10^76 < 2^256.
+const D38_EXACT_ALIGN_DIGITS: i64 = 76;
+
+// |m| + |n| >= |m|, no cancellation. If scaling m by the whole exponent gap keeps it
+// within D38_EXACT_ALIGN_DIGITS, the alignment is exact and d38_finalize_256 does the
+// only divide. Otherwise m is scaled toward 38 digits and n is aligned down (its
+// truncated tail captured as residue).
 fn d38_addWideLikeSign(sign: bool, mQ: i64, mCoeff: U256, nQ: i64, nCoeff: U256) D38 {
     const qDelta = mQ - nQ;
     verify(qDelta >= 0, "");
     const mDigitLen = calc.digitLen_int_256(mCoeff.dw0(), mCoeff.dw1(), mCoeff.dw2(), mCoeff.dw3());
-    const headroom = imax(0, 38 - mDigitLen);
-    const shiftLeft = imin(qDelta, headroom);
+    var shiftLeft = qDelta;
+    if (qDelta > D38_EXACT_ALIGN_DIGITS - mDigitLen) {
+        shiftLeft = imin(qDelta, imax(0, 38 - mDigitLen));
+    }
 
     const mAligned = if (shiftLeft == 0) mCoeff else mul_pow10.mulPow10_256_256(mCoeff.dw0(), mCoeff.dw1(), mCoeff.dw2(), mCoeff.dw3(), shiftLeft);
     const qAlign = mQ - shiftLeft;

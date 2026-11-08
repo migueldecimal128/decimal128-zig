@@ -146,6 +146,16 @@ fn fmaFnzFnzZer_ctxnull(prodSign: bool, prodQ: i64, prod: U256, av: D128, roundi
     return productD128;
 }
 
+// FMA_EXACT_ALIGN_DIGITS is how far the larger-exponent operand may be scaled up so
+// that alignment is exact. If scaling m by the whole exponent gap keeps it within
+// this many digits, m is scaled all the way, nothing is shifted off n, and
+// finalize_256 does the one and only divide. Any bound up to 76 is correct (both
+// aligned operands are then below 10^76, so their sum is below 2*10^76 < 2^256);
+// 69 covers the product's 68 digits plus one, and measured the same as 71.
+// Past it, m is scaled only toward the 34-digit result precision and n is shifted
+// right with a residue, which keeps the far-addend case on finalize's 128-bit path.
+const FMA_EXACT_ALIGN_DIGITS: i64 = 69;
+
 fn addWideAndFinalize_rnd_ctxnull(prodSign: bool, prodQ: i64, prodCoeff: U256, aSign: bool, aQ: i64, aCoeff: U256, zeroSign: bool, rounding: Round, ctxnull: ?*Context) D128 {
     var mSign: bool = undefined;
     var nSign: bool = undefined;
@@ -179,8 +189,10 @@ fn addWideAndFinalizeLikeSign_rnd_ctxnull(sign: bool, mQ: i64, mCoeff: U256, nQ:
     const qDelta = mQ - nQ;
     verify(qDelta >= 0, "");
     const mDigitLen = calc.digitLen_int_256(mCoeff.dw0(), mCoeff.dw1(), mCoeff.dw2(), mCoeff.dw3());
-    const headroom = imax(0, 34 - mDigitLen);
-    const shiftLeft = imin(qDelta, headroom);
+    var shiftLeft = qDelta;
+    if (qDelta > FMA_EXACT_ALIGN_DIGITS - mDigitLen) {
+        shiftLeft = imin(qDelta, imax(0, 34 - mDigitLen));
+    }
 
     const mAligned = if (shiftLeft == 0) mCoeff else mul_pow10.mulPow10_256_256(mCoeff.dw0(), mCoeff.dw1(), mCoeff.dw2(), mCoeff.dw3(), shiftLeft);
     const qAlign = mQ - shiftLeft;
@@ -197,11 +209,13 @@ fn addWideAndFinalizeUnlikeSign_rnd_ctxnull(mSign: bool, mQ: i64, mCoeff: U256, 
     const qDelta = mQ - nQ;
     verify(qDelta >= 0, "");
     const mDigitLen = calc.digitLen_int_256(mCoeff.dw0(), mCoeff.dw1(), mCoeff.dw2(), mCoeff.dw3());
-    const nDigitLen = calc.digitLen_int_256(nCoeff.dw0(), nCoeff.dw1(), nCoeff.dw2(), nCoeff.dw3());
-    const maxCancellation = imin(mDigitLen, nDigitLen);
-    const guardDigit: i64 = 1;
-    const headroom = imax(0, 34 + maxCancellation + guardDigit - mDigitLen);
-    const shiftLeft = imin(qDelta, headroom);
+    var shiftLeft = qDelta;
+    if (qDelta > FMA_EXACT_ALIGN_DIGITS - mDigitLen) {
+        const nDigitLen = calc.digitLen_int_256(nCoeff.dw0(), nCoeff.dw1(), nCoeff.dw2(), nCoeff.dw3());
+        const maxCancellation = imin(mDigitLen, nDigitLen);
+        const guardDigit: i64 = 1;
+        shiftLeft = imin(qDelta, imax(0, 34 + maxCancellation + guardDigit - mDigitLen));
+    }
 
     const mAligned = if (shiftLeft == 0) mCoeff else mul_pow10.mulPow10_256_256(mCoeff.dw0(), mCoeff.dw1(), mCoeff.dw2(), mCoeff.dw3(), shiftLeft);
     const qAlign = mQ - shiftLeft;
