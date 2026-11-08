@@ -20,6 +20,10 @@ const toint = @import("d128_to_integral.zig");
 const d38round = @import("d38_round_to_integral.zig");
 const div_pow10 = @import("div_pow10.zig");
 const mulPow10_128_128 = @import("../primitive/mul_pow10.zig").mulPow10_128_128;
+const wide_d48 = @import("build_options").wide_d48;
+const d48mod = @import("d48.zig");
+const logd48 = @import("d128_log_d48.zig");
+const expd48 = @import("d128_exp_d48.zig");
 
 const Q_MAX: i64 = 6111;
 const Q_TINY: i64 = -6176;
@@ -101,9 +105,16 @@ fn powFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const xd = d38mod.d38_fromSignQExp_64x64(false, d.d128_qExp(x), x.ubdLo64, d.d128_hi49(x));
     const yd = d38mod.d38_fromSignQExp_64x64(d.d128_signFlag(y), d.d128_qExp(y), y.ubdLo64, d.d128_hi49(y));
 
-    const log10X = log.d38_logMagnitude(xd, true);
-    const yLog10X = d38mod.d38_multiply(yd, log10X);
-    const result = exp.d128_exp10_from_d38(yLog10X, rounding, ctxnull);
+    // The preferred exponent (powPreferredQExp) stays on D38: y·Q(x) is exact there.
+    const result = if (comptime wide_d48) blk: {
+        const log10X48 = logd48.d48_logMagnitude(logd48.d48_fromD128(x, false), true);
+        const yLog10X48 = d48mod.d48_multiply(logd48.d48_fromD128(y, d.d128_signFlag(y)), log10X48);
+        break :blk expd48.powFromD48(x, y, yLog10X48, rounding, ctxnull);
+    } else blk: {
+        const log10X = log.d38_logMagnitude(xd, true);
+        const yLog10X = d38mod.d38_multiply(yd, log10X);
+        break :blk exp.d128_exp10_from_d38(yLog10X, rounding, ctxnull);
+    };
 
     if (d.d128_isFNZ(result)) {
         return applyPreferredScale(result, powPreferredQExp(x, y, yd));

@@ -22,6 +22,8 @@ const d38sqrt = @import("d38_sqrt.zig");
 const tables = @import("../primitive/primitive_tables.zig");
 const lc = @import("d128_log_constants.zig");
 const verify = @import("../verify.zig").verify;
+const wide_d48 = @import("build_options").wide_d48;
+const logd48 = @import("d128_log_d48.zig");
 
 pub fn d38_padeEval(zArg: D38, P: []const D38, Q: []const D38) D38 {
     var pAcc = P[P.len - 1];
@@ -117,6 +119,7 @@ fn logDispatch(x: D128, isLog10: bool, rounding: Round, ctxnull: ?*Context) D128
         if (isLog10 and isExactPowerOf10(x)) {
             return D128.from_value(d.d128_sciExp(x)); // log10(10^n) = n exactly
         }
+        if (comptime wide_d48) return logd48.logImplFNZ_d48(x, isLog10, rounding, ctxnull);
         return logImplFNZ(x, isLog10, rounding, ctxnull);
     }
     if (d.d128_isNAN(x)) {

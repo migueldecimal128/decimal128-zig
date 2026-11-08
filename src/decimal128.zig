@@ -92,6 +92,26 @@ test {
     _ = @import("core/d38_sqrt.zig");
     _ = @import("core/d38_fma.zig");
     _ = @import("core/d38_round_to_integral.zig");
+    // D48 prototype (workorder D48ZigPrototypeWorkOrder.md) — beside D38, not yet wired
+    _ = @import("primitive/u320_native.zig");
+    _ = @import("primitive/div_pow10_recipmul320.zig");
+    _ = @import("primitive/u320_div_mg.zig");
+    _ = @import("primitive/u320_isqrt.zig");
+    _ = @import("core/w96.zig");
+    _ = @import("core/w96_transcendental.zig");
+    _ = @import("core/d48_bounds_test.zig");
+    _ = @import("core/d48.zig");
+    _ = @import("core/d48_finalize.zig");
+    _ = @import("core/d48_compare.zig");
+    _ = @import("core/d48_addsub.zig");
+    _ = @import("core/d48_div.zig");
+    _ = @import("core/u320_sqrt.zig");
+    _ = @import("core/d48_sqrt.zig");
+    _ = @import("core/d48_fma.zig");
+    _ = @import("core/d48_round_to_integral.zig");
+    _ = @import("core/d48_vectors_test.zig");
+    _ = @import("core/d48_exp_constants.zig");
+    _ = @import("core/d48_log_constants.zig");
     // Core wave F — D128 arithmetic + IEEE compare
     _ = @import("core/comparison754.zig");
     _ = @import("core/bexp_minmax.zig");

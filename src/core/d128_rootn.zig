@@ -14,6 +14,74 @@ const sqrtmod = @import("d128_sqrt.zig");
 const pow = @import("d128_pow.zig");
 const tier0 = @import("../primitive/tier0.zig");
 const verify = @import("../verify.zig").verify;
+const wide_d48 = @import("build_options").wide_d48;
+const d48mod = @import("d48.zig");
+const d48div = @import("d48_div.zig");
+const d48sqrt = @import("d48_sqrt.zig");
+const logd48 = @import("d128_log_d48.zig");
+const w96 = @import("w96.zig");
+
+/// x^(±1/2^shifts) for x > 0 over D48, rounded once (Phase 4), with the Phase 6b
+/// boundary test. Error bound: each sqrt halves the error so far and adds ½ ulp
+/// (< 1 ulp in total), 1/z adds ½: under 1.5 units; 40 leaves wide slack.
+fn rootnChain_d48(x: D128, shifts: i64, invert: bool, rounding: Round, ctxnull: ?*Context) D128 {
+    var z = logd48.d48_fromD128(x, false);
+    var j: i64 = 0;
+    while (j < shifts) : (j += 1) z = d48sqrt.d48_sqrt(z);
+    if (invert) z = d48div.d48_divide(d48mod.d48_fromInt32(1), z);
+    if (!w96.ambiguous(d48mod.d48_u320(z), d48mod.d48_qExp(z), 40)) {
+        return logd48.finalizeD48_ctxnull(z, rounding, ctxnull);
+    }
+    // Near a boundary. An exact root lands on a 34-digit point: check it exactly.
+    const candidate = logd48.finalizeD48_ctxnull(z, Round.ROUND_TIES_TO_EVEN, null);
+    if (rootnExact(x, shifts, invert, candidate, rounding, ctxnull)) |exact| return exact;
+    var w = w96.fromD128(x);
+    j = 0;
+    while (j < shifts) : (j += 1) w = w96.sqrt(w);
+    if (invert) w = w96.div(w96.fromInt(1), w);
+    return w96.toD128(w, rounding, ctxnull);
+}
+
+fn stripTens(cIn: u128, qIn: i64) struct { c: u128, q: i64 } {
+    var c = cIn;
+    var q = qIn;
+    while ((c != 0) and (c % 10 == 0)) {
+        c /= 10;
+        q += 1;
+    }
+    return .{ .c = c, .q = q };
+}
+
+/// If y = candidate is exactly x^(±1/2^shifts), return it at the exponent closest
+/// to the preferred one the D128 chain would give (sqrt: floor(Q/2) per step;
+/// 1/z: −Q(z)). Exact test in integers: y^(2^s) == x, or y^(2^s)·x == 1.
+fn rootnExact(x: D128, shifts: i64, invert: bool, candidate: D128, rounding: Round, ctxnull: ?*Context) ?D128 {
+    if (!d.d128_isFNZ(candidate)) return null;
+    const ys = stripTens(d.d128_u128(candidate).v, d.d128_qExp(candidate));
+    const xs = stripTens(d.d128_u128(x).v, d.d128_qExp(x));
+    // P = y_s^(2^s), abandoned once it can no longer match x (> 2^768 bits).
+    var p: u768 = ys.c;
+    var j: i64 = 0;
+    while (j < shifts) : (j += 1) {
+        if (@clz(p) < 384) return null;
+        p *= p;
+    }
+    const qPow: i128 = @as(i128, ys.q) << @intCast(shifts);
+    if (!invert) {
+        if ((p != xs.c) or (qPow != xs.q)) return null;
+    } else {
+        // y^(2^s) · x = P·c_x · 10^(qPow + q_x) must equal 1.
+        const k = -(qPow + xs.q);
+        if ((k < 0) or (k > 231)) return null;
+        if (@clz(p) < 128) return null;
+        if (p * xs.c != std.math.pow(u768, 10, @intCast(k))) return null;
+    }
+    var preferred = d.d128_qExp(x);
+    j = 0;
+    while (j < shifts) : (j += 1) preferred = @divFloor(preferred, 2);
+    if (invert) preferred = -preferred;
+    return w96.exactWithPreferred(false, ys.c, ys.q, preferred, rounding, ctxnull);
+}
 
 fn rootnFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     const nAbs: i64 = if (n < 0) -n else n;
@@ -21,6 +89,13 @@ fn rootnFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     if (tier0.popcount_int_64(nAbs) == 1) {
         // |n| a power of two: sqrt applied `shifts` times.
         const shifts = tier0.ctz_int_64(nAbs);
+        // D48 (Phase 4): when the D128 path below would round more than once
+        // (two or more sqrt steps, or a sqrt followed by 1/z), run the whole chain
+        // in D48 and round once. n = 2 and n = ±1 stay single D128 operations.
+        if (comptime wide_d48) {
+            const steps = shifts + @intFromBool(n < 0);
+            if (steps >= 2) return rootnChain_d48(x, shifts, n < 0, rounding, ctxnull);
+        }
         var z = x;
         var i: i64 = 0;
         while (i < shifts) : (i += 1) {

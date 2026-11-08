@@ -9,6 +9,8 @@ const d = @import("d128.zig");
 const D128 = d.D128;
 const d38mod = @import("d38.zig");
 const D38 = d38mod.D38;
+const d48mod = @import("d48.zig");
+const D48 = d48mod.D48;
 const ctx_mod = @import("context.zig");
 const Context = ctx_mod.Context;
 const Round = @import("round.zig").Round;
@@ -348,6 +350,59 @@ pub fn d38_parse(s: []const u8) D38 {
     impossible("D38 parse error");
 }
 
+// MARK: - D48 parse (exact <= 48-digit coefficient form)
+
+/// Exact `[+-]digits[.digits][(e|E)[+-]digits]` with at most 48 significant
+/// digits. D38's parser builds a U128 coefficient, which cannot hold 48 digits,
+/// so D48 has its own: used for constants and tests only (D48 work order).
+pub fn d48_parse(s: []const u8) D48 {
+    var i: usize = 0;
+    var sign = false;
+    if ((i < s.len) and ((s[i] == a.ascii_plus) or (s[i] == a.ascii_minus))) {
+        sign = s[i] == a.ascii_minus;
+        i += 1;
+    }
+    var coeff: u160 = 0;
+    var sigDigits: i64 = 0;
+    var anyDigit = false;
+    var fracDigits: i64 = 0;
+    var hasDot = false;
+    while (i < s.len) : (i += 1) {
+        const ch = s[i];
+        if ((ch >= a.ascii_0) and (ch <= a.ascii_9)) {
+            anyDigit = true;
+            if (hasDot) fracDigits += 1;
+            if ((coeff != 0) or (ch != a.ascii_0)) sigDigits += 1;
+            if (sigDigits > 48) impossible("D48 parse: more than 48 significant digits");
+            coeff = coeff * 10 + (ch - a.ascii_0);
+        } else if ((ch == a.ascii_dot) and !hasDot) {
+            hasDot = true;
+        } else {
+            break;
+        }
+    }
+    if (!anyDigit) impossible("D48 parse error");
+    var exp: i64 = 0;
+    if ((i < s.len) and ((s[i] == 'e') or (s[i] == 'E'))) {
+        i += 1;
+        var expSign = false;
+        if ((i < s.len) and ((s[i] == a.ascii_plus) or (s[i] == a.ascii_minus))) {
+            expSign = s[i] == a.ascii_minus;
+            i += 1;
+        }
+        const start = i;
+        while ((i < s.len) and (s[i] >= a.ascii_0) and (s[i] <= a.ascii_9)) : (i += 1) {
+            exp = exp * 10 + (s[i] - a.ascii_0);
+            if (exp > 1_000_000_000) impossible("D48 parse: exponent out of range");
+        }
+        if (i == start) impossible("D48 parse error");
+        if (expSign) exp = -exp;
+    }
+    if (i != s.len) impossible("D48 parse error");
+    if (coeff == 0) return d48mod.D48_ZERO; // the internal domain has no −0
+    return d48mod.d48_fromSignQExp_160(sign, exp - fracDigits, coeff);
+}
+
 // MARK: - Tests
 
 const expect = std.testing.expect;
@@ -401,6 +456,17 @@ test "d38 parse exact" {
     const x = d38_parse("3.14");
     try expectEqual(@as(u128, 314), d38mod.d38_u128(x).v);
     try expectEqual(@as(i64, -2), d38mod.d38_qExp(x));
+}
+
+test "d48 parse exact" {
+    const x = d48_parse("3.14");
+    try expectEqual(@as(u160, 314), d48mod.d48_u160(x));
+    try expectEqual(@as(i64, -2), d48mod.d48_qExp(x));
+    const y = d48_parse("-0.000999999999999999999999999999999999999999999999999E+10");
+    try expect(d48mod.d48_signFlag(y));
+    try expectEqual(std.math.pow(u160, 10, 48) - 1, d48mod.d48_u160(y));
+    try expectEqual(@as(i64, -51 + 10), d48mod.d48_qExp(y));
+    try expect(d48mod.d48_isZero(d48_parse("-0.000")));
 }
 
 // MARK: - Tests: the parenthesised NaN payload

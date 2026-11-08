@@ -23,6 +23,8 @@ const ec = @import("d128_exp_constants.zig");
 const lc = @import("d128_log_constants.zig");
 const d38_padeEval = @import("d128_log.zig").d38_padeEval;
 const verify = @import("../verify.zig").verify;
+const wide_d48 = @import("build_options").wide_d48;
+const expd48 = @import("d128_exp_d48.zig");
 
 const INT64_MIN: i64 = std.math.minInt(i64);
 
@@ -105,6 +107,9 @@ fn expDispatch(x: D128, isExp10: bool, rounding: Round, ctxnull: ?*Context) D128
     if (d.d128_isFIN(x)) {
         if (d.d128_isZER(x)) {
             return d.d128_fromInt64(1); // exp(±0) = 1
+        }
+        if (comptime wide_d48) {
+            return if (isExp10) expd48.exp10ImplFNZ_d48(x, rounding, ctxnull) else expd48.expImplFNZ_d48(x, rounding, ctxnull);
         }
         return if (isExp10) exp10ImplFNZ(x, rounding, ctxnull) else expImplFNZ(x, rounding, ctxnull);
     }
