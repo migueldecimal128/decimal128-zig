@@ -9,6 +9,7 @@ const cse = @import("case.zig");
 const Case = cse.Case;
 const Source = cse.Source;
 const parsers = @import("parsers.zig");
+const native_corpus = @import("native_corpus.zig");
 
 const Round = @import("../round.zig").Round;
 const ctxm = @import("../context.zig");
@@ -703,20 +704,11 @@ pub fn run_all(a: std.mem.Allocator) Outcome {
         const path = std.fmt.allocPrint(a, "{s}/intel/{s}", .{ CORPUS_DIR, parsers.INTEL_FILE }) catch @panic("oom");
         parsers.parseIntel(a, readFile(a, io, path), &cases);
     }
-    // native — every .txt, sorted
+    // native
     {
-        var names = std.ArrayList([]const u8).empty;
-        const dirpath = std.fmt.allocPrint(a, "{s}/native", .{CORPUS_DIR}) catch @panic("oom");
-        var dir = Dir.cwd().openDir(io, dirpath, .{ .iterate = true }) catch |e| std.debug.panic("native dir: {s}", .{@errorName(e)});
-        defer dir.close(io);
-        var it = dir.iterate();
-        while (it.next(io) catch null) |entry| {
-            if (entry.kind == .file and std.mem.endsWith(u8, entry.name, ".txt")) {
-                names.append(a, a.dupe(u8, entry.name) catch @panic("oom")) catch @panic("oom");
-            }
-        }
-        std.mem.sort([]const u8, names.items, {}, strLess);
-        for (names.items) |name| {
+        // native.index minus this port's exclusions (native_corpus.zig).
+        const sel = native_corpus.selection(a, io, CORPUS_DIR, "core");
+        for (sel.run.items) |name| {
             const path = std.fmt.allocPrint(a, "{s}/native/{s}", .{ CORPUS_DIR, name }) catch @panic("oom");
             parsers.parseNative(a, readFile(a, io, path), &cases);
         }
@@ -728,9 +720,6 @@ pub fn run_all(a: std.mem.Allocator) Outcome {
     return out;
 }
 
-fn strLess(_: void, x: []const u8, y: []const u8) bool {
-    return std.mem.lessThan(u8, x, y);
-}
 
 pub const DECTEST_FILES = [_][]const u8{
     "_754_2019.dectest",       "decQuad.decTest",        "dqAbs.decTest",             "dqAdd.decTest",

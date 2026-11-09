@@ -30,6 +30,7 @@ const cse = @import("../../core/rosetta/case.zig");
 const Case = cse.Case;
 const Source = cse.Source;
 const parsers = @import("../../core/rosetta/parsers.zig");
+const native_corpus = @import("../../core/rosetta/native_corpus.zig");
 const coreGate = @import("../../core/rosetta/dispatch.zig");
 const Round = @import("../../core/round.zig").Round;
 
@@ -795,21 +796,11 @@ pub fn run_all_wrapper(a: std.mem.Allocator) Outcome {
     }
     // Native corpus — the sole vectors exercising pow/pown/rootn/compound (no
     // dectest/Intel op for them), so these drive the newly-surfaced wrapper math
-    // methods through both the `_ctx` and `_rnd` surfaces. Every `.txt` under
-    // resources/rosetta/native, as the core harness loads them.
+    // methods through both the `_ctx` and `_rnd` surfaces. The files are
+    // native.index minus this port's `wrapper` exclusions (native_corpus.zig).
     {
-        const dirpath = std.fmt.allocPrint(a, "{s}/native", .{CORPUS_DIR}) catch @panic("oom");
-        var dir = Dir.cwd().openDir(io, dirpath, .{ .iterate = true }) catch |e| std.debug.panic("native dir: {s}", .{@errorName(e)});
-        defer dir.close(io);
-        var names = std.ArrayList([]const u8).empty;
-        var it = dir.iterate();
-        while (it.next(io) catch null) |entry| {
-            if (entry.kind == .file and std.mem.endsWith(u8, entry.name, ".txt")) {
-                names.append(a, a.dupe(u8, entry.name) catch @panic("oom")) catch @panic("oom");
-            }
-        }
-        std.mem.sort([]const u8, names.items, {}, strLess);
-        for (names.items) |name| {
+        const sel = native_corpus.selection(a, io, CORPUS_DIR, "wrapper");
+        for (sel.run.items) |name| {
             const path = std.fmt.allocPrint(a, "{s}/native/{s}", .{ CORPUS_DIR, name }) catch @panic("oom");
             parsers.parseNative(a, readFile(a, io, path), &cases);
         }
@@ -821,9 +812,6 @@ pub fn run_all_wrapper(a: std.mem.Allocator) Outcome {
     return out;
 }
 
-fn strLess(_: void, x: []const u8, y: []const u8) bool {
-    return std.mem.lessThan(u8, x, y);
-}
 
 // MARK: - Test entry
 
