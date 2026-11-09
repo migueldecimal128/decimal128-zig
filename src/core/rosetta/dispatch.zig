@@ -643,6 +643,15 @@ fn runCase(a: std.mem.Allocator, case: *const Case, out: *Outcome) void {
     var fl = Flags.new();
     var ctx = Context.make(case.rounding, &fl);
     const disp = dispatch(case, &ctx) orelse {
+        // A native line exists to be run: one the dispatcher can't run is a
+        // failure, not `unimplemented` (D48ZigWorkOrder.md Z-10).
+        if (case.source == .Native) {
+            out.failed += 1;
+            if (out.failures.items.len < FAILURE_CAP) {
+                out.failures.append(a, std.fmt.allocPrint(a, "[Native] {s}\n  no core dispatch for {s}", .{ case.text, case.operation }) catch "?") catch {};
+            }
+            return;
+        }
         out.unimplemented += 1;
         return;
     };
@@ -704,22 +713,24 @@ pub fn run_all(a: std.mem.Allocator) Outcome {
         const path = std.fmt.allocPrint(a, "{s}/intel/{s}", .{ CORPUS_DIR, parsers.INTEL_FILE }) catch @panic("oom");
         parsers.parseIntel(a, readFile(a, io, path), &cases);
     }
-    // native
-    {
-        // native.index minus this port's exclusions (native_corpus.zig).
-        const sel = native_corpus.selection(a, io, CORPUS_DIR, "core");
-        for (sel.run.items) |name| {
-            const path = std.fmt.allocPrint(a, "{s}/native/{s}", .{ CORPUS_DIR, name }) catch @panic("oom");
-            parsers.parseNative(a, readFile(a, io, path), &cases);
-        }
-    }
-
     for (cases.items) |*case| {
         runCase(a, case, &out);
     }
+
+    // native: native.index minus this port's exclusions (native_corpus.zig), run
+    // file by file with per-file counts (Z-10). Every active line is a case.
+    const sel = native_corpus.selection(a, io, CORPUS_DIR, "core");
+    for (sel.run.items) |name| {
+        const path = std.fmt.allocPrint(a, "{s}/native/{s}", .{ CORPUS_DIR, name }) catch @panic("oom");
+        var fileCases = std.ArrayList(Case).empty;
+        parsers.parseNative(a, readFile(a, io, path), name, &fileCases);
+        const passed0 = out.passed;
+        const failed0 = out.failed;
+        for (fileCases.items) |*case| runCase(a, case, &out);
+        std.debug.print("    native core {s}: {d} cases, {d} passed, {d} failed\n", .{ name, fileCases.items.len, out.passed - passed0, out.failed - failed0 });
+    }
     return out;
 }
-
 
 pub const DECTEST_FILES = [_][]const u8{
     "_754_2019.dectest",       "decQuad.decTest",        "dqAbs.decTest",             "dqAdd.decTest",

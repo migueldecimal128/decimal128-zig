@@ -497,8 +497,8 @@ fn nativeOperation(name: []const u8) ?[]const u8 {
         .{ "d128_minimumMagnitudeNumber_ctx", "minmag" },                       .{ "d128_maximumMagnitudeNumber_ctx", "maxmag" },
         .{ "d128_totalOrder", "totalorder" },                                   .{ "d128_totalOrderMag", "totalordermag" },
         .{ "d128_fitsInt64", "fitsint64" },                                     .{ "d128_fitsUInt64", "fitsuint64" },
-        .{ "d128_square_ctx", "square" },                                        .{ "d128_from_bid64", "from_bid64" },
-        .{ "d128_from_dpd64", "from_dpd64" },                                    .{ "d128_parse", "parse" },
+        .{ "d128_square_ctx", "square" },                                       .{ "d128_from_bid64", "from_bid64" },
+        .{ "d128_from_dpd64", "from_dpd64" },                                   .{ "d128_parse", "parse" },
     };
     inline for (map) |pair| {
         if (std.mem.eql(u8, name, pair[0])) return pair[1];
@@ -515,16 +515,22 @@ fn nativeRounding(name: []const u8) Round {
     @panic("native: unknown rounding name");
 }
 
-pub fn parseNative(a: std.mem.Allocator, input: []const u8, list: *List) void {
+/// Every line that is not blank or a `//` comment must be a case: a line without
+/// `->`, with too few or too many tokens, or with an unknown op name panics with
+/// `file:line` (a loud authoring error, Swift's rule) instead of being dropped.
+/// So a file's case count is its active line count (D48ZigWorkOrder.md Z-10).
+pub fn parseNative(a: std.mem.Allocator, input: []const u8, file: []const u8, list: *List) void {
     var lines = std.mem.splitScalar(u8, input, '\n');
+    var lineNo: usize = 0;
     while (lines.next()) |line| {
+        lineNo += 1;
         const trimmed = trim(line);
         if (trimmed.len == 0 or std.mem.startsWith(u8, trimmed, "//")) continue;
         var toks: [16][]const u8 = undefined;
         var nt: usize = 0;
         var it = std.mem.tokenizeAny(u8, trimmed, " \t\r\n");
         while (it.next()) |t| : (nt += 1) {
-            if (nt >= toks.len) break;
+            if (nt >= toks.len) std.debug.panic("native {s}:{d}: more than {d} tokens: {s}", .{ file, lineNo, toks.len, trimmed });
             toks[nt] = t;
         }
         var arrow: ?usize = null;
@@ -534,9 +540,9 @@ pub fn parseNative(a: std.mem.Allocator, input: []const u8, list: *List) void {
                 break;
             }
         }
-        const ai = arrow orelse continue;
-        if (ai < 3 or ai + 1 >= nt) continue;
-        const operation = nativeOperation(toks[0]) orelse continue;
+        const ai = arrow orelse std.debug.panic("native {s}:{d}: no '->': {s}", .{ file, lineNo, trimmed });
+        if (ai < 3 or ai + 1 >= nt) std.debug.panic("native {s}:{d}: too few tokens: {s}", .{ file, lineNo, trimmed });
+        const operation = nativeOperation(toks[0]) orelse std.debug.panic("native {s}:{d}: unknown op {s}", .{ file, lineNo, toks[0] });
         const rounding = nativeRounding(toks[1]);
         const operands = a.dupe([]const u8, toks[2..ai]) catch @panic("oom");
         const result = toks[ai + 1];

@@ -149,6 +149,7 @@ test {
     // Rosetta core conformance gate
     _ = @import("core/rosetta/dispatch.zig");
     _ = @import("core/rosetta/native_corpus.zig");
+    _ = @import("core/rosetta/d48_gap_lines_test.zig");
     // Core BasicFinance (compositions of the core ops — Finance.md)
     _ = @import("core/basic_finance.zig");
     // Public wrapper (D-Z4) + WrapperRosetta conformance gate + Finance namespace

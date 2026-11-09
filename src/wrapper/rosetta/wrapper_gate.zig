@@ -355,6 +355,8 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     // Formatting (parse already rounded + flagged an over-precision literal).
     if (eq(op, "tosci")) return un1bareStyle(case, pc, .automatic, true);
     if (eq(op, "toeng")) return un1bareStyle(case, pc, .engineering, true);
+    if (eq(op, "toexp")) return un1bareStyle(case, pc, .exponential, true);
+    if (eq(op, "toraw")) return un1bareStyle(case, pc, .coefficientExponent, true);
 
     return .Skip;
 }
@@ -794,24 +796,38 @@ pub fn run_all_wrapper(a: std.mem.Allocator) Outcome {
         const path = std.fmt.allocPrint(a, "{s}/intel/{s}", .{ CORPUS_DIR, parsers.INTEL_FILE }) catch @panic("oom");
         parsers.parseIntel(a, readFile(a, io, path), &cases);
     }
-    // Native corpus — the sole vectors exercising pow/pown/rootn/compound (no
-    // dectest/Intel op for them), so these drive the newly-surfaced wrapper math
-    // methods through both the `_ctx` and `_rnd` surfaces. The files are
-    // native.index minus this port's `wrapper` exclusions (native_corpus.zig).
-    {
-        const sel = native_corpus.selection(a, io, CORPUS_DIR, "wrapper");
-        for (sel.run.items) |name| {
-            const path = std.fmt.allocPrint(a, "{s}/native/{s}", .{ CORPUS_DIR, name }) catch @panic("oom");
-            parsers.parseNative(a, readFile(a, io, path), &cases);
-        }
-    }
-
     for (cases.items) |*case| {
         evaluate(case, &out, a);
     }
+
+    // Native corpus — the sole vectors exercising pow/pown/rootn/compound (no
+    // dectest/Intel op for them), so these drive the newly-surfaced wrapper math
+    // methods through both the `_ctx` and `_rnd` surfaces. The files are
+    // native.index minus this port's `wrapper` exclusions (native_corpus.zig),
+    // run file by file with per-file counts. A native line the wrapper skips is a
+    // failure: it exists to be run (D48ZigWorkOrder.md Z-10).
+    const sel = native_corpus.selection(a, io, CORPUS_DIR, "wrapper");
+    for (sel.run.items) |name| {
+        const path = std.fmt.allocPrint(a, "{s}/native/{s}", .{ CORPUS_DIR, name }) catch @panic("oom");
+        var fileCases = std.ArrayList(Case).empty;
+        parsers.parseNative(a, readFile(a, io, path), name, &fileCases);
+        const passed0 = out.passed;
+        const failed0 = out.failed;
+        for (fileCases.items) |*case| {
+            const skipped0 = out.skipped;
+            evaluate(case, &out, a);
+            if (out.skipped != skipped0) {
+                out.skipped = skipped0;
+                out.failed += 1;
+                if (out.failures.items.len < FAILURE_CAP) {
+                    out.failures.append(a, std.fmt.allocPrint(a, "[Native] {s}: {s}\n  the wrapper runner skipped this line", .{ case.operation, case.text }) catch "?") catch {};
+                }
+            }
+        }
+        std.debug.print("    native wrapper {s}: {d} cases, {d} passed, {d} failed\n", .{ name, fileCases.items.len, out.passed - passed0, out.failed - failed0 });
+    }
     return out;
 }
-
 
 // MARK: - Test entry
 

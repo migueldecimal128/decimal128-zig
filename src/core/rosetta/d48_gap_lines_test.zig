@@ -1,0 +1,139 @@
+//! D48 gap-line identity (D48ZigWorkOrder.md Phase 0b; Swift TestD48GapLines,
+//! C test_d48_gap_lines, Rust d48_gap_lines.rs). The D48 files in
+//! resources/rosetta/native comment out each line the D48 configuration doesn't
+//! get right, recording the reference D48 answer:
+//!   // gap: <line with the correct result> | d48: <D48 result>
+//!   // pow-cohort: ...   // compound-1+x: ...   (punchlist bugs, same note shape)
+//! Zig must give exactly the recorded D48 answer on every such line (bitwise:
+//! value and cohort). A difference, including a line Zig now gets right, is a
+//! bug in one of the ports. Runs only with `-Dwide=d48` until the D48 switch.
+
+const std = @import("std");
+const wide_d48 = @import("build_options").wide_d48;
+const Round = @import("../round.zig").Round;
+const d = @import("../d128.zig");
+const D128 = d.D128;
+const d128_parse = @import("../d128_parse.zig").d128_parse;
+const printm = @import("../d128_print.zig");
+const expm = @import("../d128_exp.zig");
+const logm = @import("../d128_log.zig");
+const powm = @import("../d128_pow.zig");
+const pownm = @import("../d128_pown.zig");
+const rootnm = @import("../d128_rootn.zig");
+const compoundm = @import("../d128_compound.zig");
+
+const NATIVE_DIR = "resources/rosetta/native";
+const MAX_FILE: usize = 32 * 1024 * 1024;
+const TAGS = [_][]const u8{ "gap", "pow-cohort", "compound-1+x" };
+
+fn mode(name: []const u8) Round {
+    if (std.mem.eql(u8, name, "TIES_TO_EVEN")) return Round.ROUND_TIES_TO_EVEN;
+    if (std.mem.eql(u8, name, "TIES_TO_AWAY")) return Round.ROUND_TIES_TO_AWAY;
+    if (std.mem.eql(u8, name, "TOWARD_ZERO")) return Round.ROUND_TOWARD_ZERO;
+    if (std.mem.eql(u8, name, "TOWARD_POSITIVE")) return Round.ROUND_TOWARD_POSITIVE;
+    if (std.mem.eql(u8, name, "TOWARD_NEGATIVE")) return Round.ROUND_TOWARD_NEGATIVE;
+    std.debug.panic("unknown rounding {s}", .{name});
+}
+
+fn parse(s: []const u8) D128 {
+    var v: D128 = undefined;
+    if (!d128_parse(s, &v)) std.debug.panic("cannot parse {s}", .{s});
+    return v;
+}
+
+fn int(s: []const u8) i64 {
+    return std.fmt.parseInt(i64, s, 10) catch std.debug.panic("bad n {s}", .{s});
+}
+
+/// Run one native-dialect line's operation through the core `_rnd` entry.
+fn evaluate(op: []const u8, rnd: Round, args: []const []const u8) D128 {
+    const x = parse(args[0]);
+    if (std.mem.eql(u8, op, "d128_exp_ctx")) return expm.d128_exp_rnd(x, rnd);
+    if (std.mem.eql(u8, op, "d128_exp10_ctx")) return expm.d128_exp10_rnd(x, rnd);
+    if (std.mem.eql(u8, op, "d128_ln_ctx")) return logm.d128_ln_rnd(x, rnd);
+    if (std.mem.eql(u8, op, "d128_log10_ctx")) return logm.d128_log10_rnd(x, rnd);
+    if (std.mem.eql(u8, op, "d128_pow_ctx")) return powm.d128_pow_rnd(x, parse(args[1]), rnd);
+    if (std.mem.eql(u8, op, "d128_pown_ctx")) return pownm.d128_pown_rnd(x, int(args[1]), rnd);
+    if (std.mem.eql(u8, op, "d128_rootn_ctx")) return rootnm.d128_rootn_rnd(x, int(args[1]), rnd);
+    if (std.mem.eql(u8, op, "d128_compound_ctx")) return compoundm.d128_compound_rnd(x, int(args[1]), rnd);
+    std.debug.panic("unknown op {s}", .{op});
+}
+
+const FileResult = struct { counts: [TAGS.len]usize = .{ 0, 0, 0 }, diffs: usize = 0 };
+
+fn checkFile(a: std.mem.Allocator, io: std.Io, file: []const u8) FileResult {
+    const path = std.fmt.allocPrint(a, "{s}/{s}", .{ NATIVE_DIR, file }) catch @panic("oom");
+    const text = std.Io.Dir.cwd().readFileAlloc(io, path, a, .limited(MAX_FILE)) catch |e| std.debug.panic("cannot read {s}: {s}", .{ path, @errorName(e) });
+    var r = FileResult{};
+    var lines = std.mem.splitScalar(u8, text, '\n');
+    while (lines.next()) |raw| {
+        const line = std.mem.trimEnd(u8, raw, "\r");
+        if (!std.mem.startsWith(u8, line, "// ")) continue;
+        const rest = line[3..];
+        const colon = std.mem.indexOfScalar(u8, rest, ':') orelse continue;
+        const bar = std.mem.indexOf(u8, rest, " | d48: ") orelse continue;
+        const tag = rest[0..colon];
+        const ti = for (TAGS, 0..) |t, i| {
+            if (std.mem.eql(u8, t, tag)) break i;
+        } else continue;
+
+        var body: [16][]const u8 = undefined;
+        var nb: usize = 0;
+        var it = std.mem.tokenizeAny(u8, rest[colon + 1 .. bar], " \t");
+        while (it.next()) |t| : (nb += 1) {
+            if (nb >= body.len) std.debug.panic("too many tokens: {s}", .{line});
+            body[nb] = t;
+        }
+        const arrow = for (body[0..nb], 0..) |t, i| {
+            if (std.mem.eql(u8, t, "->")) break i;
+        } else std.debug.panic("no '->': {s}", .{line});
+        const d48Text = std.mem.trim(u8, rest[bar + " | d48: ".len ..], " \t");
+
+        const got = evaluate(body[0], mode(body[1]), body[2..arrow]);
+        r.counts[ti] += 1;
+        const want = parse(d48Text);
+        if (!d.d128_bitwiseEQ(got, want)) {
+            r.diffs += 1;
+            if (r.diffs <= 20) {
+                var buf: [64]u8 = undefined;
+                const n = printm.d128_format(got, printm.FORMAT_AUTO, &buf);
+                std.debug.print("    {s}: {s} | d48: {s} | zig: {s}\n", .{ tag, rest[colon + 1 .. bar], d48Text, buf[0..@intCast(n)] });
+            }
+        }
+    }
+    return r;
+}
+
+test "d48 gap lines: every recorded D48 answer matches" {
+    if (comptime !wide_d48) return error.SkipZigTest;
+    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var threaded: std.Io.Threaded = .init(a, .{});
+    const io = threaded.io();
+
+    // Swift / C / Rust: gap 49 / 350 / 5, pow-cohort 238 / 36 / 16,
+    // compound-1+x 1,330 / 0 / 0 -- 2,024 lines in all.
+    const Expected = struct { file: []const u8, counts: [TAGS.len]usize };
+    const expected = [_]Expected{
+        .{ .file = "transcsweep.txt", .counts = .{ 49, 238, 1330 } },
+        .{ .file = "transcstress.txt", .counts = .{ 350, 36, 0 } },
+        .{ .file = "transcoracle.txt", .counts = .{ 5, 16, 0 } },
+    };
+    var total: usize = 0;
+    var diffs: usize = 0;
+    for (expected) |e| {
+        const r = checkFile(a, io, e.file);
+        std.debug.print("\n=== {s} recorded D48 answers: gap {d}, pow-cohort {d}, compound-1+x {d}; {d} differ ===\n", .{ e.file, r.counts[0], r.counts[1], r.counts[2], r.diffs });
+        for (e.counts, r.counts, TAGS) |want, got, tag| {
+            if (want != got) std.debug.panic("{s}: {s} line count {d}, expected {d}", .{ e.file, tag, got, want });
+            total += got;
+        }
+        diffs += r.diffs;
+    }
+    try std.testing.expectEqual(@as(usize, 2024), total);
+    if (diffs != 0) {
+        std.debug.print("{d} lines where Zig differs from the recorded D48 answer\n", .{diffs});
+        return error.D48GapLineDifferences;
+    }
+}
