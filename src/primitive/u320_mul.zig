@@ -1,0 +1,65 @@
+//! U320 multiplies for the D48 domain (D48ZigWorkOrder.md Z-2, Z-3; Swift
+//! U320Mul.swift). Native: LLVM expands each product into 64x64 limb multiplies
+//! and drops the ones whose zero-extended limbs are known zero. The overflow
+//! check is `verify` (the products are contracted to fit).
+
+const std = @import("std");
+const verify = @import("../verify.zig").verify;
+const u320m = @import("u320.zig");
+const U192 = u320m.U192;
+const U320 = u320m.U320;
+const tables = @import("primitive_tables.zig");
+
+/// x · y for two D48 coefficients (each < 2^160, so the product is < 2^320).
+pub inline fn mul_320_192x192(x: U192, y: U192) U320 {
+    const r = @mulWithOverflow(@as(u320, x.v), @as(u320, y.v));
+    verify(r[1] == 0, "mul_320_192x192 overflow");
+    return U320{ .v = r[0] };
+}
+
+pub const Wide640 = struct { lo: U320, hi: U320 };
+
+/// The full 640-bit product x · y as (lo, hi) halves. The recipmul divPow10
+/// kernel's reciprocal multiply.
+pub fn mulWide_640_320x320(x: U320, y: U320) Wide640 {
+    const p: u640 = @as(u640, x.v) * @as(u640, y.v);
+    return .{ .lo = U320{ .v = @truncate(p) }, .hi = U320{ .v = @truncate(p >> 320) } };
+}
+
+// MARK: - Width-aware multiply by 10^k (Z-3)
+
+/// x · 10^k, 0 <= k <= 96; the product must fit 320 bits.
+///
+/// 10^k is read at its own width, never built as a five-limb value: 1 limb for
+/// k <= 19 (10^19 < 2^64), 2 for k <= 38 (region A), 3 for k <= 57 (10^57 <
+/// 2^192; region B's top dword is zero), 4 for k <= 77 (region B), 5 for
+/// 78..96 (region C).
+pub inline fn mulPow10_320(x: U320, k: i64) U320 {
+    verify((k >= 0) and (k <= 96), "");
+    if (k == 0) return x;
+    if (k <= 19) return mulTrunc_320(x, @as(u64, @bitCast(tables.pow10_128_dw0(k))));
+    if (k <= 38) return mulTrunc_320(x, tables.pow10U128(k).v);
+    const i = k - 39;
+    if (k <= 77) {
+        const b: u256 = (@as(u256, @as(u64, @bitCast(tables.pow10_256_dw3(i)))) << 192) |
+            (@as(u256, @as(u64, @bitCast(tables.pow10_256_dw2(i)))) << 128) |
+            (@as(u256, @as(u64, @bitCast(tables.pow10_256_dw1(i)))) << 64) |
+            @as(u256, @as(u64, @bitCast(tables.pow10_256_dw0(i))));
+        if (k <= 57) return mulTrunc_320(x, @as(u192, @truncate(b)));
+        return mulTrunc_320(x, b);
+    }
+    return mulTrunc_320(x, tables.pow10U320(k - 78));
+}
+
+/// x · m for a narrower-or-equal m, the product known to fit 320 bits.
+inline fn mulTrunc_320(x: U320, m: anytype) U320 {
+    const r = @mulWithOverflow(x.v, @as(u320, m));
+    verify(r[1] == 0, "mulPow10_320 overflow");
+    return U320{ .v = r[0] };
+}
+
+/// x · y for a one-limb y; the product must fit 320 bits. (exp's range
+/// reduction n · ln10.)
+pub inline fn mul_320_320x64(x: U320, y: i64) U320 {
+    return mulTrunc_320(x, @as(u64, @bitCast(y)));
+}

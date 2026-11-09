@@ -1,53 +1,40 @@
-//! Floor square root of a u320 for the D48 sqrt (D48ZigPrototypeWorkOrder.md
-//! Phase 6), replacing std.math.sqrt's bit-by-bit loop. Newton from above:
-//! a ≥ 52-bit start from an f64 sqrt of the top bits, then s ← (s + R/s) / 2 with
-//! the 320÷160 MG divide until s stops decreasing (≈ 3 divides for D48's
-//! 95–96-digit radicands).
+//! Floor square root of a U320 for the D48 sqrt (D48ZigWorkOrder.md Z-6, Z-7;
+//! Swift U320Isqrt.swift). Newton from above: a start >= the root from an f64
+//! sqrt of the top 62-63 bits, then s <- (s + r/s) / 2 with the 320÷160 MG
+//! divide until s stops decreasing (about three divides for D48's 95-96-digit
+//! radicands). Radicands of at most 128 bits take std.math.sqrt on u128 (exact).
 
 const std = @import("std");
-const div320 = @import("u320_div_mg.zig");
+const u320m = @import("u320.zig");
+const U192 = u320m.U192;
+const U320 = u320m.U320;
+const divmg = @import("u320_div_mg.zig");
 
-pub fn isqrt_320(r: u320) u160 {
-    const bits: u32 = 320 - @as(u32, @clz(r));
+const ROOT_MAX: u320 = (1 << 160) - 1; // the largest possible root of a u320
+
+/// floor(sqrt(r)); the root of a U320 is < 2^160, returned as a U192.
+pub fn isqrt_320(r: U320) U192 {
+    const bits = u320m.bitLen_int_320(r);
     if (bits <= 128) {
-        return std.math.sqrt(@as(u128, @intCast(r)));
+        return U192{ .v = std.math.sqrt(@as(u128, @truncate(r.v))) };
     }
-    // Top 62–63 bits with an even shift, so sqrt(r) ≈ sqrt(t)·2^(shift/2).
-    const shift: u32 = (bits - 62) & ~@as(u32, 1);
-    const t: u64 = @intCast(r >> @intCast(shift));
+    // Top 62-63 bits with an even shift, so sqrt(r) ~ sqrt(t)·2^(shift/2).
+    const shift = (bits - 62) & ~@as(i64, 1);
+    const t: u64 = @truncate(u320m.shr_320_320(r, shift).v);
     const f = @sqrt(@as(f64, @floatFromInt(t))); // < 2^32, relative error < 2^-52
-    // sqrt(r) < sqrt(t + 1)·2^(shift/2); scale f by 2^20 and pad so the start
-    // is never below the root (Newton from above needs that).
-    const half = shift / 2; // >= 33
+    // sqrt(r) < sqrt(t + 1)·2^(shift/2); scale f by 2^20 and pad so the start is
+    // never below the root (Newton from above needs that).
+    const half = shift >> 1; // >= 33
     const start: u64 = @intFromFloat(f * 1048576.0); // < 2^52
-    var x: u320 = (@as(u320, start) + 4) << @intCast(half - 20);
+    var x: U320 = u320m.shl_320_320(U320{ .v = start + 4 }, half - 20);
+    // Near 2^320 the padded start can reach 2^160; the root is below it, so the
+    // largest 160-bit value is still a start from above (and a valid divisor).
+    if (u320m.bitLen_int_320(x) > 160) x = U320{ .v = ROOT_MAX };
     while (true) {
-        const q = div320.divRem_320_160_mg(r, @intCast(x)).quot;
-        const y = (x + q) >> 1;
-        if (y >= x) break;
+        const q = divmg.divRem_320_160_mg(r, x.toU192()).quot();
+        const y = u320m.shr_320_320(u320m.add_320_320x320(x, q), 1);
+        if (!u320m.isLt_bool_320x320(y, x)) break;
         x = y;
     }
-    return @intCast(x);
-}
-
-// MARK: - Tests (oracle: std.math.sqrt)
-
-const expectEqual = std.testing.expectEqual;
-
-test "isqrt_320 vs std.math.sqrt" {
-    var prng = std.Random.DefaultPrng.init(96);
-    const rand = prng.random();
-    for (0..20000) |i| {
-        const bits = rand.intRangeAtMost(u16, 1, 319);
-        const r: u320 = rand.int(u320) >> @intCast(320 - bits);
-        try expectEqual(std.math.sqrt(r), isqrt_320(r));
-        // Perfect squares and their neighbours.
-        const s: u320 = rand.int(u160) >> @intCast(i % 160);
-        const sq = s * s;
-        try expectEqual(@as(u160, @intCast(s)), isqrt_320(sq));
-        if (sq > 0) try expectEqual(@as(u160, @intCast(s - 1)), isqrt_320(sq - 1));
-        try expectEqual(@as(u160, @intCast(s)), isqrt_320(sq + 2 * s));
-    }
-    const top: u320 = std.math.pow(u320, 10, 96) - 1;
-    try expectEqual(std.math.sqrt(top), isqrt_320(top));
+    return x.toU192();
 }

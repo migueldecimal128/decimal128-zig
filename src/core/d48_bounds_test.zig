@@ -11,7 +11,7 @@ const D48 = d48mod.D48;
 const expd48 = @import("d128_exp_d48.zig");
 const logd48 = @import("d128_log_d48.zig");
 const d48round = @import("d48_round_to_integral.zig");
-const n320 = @import("../primitive/u320_native.zig");
+const n320 = @import("d48_u320_bridge.zig");
 const parseD128 = @import("d128_parse.zig");
 
 const VECTORS = @embedFile("transc_vectors.txt");

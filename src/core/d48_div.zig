@@ -8,8 +8,8 @@ const std = @import("std");
 const d48mod = @import("d48.zig");
 const D48 = d48mod.D48;
 const d48fin = @import("d48_finalize.zig");
-const n320 = @import("../primitive/u320_native.zig");
-const div320 = @import("../primitive/u320_div_mg.zig");
+const n320 = @import("d48_u320_bridge.zig");
+const div320 = @import("d48_u320_bridge.zig");
 const verify = @import("../verify.zig").verify;
 
 pub fn d48_divide(x: D48, y: D48) D48 {

@@ -13,8 +13,8 @@ const Round = @import("round.zig").Round;
 const residue = @import("../primitive/residue.zig");
 const finalize = @import("finalize.zig");
 const U128 = @import("../primitive/u128.zig").U128;
-const n320 = @import("../primitive/u320_native.zig");
-const recip320 = @import("../primitive/div_pow10_recipmul320.zig");
+const n320 = @import("d48_u320_bridge.zig");
+const recip320 = @import("d48_u320_bridge.zig");
 
 /// True if a value R = coeff·10^qExp, known only to within ±e units of its last
 /// digit, could round differently into decimal128 than R itself: the digits that

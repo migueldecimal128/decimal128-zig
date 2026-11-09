@@ -23,7 +23,7 @@ const d48round = @import("d48_round_to_integral.zig");
 const ec = @import("d48_exp_constants.zig");
 const lc = @import("d48_log_constants.zig");
 const logd48 = @import("d128_log_d48.zig");
-const n320 = @import("../primitive/u320_native.zig");
+const n320 = @import("d48_u320_bridge.zig");
 const decide = @import("d48_decide.zig");
 
 const INT64_MIN: i64 = std.math.minInt(i64);

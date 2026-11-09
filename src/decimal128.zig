@@ -93,8 +93,14 @@ test {
     _ = @import("core/d38_sqrt.zig");
     _ = @import("core/d38_fma.zig");
     _ = @import("core/d38_round_to_integral.zig");
-    // D48 prototype (workorder D48ZigPrototypeWorkOrder.md) — beside D38, not yet wired
-    _ = @import("primitive/u320_native.zig");
+    // D48 (D48ZigWorkOrder.md) — beside D38 until the Phase 4 switch
+    _ = @import("primitive/u320.zig");
+    _ = @import("primitive/u320_mul.zig");
+    _ = @import("primitive/u320_pow10.zig");
+    _ = @import("primitive/quot320_residue.zig");
+    _ = @import("primitive/quot320_rem160.zig");
+    _ = @import("primitive/u320_test.zig");
+    _ = @import("core/d48_u320_bridge.zig");
     _ = @import("primitive/div_pow10_recipmul320.zig");
     _ = @import("primitive/u320_div_mg.zig");
     _ = @import("primitive/u320_isqrt.zig");

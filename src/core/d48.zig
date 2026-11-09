@@ -7,7 +7,7 @@
 const std = @import("std");
 const d48_finalize = @import("d48_finalize.zig");
 const residue = @import("../primitive/residue.zig");
-const n320 = @import("../primitive/u320_native.zig");
+const n320 = @import("d48_u320_bridge.zig");
 
 pub const D48_DIGITS: i64 = 48;
 

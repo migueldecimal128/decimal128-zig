@@ -149,7 +149,7 @@ test "every literal equals the decimal it encodes" {
 }
 
 test "wide ln10 matches its 48-digit rounding" {
-    const n320 = @import("../primitive/u320_native.zig");
+    const n320 = @import("d48_u320_bridge.zig");
     const q = n320.divPow10_q320res(U320_LN10_WIDE_COEFF, 42);
     const lc = @import("d48_log_constants.zig");
     const d48 = @import("d48.zig");

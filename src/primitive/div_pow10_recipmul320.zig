@@ -1,59 +1,92 @@
-//! Reciprocal-multiply x / 10^k for the D48 prototype (D48ZigPrototypeWorkOrder.md
-//! Phase 6): 1 <= k <= 96, x < 10^96 (every D48 intermediate). A and M both fit
-//! 320 bits for every k, so one 5×5-limb product serves every call site.
-//! The 256-bit recipmul kernel one tier up: strip k−1 low bits (the 2^(k−1) factor
-//! of 10^k), multiply by M = ceil(2^S / 5^k), take P >> S = 2q + roundBit, and
-//! classify the residue from the product bits. Tables:
-//! div_pow10_recipmul320_tables.zig (generated, self-verified).
+//! 320-bit-dividend recipmul divPow10 kernel for the D48 domain
+//! (D48ZigWorkOrder.md Z-5, Z-6; Swift DivPow10RecipMul320.swift). The 256-bit
+//! kernel (D47) one tier up: strip k-1 low bits (the 2^(k-1) factor of 10^k),
+//! multiply by the 5^k reciprocal M = ceil(2^S / 5^k) (<= 320 bits), take
+//! P >> S = 2q + roundBit, and classify the residue from the product bits.
+//! Contract: 1 <= k <= 96, x < 10^96 (every D48 intermediate). Tables in
+//! div_pow10_recipmul320_tables.zig (generated).
 
 const std = @import("std");
-const residue = @import("residue.zig");
-const Quot320Residue = @import("u320_native.zig").Quot320Residue;
-const Residue = residue.Residue;
-const tables = @import("div_pow10_recipmul320_tables.zig");
 const verify = @import("../verify.zig").verify;
+const residue = @import("residue.zig");
+const Residue = residue.Residue;
+const u320m = @import("u320.zig");
+const U320 = u320m.U320;
+const mulm = @import("u320_mul.zig");
+const pow10m = @import("u320_pow10.zig");
+const Quot320Residue = @import("quot320_residue.zig").Quot320Residue;
+const tables = @import("div_pow10_recipmul320_tables.zig");
 
-/// Full 320×320 → 640-bit product, schoolbook on 64-bit limbs.
-pub inline fn mulWide_320(a: u320, b: u320) u640 {
-    var al: [5]u64 = undefined;
-    var bl: [5]u64 = undefined;
-    inline for (0..5) |i| {
-        al[i] = @truncate(a >> (64 * i));
-        bl[i] = @truncate(b >> (64 * i));
-    }
-    var r: [10]u64 = @splat(0);
-    inline for (0..5) |i| {
-        var carry: u64 = 0;
-        inline for (0..5) |j| {
-            const t: u128 = @as(u128, al[i]) * bl[j] + r[i + j] + carry;
-            r[i + j] = @truncate(t);
-            carry = @truncate(t >> 64);
-        }
-        r[i + 5] = carry;
-    }
-    var p: u640 = 0;
-    inline for (0..10) |i| {
-        p |= @as(u640, r[i]) << (64 * i);
-    }
-    return p;
+/// BCE mask for the 128-entry RMP10_320 tables.
+pub const RMP10_320_BCE: i64 = 0x7F;
+
+inline fn mIdx(k: i64) usize {
+    return @intCast(k & RMP10_320_BCE);
 }
 
-pub fn divPow10_q320res_320_recipmul(x: u320, k: i64) Quot320Residue {
+// M as five dwords (the cross-port surface); recombined into one load.
+pub inline fn rmp10_320_m_dw0(k: i64) i64 {
+    return @bitCast(@as(u64, @truncate(tables.RMP10_320_M[mIdx(k)])));
+}
+pub inline fn rmp10_320_m_dw1(k: i64) i64 {
+    return @bitCast(@as(u64, @truncate(tables.RMP10_320_M[mIdx(k)] >> 64)));
+}
+pub inline fn rmp10_320_m_dw2(k: i64) i64 {
+    return @bitCast(@as(u64, @truncate(tables.RMP10_320_M[mIdx(k)] >> 128)));
+}
+pub inline fn rmp10_320_m_dw3(k: i64) i64 {
+    return @bitCast(@as(u64, @truncate(tables.RMP10_320_M[mIdx(k)] >> 192)));
+}
+pub inline fn rmp10_320_m_dw4(k: i64) i64 {
+    return @bitCast(@as(u64, @truncate(tables.RMP10_320_M[mIdx(k)] >> 256)));
+}
+pub inline fn rmp10_320_s(k: i64) i64 {
+    return tables.RMP10_320_S[mIdx(k)];
+}
+
+pub fn divPow10_q320res_320_recipmul(x: U320, k: i64) Quot320Residue {
+    return recipmul320(x, k);
+}
+
+// Fixed-k entry points for d48_finalize_320's common drops: a 95-96-digit
+// product loses 47 or 48 digits, a 49-digit quotient 1. `recipmul320` is an
+// `inline fn`, so with a literal k the table reads, the shift amounts and the
+// limb selection fold at compile time.
+pub fn divPow10_q320res_320_recipmul_48(x: U320) Quot320Residue {
+    return recipmul320(x, 48);
+}
+
+pub fn divPow10_q320res_320_recipmul_47(x: U320) Quot320Residue {
+    return recipmul320(x, 47);
+}
+
+pub fn divPow10_q320res_320_recipmul_1(x: U320) Quot320Residue {
+    return recipmul320(x, 1);
+}
+
+inline fn recipmul320(x: U320, k: i64) Quot320Residue {
     verify((k >= 1) and (k <= 96), "");
-    verify(x < comptime std.math.pow(u320, 10, 96), "");
-    const m: u320 = tables.RMP10_320_M[@intCast(k)];
-    const s: u10 = @intCast(tables.RMP10_320_S[@intCast(k)]);
+    verify(pow10m.cmp_int_320_pow10(x, 96) < 0, "x >= 10^96");
+    const m = U320.new(rmp10_320_m_dw0(k), rmp10_320_m_dw1(k), rmp10_320_m_dw2(k), rmp10_320_m_dw3(k), rmp10_320_m_dw4(k));
+    const s = rmp10_320_s(k);
+    verify((s >= 322) and (s <= 447), ""); // gen_recipmul320: S - 320 in 2..127
 
-    const sh: u9 = @intCast(k - 1);
-    const a: u320 = x >> sh;
-    const alfaMask: u320 = (@as(u320, 1) << sh) - 1;
-    const stickyAlfa = (x & alfaMask) != 0;
+    // Strip k-1 low bits (the 2^(k-1) factor of 10^k); track them as sticky.
+    const a = u320m.shr_320_320(x, k - 1);
+    const stickyAlfa = u320m.lowBitsNonZero_320(x, k - 1);
 
-    const p = mulWide_320(a, m);
-    const quotPlusRound: u640 = p >> s;
-    const roundBit = (quotPlusRound & 1) != 0;
-    const sMask: u640 = (@as(u640, 1) << s) - 1;
-    const stickyBeta = (p & sMask) >= m;
+    // P = A * M (640-bit), P >> S = pHi >> (S - 320) = 2q + roundBit: q is pHi
+    // shifted one bit further, and the round bit is bit S - 320 of pHi (S - 320
+    // is 2..127, so it is in the low 128 bits).
+    const p = mulm.mulWide_640_320x320(a, m);
+    const sh = s - 320;
+    const q = u320m.shr_320_320(p.hi, sh + 1);
+    const low128: u128 = @truncate(p.hi.v);
+    const roundBit = ((low128 >> @intCast(sh)) & 1) != 0;
+
+    // stickyBeta = (P mod 2^S) >= M, without a 640-bit compare: high fraction
+    // bits (pHi mod 2^(S-320)) nonzero -> >= 2^320 > M; else compare pLo with M.
+    const stickyBeta = u320m.lowBitsNonZero_320(p.hi, sh) or !u320m.isLt_bool_320x320(p.lo, m);
     const sticky = stickyAlfa or stickyBeta;
 
     const res: Residue = if (roundBit and sticky)
@@ -64,60 +97,19 @@ pub fn divPow10_q320res_320_recipmul(x: u320, k: i64) Quot320Residue {
         residue.RESIDUE_LT_HALF
     else
         residue.RESIDUE_EXACT;
-    return .{ .quot = @intCast(quotPlusRound >> 1), .residue = res };
+    return Quot320Residue.new(q, res);
 }
 
-// MARK: - Tests (oracle: native u320 `/` and `%`)
-
-const expectEqual = std.testing.expectEqual;
-
-fn pow10(k: u32) u320 {
-    return std.math.pow(u320, 10, k);
+/// x / 10^k with the residue of the discarded digits, 0 <= k <= 96, x < 10^96.
+pub fn divPow10_q320res(x: U320, k: i64) Quot320Residue {
+    if (k == 0) return Quot320Residue.new(x, residue.RESIDUE_EXACT);
+    return divPow10_q320res_320_recipmul(x, k);
 }
 
-fn check(x: u320, k: i64) !void {
-    const d = pow10(@intCast(k));
-    const got = divPow10_q320res_320_recipmul(x, k);
-    const r = x % d;
-    const want: Residue = if (r == 0)
-        residue.RESIDUE_EXACT
-    else if (2 * r < d)
-        residue.RESIDUE_LT_HALF
-    else if (2 * r == d)
-        residue.RESIDUE_HALF
-    else
-        residue.RESIDUE_GT_HALF;
-    try expectEqual(x / d, got.quot);
-    try expectEqual(want, got.residue);
-}
-
-test "mulWide_320 matches native" {
-    var prng = std.Random.DefaultPrng.init(640);
-    const rand = prng.random();
-    for (0..2000) |_| {
-        const a = rand.int(u320);
-        const b = rand.int(u320);
-        try expectEqual(@as(u640, a) * @as(u640, b), mulWide_320(a, b));
-    }
-}
-
-test "divPow10_q320res_320_recipmul vs native division" {
-    var prng = std.Random.DefaultPrng.init(320);
-    const rand = prng.random();
-    var k: i64 = 1;
-    while (k <= 96) : (k += 1) {
-        const d = pow10(@intCast(k));
-        const xMax = pow10(96) - 1;
-        for ([_]u320{ 0, 1, d - 1, d, d + 1, d / 2, d / 2 + 1, xMax, xMax - 1, xMax - d / 2 }) |x| {
-            if (x <= xMax) try check(x, k);
-        }
-        for (0..400) |_| {
-            const q = rand.uintLessThan(u320, pow10(@intCast(96 - k)));
-            try check(q * d, k);
-            try check(q * d + d / 2, k);
-            try check(q * d + d / 2 - 1, k);
-            try check(q * d + d - 1, k);
-            try check(rand.uintLessThan(u320, xMax + 1), k);
-        }
-    }
+/// As divPow10_q320res, but any k >= 0: beyond 96 the quotient is 0 and x
+/// (< 10^96 <= 10^(k-1)) is under half a unit unless it is zero.
+pub fn divPow10_checked_q320res(x: U320, k: i64) Quot320Residue {
+    verify(k >= 0, "");
+    if (k <= 96) return divPow10_q320res(x, k);
+    return Quot320Residue.new(U320.zero(), if (x.isZero()) residue.RESIDUE_EXACT else residue.RESIDUE_LT_HALF);
 }

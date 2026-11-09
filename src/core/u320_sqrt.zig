@@ -5,8 +5,8 @@
 //! isqrt_320 kernel (Phase 6; Phase 1 used std.math.sqrt).
 
 const std = @import("std");
-const n320 = @import("../primitive/u320_native.zig");
-const isqrt = @import("../primitive/u320_isqrt.zig");
+const n320 = @import("d48_u320_bridge.zig");
+const isqrt = @import("d48_u320_bridge.zig");
 const residue = @import("../primitive/residue.zig");
 const Residue = residue.Residue;
 const verify = @import("../verify.zig").verify;

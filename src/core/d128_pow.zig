@@ -25,7 +25,7 @@ const d48mod = @import("d48.zig");
 const logd48 = @import("d128_log_d48.zig");
 const expd48 = @import("d128_exp_d48.zig");
 const decide = @import("d48_decide.zig");
-const n320 = @import("../primitive/u320_native.zig");
+const n320 = @import("d48_u320_bridge.zig");
 
 const Q_MAX: i64 = 6111;
 const Q_TINY: i64 = -6176;

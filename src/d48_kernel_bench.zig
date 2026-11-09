@@ -4,10 +4,10 @@
 //! `zig build d48kernels -Doptimize=ReleaseFast`.
 
 const std = @import("std");
-const n320 = @import("primitive/u320_native.zig");
-const recip = @import("primitive/div_pow10_recipmul320.zig");
-const div320 = @import("primitive/u320_div_mg.zig");
-const isqrt = @import("primitive/u320_isqrt.zig");
+const n320 = @import("core/d48_u320_bridge.zig");
+const recip = @import("core/d48_u320_bridge.zig");
+const div320 = @import("core/d48_u320_bridge.zig");
+const isqrt = @import("core/d48_u320_bridge.zig");
 
 const POOL = 64;
 const reps = 7;

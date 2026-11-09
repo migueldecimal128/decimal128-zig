@@ -4,7 +4,7 @@
 const std = @import("std");
 const d48mod = @import("d48.zig");
 const D48 = d48mod.D48;
-const n320 = @import("../primitive/u320_native.zig");
+const n320 = @import("d48_u320_bridge.zig");
 const residue = @import("../primitive/residue.zig");
 
 const INT64_MIN: i64 = std.math.minInt(i64);
