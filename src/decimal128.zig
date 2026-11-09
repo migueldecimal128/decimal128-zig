@@ -100,7 +100,6 @@ test {
     _ = @import("primitive/quot320_residue.zig");
     _ = @import("primitive/quot320_rem160.zig");
     _ = @import("primitive/u320_test.zig");
-    _ = @import("core/d48_u320_bridge.zig");
     _ = @import("primitive/div_pow10_recipmul320.zig");
     _ = @import("primitive/u320_div_mg.zig");
     _ = @import("primitive/u320_isqrt.zig");

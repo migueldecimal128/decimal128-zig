@@ -1,5 +1,6 @@
-//! Error-bound evidence for the Phase 6b boundary test (D48ZigPrototypeWorkOrder.md):
-//! for every transc_vectors.txt line (130-digit truth from Python decimal), the
+//! Error-bound evidence for the boundary test (D48ZigWorkOrder.md Phase 3; Swift
+//! TestD48Bounds): for every resources/d48/transc_truth.txt line (130-digit truth
+//! from Python decimal, read at run time, Z-11), the
 //! error of the D48 value, in units of its last digit, must stay under the bound
 //! the boundary test assumes. Prints the largest error seen per function.
 
@@ -11,10 +12,12 @@ const D48 = d48mod.D48;
 const expd48 = @import("d128_exp_d48.zig");
 const logd48 = @import("d128_log_d48.zig");
 const d48round = @import("d48_round_to_integral.zig");
-const n320 = @import("d48_u320_bridge.zig");
+const u320m = @import("../primitive/u320.zig");
+const U320 = u320m.U320;
+const mulm = @import("../primitive/u320_mul.zig");
 const parseD128 = @import("d128_parse.zig");
 
-const VECTORS = @embedFile("transc_vectors.txt");
+const TRUTH_PATH = "resources/d48/transc_truth.txt";
 const INT64_MIN: i64 = std.math.minInt(i64);
 
 const Big = struct { neg: bool, c: u1024, q: i64 };
@@ -56,16 +59,22 @@ const Stat = struct {
     maxD48: u1024 = 0,
     overD48: usize = 0,
 
-    fn add(self: *Stat, d48Err: u1024, d48Bound: u320) void {
+    fn add(self: *Stat, d48Err: u1024, d48Bound: U320) void {
         self.n += 1;
         self.maxD48 = @max(self.maxD48, d48Err);
-        if (d48Err > d48Bound) self.overD48 += 1;
+        if (d48Err > d48Bound.v) self.overD48 += 1;
     }
 };
 
 test "D48 errors stay under the boundary-test bounds" {
     var stats = [_]Stat{ .{ .name = "exp" }, .{ .name = "exp10" }, .{ .name = "ln" }, .{ .name = "log10" }, .{ .name = "pow" } };
-    var lines = std.mem.splitScalar(u8, VECTORS, '\n');
+    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var threaded: std.Io.Threaded = .init(a, .{});
+    const io = threaded.io();
+    const text = std.Io.Dir.cwd().readFileAlloc(io, TRUTH_PATH, a, .limited(4 * 1024 * 1024)) catch |e| std.debug.panic("cannot read {s}: {s}", .{ TRUTH_PATH, @errorName(e) });
+    var lines = std.mem.splitScalar(u8, text, '\n');
     while (lines.next()) |line| {
         if ((line.len == 0) or (line[0] == '#')) continue;
         var it = std.mem.tokenizeScalar(u8, line, ' ');
@@ -97,8 +106,8 @@ test "D48 errors stay under the boundary-test bounds" {
             const u = d48mod.d48_multiply(logd48.d48_fromD128(y, d.d128_signFlag(y)), logd48.d48_logMagnitude(x48, true));
             if (d48round.d48_toLongOrMin(u) != INT64_MIN) continue;
             const s = expd48.exp10Scaled_d48(u);
-            const uMag: u320 = n320.pow10_320(@max(0, d48mod.d48_sciExp(u) + 1));
-            stats[4].add(unitsOff(false, d48mod.d48_u320(s.z).v, d48mod.d48_qExp(s.z) + s.n, truth), expd48.E_EXP_D48 + 1000 * uMag);
+            const uMag = mulm.mulPow10_320(U320.fromDw0(1000), @max(0, d48mod.d48_sciExp(u) + 1));
+            stats[4].add(unitsOff(false, d48mod.d48_u320(s.z).v, d48mod.d48_qExp(s.z) + s.n, truth), u320m.add_320_320x320(expd48.E_EXP_D48, uMag));
         }
     }
     var over: usize = 0;
@@ -107,4 +116,10 @@ test "D48 errors stay under the boundary-test bounds" {
         over += st.overD48;
     }
     try std.testing.expectEqual(@as(usize, 0), over);
+    // The maxima and counts every port reproduces (Swift / C / Rust).
+    const want = [_]struct { n: usize, max: u1024 }{ .{ .n = 400, .max = 42 }, .{ .n = 378, .max = 41 }, .{ .n = 400, .max = 93 }, .{ .n = 400, .max = 42 }, .{ .n = 400, .max = 3764 } };
+    for (stats, want) |st, w| {
+        try std.testing.expectEqual(w.n, st.n);
+        try std.testing.expectEqual(w.max, st.maxD48);
+    }
 }

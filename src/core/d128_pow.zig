@@ -27,7 +27,8 @@ const expd48 = @import("d128_exp_d48.zig");
 const decide = @import("d48_decide.zig");
 const U128 = @import("../primitive/u128.zig").U128;
 const U320 = @import("../primitive/u320.zig").U320;
-const n320 = @import("d48_u320_bridge.zig");
+const u320m = @import("../primitive/u320.zig");
+const mulm = @import("../primitive/u320_mul.zig");
 
 const Q_MAX: i64 = 6111;
 const Q_TINY: i64 = -6176;
@@ -189,18 +190,19 @@ fn iroot5(v: u128) ?u128 {
     return null;
 }
 
-/// pow(x, y) = 10^u, u = y·log10(x), over D48 (Phase 3), rounded once. The D48
+/// pow(x, y) = 10^u, u = y·log10(x), over D48, rounded once. The D48
 /// bound grows with |u|: log10(x)'s relative error ~E_LOG_D48 units becomes an
 /// absolute error |u|·1e−44 in u, a relative error ≈ 2.3·|u|·1e−44 of 10^u:
 /// < 1000·|u| units. An ambiguous result goes to the exact rules (powExact, then
-/// the tiny-argument rule); one they don't decide is rounded as is (§6.8 #1).
+/// the tiny-argument rule); one they don't decide is rounded as is (the
+/// documented gap, CrossPlatformArchitecture.md §12).
 fn powFromD48(x: D128, y: D128, preferred: i64, rounding: Round, ctxnull: ?*Context) D128 {
     const log10X48 = logd48.d48_logMagnitude(logd48.d48_fromD128(x, false), true);
     const u = d48mod.d48_multiply(logd48.d48_fromD128(y, d.d128_signFlag(y)), log10X48);
     if (expd48.exp10Trivial(u, rounding, ctxnull)) |t| return t;
     const s = expd48.exp10Scaled_d48(u);
-    const uMag: u320 = n320.pow10_320(@max(0, d48mod.d48_sciExp(u) + 1));
-    if (expd48.ambiguousScaled(s, expd48.E_EXP_D48 + 1000 * uMag)) {
+    const uMag = mulm.mulPow10_320(U320.fromDw0(1000), @max(0, d48mod.d48_sciExp(u) + 1));
+    if (expd48.ambiguousScaled(s, u320m.add_320_320x320(expd48.E_EXP_D48, uMag))) {
         if (powExact(x, y, preferred, rounding, ctxnull)) |r| return r;
         if (!d48mod.d48_isZero(u) and (d48mod.d48_sciExp(u) < decide.TINY_SCI_EXP - 1)) {
             return decide.d48_forceInexact(decide.d48_onePlusTiny(!d48mod.d48_signFlag(u), rounding, ctxnull), ctxnull);

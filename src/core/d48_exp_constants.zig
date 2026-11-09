@@ -1,6 +1,6 @@
-//! D48 constants for exp / exp10: [12/12] Padé weights, generated for the D48 prototype (D48ZigPrototypeWorkOrder.md
-//! Phase 2) by workorder/d48-prototype/gen_d48_constants.py: exact rational Padé
-//! coefficients and high-precision logarithms, each rounded once to 48 digits
+//! D48 constants for exp / exp10: [12/12] Padé weights, generated (D48ZigWorkOrder.md Phase 3) by
+//! decimal128-workorder/d48-prototype/gen_d48_constants.py emit: exact rational
+//! Padé coefficients and high-precision logarithms, each rounded once to 48 digits
 //! (ties-to-even). Do not edit by hand — regenerate.
 
 const std = @import("std");
@@ -10,6 +10,8 @@ inline fn w(dw0: u64, dw1: u64, dw2: u64, qeb: i32) D48 {
     return D48{ .coeffDw0 = @bitCast(dw0), .coeffDw1 = @bitCast(dw1), .coeffDw2 = @bitCast(dw2), .qExpAndSignBit = qeb };
 }
 
+const U320 = @import("../primitive/u320.zig").U320;
+
 pub const PADE_EXP_COUNT: i64 = 13;
 pub const LN10_WIDE_QEXP: i64 = -89;
 
@@ -17,8 +19,8 @@ pub const D48_EIGHT: D48 = w(0x8, 0x0, 0x0, 0); // 8
 
 // ln(10) to 90 significant digits: U320_LN10_WIDE_COEFF × 10^-89.
 // The exp range reduction r = x − n·ln10 needs absolute error ≪ 10^-50
-// for |n| up to ~4.4·10^5; n·coeff stays < 10^96 (fits u320).
-pub const U320_LN10_WIDE_COEFF: u320 = 230258509299404568401799145468436420760110148862877297603332790096757260967735248023599721;
+// for |n| up to ~4.4·10^5; n·coeff stays < 10^96 (fits U320).
+pub const U320_LN10_WIDE_COEFF = U320{ .v = 230258509299404568401799145468436420760110148862877297603332790096757260967735248023599721 };
 
 // [12/12] Padé numerator weights for exp(z); Q(z) = P(−z).
 pub const padeExpPWeights = [13]D48{
@@ -148,11 +150,14 @@ test "every literal equals the decimal it encodes" {
     try std.testing.expect(eq(D48_EIGHT, d48_parse("8")));
 }
 
-test "wide ln10 matches its 48-digit rounding" {
-    const n320 = @import("d48_u320_bridge.zig");
-    const q = n320.divPow10_q320res(U320_LN10_WIDE_COEFF, 42);
+test "wide ln10 rounds to D48_LN10" {
+    const recip = @import("../primitive/div_pow10_recipmul320.zig");
+    const u320m = @import("../primitive/u320.zig");
+    const residue = @import("../primitive/residue.zig");
     const lc = @import("d48_log_constants.zig");
     const d48 = @import("d48.zig");
-    const rounded = q.quot + @intFromBool(q.residue >= 2);
-    try std.testing.expectEqual(d48.d48_u320(lc.D48_LN10).v, rounded);
+    const q = recip.divPow10_q320res(U320_LN10_WIDE_COEFF, 42);
+    const rounded = if (q.residue >= residue.RESIDUE_HALF) u320m.add_320_320x64(q.quot(), 1) else q.quot();
+    try std.testing.expectEqual(d48.d48_u320(lc.D48_LN10).v, rounded.v);
+    try std.testing.expectEqual(d48.d48_qExp(lc.D48_LN10), LN10_WIDE_QEXP + 42);
 }

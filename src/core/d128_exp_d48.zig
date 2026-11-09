@@ -1,8 +1,8 @@
-//! exp / exp10 over the 48-digit D48 domain (D48ZigPrototypeWorkOrder.md Phase 3).
-//! Line-for-line the D38 kernels in d128_exp.zig: range reduction, then
-//! exp(r) = exp(r/8)^8 via the [12/12] Padé kernel (d48_exp_constants.zig) and
-//! three squarings. exp's reduction uses ln10 at 90 digits in u320. Selected by
-//! `-Dwide=d48`.
+//! exp / exp10 over the 48-digit D48 domain (D48ZigWorkOrder.md Phase 3; Swift
+//! D128ExpD48.swift). Line-for-line the D38 kernels in d128_exp.zig: range
+//! reduction, then exp(r) = exp(r/8)^8 via the [12/12] Padé kernel
+//! (d48_exp_constants.zig) and three squarings. exp's reduction uses ln10 at 90
+//! digits in U320.
 
 const std = @import("std");
 const d = @import("d128.zig");
@@ -23,7 +23,7 @@ const d48round = @import("d48_round_to_integral.zig");
 const ec = @import("d48_exp_constants.zig");
 const lc = @import("d48_log_constants.zig");
 const logd48 = @import("d128_log_d48.zig");
-const n320 = @import("d48_u320_bridge.zig");
+const mulm = @import("../primitive/u320_mul.zig");
 const decide = @import("d48_decide.zig");
 const U320 = @import("../primitive/u320.zig").U320;
 
@@ -38,9 +38,11 @@ fn transcendentalUnderflow(rounding: Round, ctxnull: ?*Context) D128 {
     return finalize.finalizeUnderflowFullySwamped(false, rounding, ctxnull);
 }
 
-/// exp(z)^8 scaled by 10^n, rounded once into decimal128.
+/// exp(z)^8 scaled by 10^n, rounded once into decimal128; a non-special exp /
+/// exp10 / pow result is irrational, hence Inexact.
 pub fn finalizeScaled(e: D48, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
-    const result = finalize.finalize_256_ctxnull(false, d48mod.d48_qExp(e) + n, U256{ .v = d48mod.d48_u160(e).v }, residue.RESIDUE_EXACT, rounding, ctxnull);
+    const c = d48mod.d48_u320(e);
+    const result = finalize.finalize_256_ctxnull(false, d48mod.d48_qExp(e) + n, U256.new(c.dw0(), c.dw1(), c.dw2(), 0), residue.RESIDUE_EXACT, rounding, ctxnull);
     return forceInexact(result, ctxnull);
 }
 
@@ -48,7 +50,7 @@ pub fn finalizeScaled(e: D48, n: i64, rounding: Round, ctxnull: ?*Context) D128 
 pub const Scaled = struct { z: D48, n: i64 };
 
 /// exp(x) = z·10^n via range reduction + [12/12] Padé of r/8 + three squarings.
-/// The caller has checked sciExp(x) < 6.
+/// The caller has checked sciExp(x) < 6, so n = round(x/ln10) is small.
 pub fn expScaled_d48(x: D128) Scaled {
     const xd = logd48.d48_fromD128(x, d.d128_signFlag(x));
 
@@ -57,12 +59,12 @@ pub fn expScaled_d48(x: D128) Scaled {
     const n = d48round.d48_toLongOrMin(nDec);
     var r = xd;
     if (n != 0) {
-        const nMag: u320 = @intCast(if (n < 0) -n else n);
-        const nLn10 = U320{ .v = ec.U320_LN10_WIDE_COEFF * nMag }; // < 10^96 for |n| <= 4.4e5
+        // n·ln10 < 10^96 for |n| <= 4.4e5; r = x − n·ln10 via the wide signed add.
+        const nLn10 = mulm.mul_320_320x64(ec.U320_LN10_WIDE_COEFF, @bitCast(@abs(n)));
         r = d48fma.d48_addWide(d48mod.d48_signFlag(xd), d48mod.d48_qExp(xd), d48mod.d48_u320(xd), n > 0, ec.LN10_WIDE_QEXP, nLn10);
     }
 
-    // exp(r) = exp(r/8)^8 — three squarings.
+    // exp(r) = exp(r/8)^8 -- three squarings.
     const rPrime = d48div.d48_divide(r, ec.D48_EIGHT);
     var e = logd48.d48_padeEval(rPrime, &ec.padeExpPWeights, &ec.padeExpQWeights);
     e = d48mod.d48_square(e);
@@ -102,34 +104,37 @@ pub fn exp10Trivial(xd: D48, rounding: Round, ctxnull: ?*Context) ?D128 {
     return null;
 }
 
-/// Error bound of the D48 exp / exp10 kernels in units of the last digit: Phase 2's
-/// op-for-op simulation (kernel_budget.py) peaks near 40 units; the transc_vectors
-/// test measures the real kernels. ×250 slack.
-pub const E_EXP_D48: u320 = 10_000;
+/// Error bound of the D48 exp / exp10 kernels in units of the last digit: the
+/// measured maximum on transc_truth.txt is 42 (d48_bounds_test.zig); ×250 slack.
+pub const E_EXP_D48 = U320.fromDw0(10_000);
 
-pub fn ambiguousScaled(s: Scaled, e: u320) bool {
-    return decide.d48_ambiguous(d48mod.d48_u320(s.z), d48mod.d48_qExp(s.z) + s.n, U320{ .v = e });
+pub fn ambiguousScaled(s: Scaled, e: U320) bool {
+    return decide.d48_ambiguous(d48mod.d48_u320(s.z), d48mod.d48_qExp(s.z) + s.n, e);
 }
 
+/// exp(x) for a finite non-zero x. Results within 10^4 units of a rounding
+/// boundary go to the tiny-argument rule; one it doesn't decide is rounded as
+/// is (the documented 1-ulp gap, CrossPlatformArchitecture.md §12).
 pub fn expImplFNZ_d48(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    // |x| ≥ 10^6: exp certainly overflows (x > 0) or underflows to 0 (x < 0).
     if (d.d128_sciExp(x) >= 6) {
         return if (d.d128_signFlag(x)) transcendentalUnderflow(rounding, ctxnull) else transcendentalOverflow(rounding, ctxnull);
     }
     const s = expScaled_d48(x);
-    // Ambiguous: only the tiny-argument rule decides; otherwise round the D48 value.
     if (ambiguousScaled(s, E_EXP_D48) and (d.d128_sciExp(x) < decide.TINY_SCI_EXP)) {
         return forceInexact(decide.d48_onePlusTiny(!d.d128_signFlag(x), rounding, ctxnull), ctxnull);
     }
     return finalizeScaled(s.z, s.n, rounding, ctxnull);
 }
 
-/// 10^xd rounded once (used by tests and the D48 exp10 entry).
+/// 10^xd for a D48 argument, rounded once (the exp10 entry; also tests).
 pub fn d128_exp10_from_d48(xd: D48, rounding: Round, ctxnull: ?*Context) D128 {
     if (exp10Trivial(xd, rounding, ctxnull)) |t| return t;
     const s = exp10Scaled_d48(xd);
     return finalizeScaled(s.z, s.n, rounding, ctxnull);
 }
 
+/// exp10(x) for a finite non-zero x; the tiny rule as for exp, on u = x·ln10.
 pub fn exp10ImplFNZ_d48(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const xd = logd48.d48_fromD128(x, d.d128_signFlag(x));
     if (exp10Trivial(xd, rounding, ctxnull)) |t| return t;

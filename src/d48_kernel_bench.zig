@@ -1,13 +1,16 @@
 //! D48 kernel-isolated microbenchmark (D48ZigPrototypeWorkOrder.md Phase 6):
 //! each Phase 6 kernel vs the native u320 operator it replaced, on a pool of 64
 //! representative D48 operands. Lives under src/ because it calls internal primitives.
-//! `zig build d48kernels -Doptimize=ReleaseFast`.
+//! `zig build d48kernels -Doptimize=ReleaseFast`. Deleted at the D48 switch
+//! (D48ZigWorkOrder.md Z-12).
 
 const std = @import("std");
-const n320 = @import("core/d48_u320_bridge.zig");
-const recip = @import("core/d48_u320_bridge.zig");
-const div320 = @import("core/d48_u320_bridge.zig");
-const isqrt = @import("core/d48_u320_bridge.zig");
+const u320m = @import("primitive/u320.zig");
+const U192 = u320m.U192;
+const U320 = u320m.U320;
+const recip = @import("primitive/div_pow10_recipmul320.zig");
+const divmg = @import("primitive/u320_div_mg.zig");
+const isqrtm = @import("primitive/u320_isqrt.zig");
 
 const POOL = 64;
 const reps = 7;
@@ -24,15 +27,18 @@ const Operand = struct { x: u320, y: u160, k: i64 };
 
 inline fn run(comptime kind: Kind, o: Operand) u320 {
     return switch (kind) {
-        .divpow10_native => n320.divPow10_q320res_native(o.x, o.k).quot,
-        .divpow10_recipmul => recip.divPow10_q320res_320_recipmul(o.x, o.k).quot,
+        .divpow10_native => blk: {
+            const d = std.math.pow(u320, 10, @intCast(o.k));
+            break :blk (o.x / d) ^ (o.x % d);
+        },
+        .divpow10_recipmul => recip.divPow10_q320res_320_recipmul(.{ .v = o.x }, o.k).quot().v,
         .div_native => (o.x / o.y) ^ (o.x % o.y),
         .div_mg => blk: {
-            const r = div320.divRem_320_160_mg(o.x, o.y);
-            break :blk r.quot ^ r.rem;
+            const r = divmg.divRem_320_160_mg(.{ .v = o.x }, .{ .v = o.y });
+            break :blk r.quot().v ^ r.rem().v;
         },
         .sqrt_native => std.math.sqrt(o.x),
-        .sqrt_newton => isqrt.isqrt_320(o.x),
+        .sqrt_newton => isqrtm.isqrt_320(.{ .v = o.x }).v,
     };
 }
 
@@ -66,8 +72,8 @@ fn ns(comptime kind: Kind, pool: *[POOL]Operand) f64 {
 pub fn main() void {
     var prng = std.Random.DefaultPrng.init(48);
     const rand = prng.random();
-    const p48 = n320.pow10_320(48);
-    const p47 = n320.pow10_320(47);
+    const p48 = std.math.pow(u320, 10, 48);
+    const p47 = std.math.pow(u320, 10, 47);
     var pool: [POOL]Operand = undefined;
     for (&pool) |*o| {
         // A 95–96-digit product / scaled numerator / radicand, a 48-digit divisor,

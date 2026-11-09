@@ -1,6 +1,6 @@
-//! D48 constants for ln / log10: [11/12] Padé weights + per-digit tables, generated for the D48 prototype (D48ZigPrototypeWorkOrder.md
-//! Phase 2) by workorder/d48-prototype/gen_d48_constants.py: exact rational Padé
-//! coefficients and high-precision logarithms, each rounded once to 48 digits
+//! D48 constants for ln / log10: [11/12] Padé weights + per-digit tables, generated (D48ZigWorkOrder.md Phase 3) by
+//! decimal128-workorder/d48-prototype/gen_d48_constants.py emit: exact rational
+//! Padé coefficients and high-precision logarithms, each rounded once to 48 digits
 //! (ties-to-even). Do not edit by hand — regenerate.
 
 const std = @import("std");
