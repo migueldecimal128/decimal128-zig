@@ -154,5 +154,5 @@ test "wide ln10 matches its 48-digit rounding" {
     const lc = @import("d48_log_constants.zig");
     const d48 = @import("d48.zig");
     const rounded = q.quot + @intFromBool(q.residue >= 2);
-    try std.testing.expectEqual(@as(u320, d48.d48_u160(lc.D48_LN10)), rounded);
+    try std.testing.expectEqual(d48.d48_u320(lc.D48_LN10).v, rounded);
 }

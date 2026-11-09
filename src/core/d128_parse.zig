@@ -400,7 +400,7 @@ pub fn d48_parse(s: []const u8) D48 {
     }
     if (i != s.len) impossible("D48 parse error");
     if (coeff == 0) return d48mod.D48_ZERO; // the internal domain has no −0
-    return d48mod.d48_fromSignQExp_160(sign, exp - fracDigits, coeff);
+    return d48mod.d48_fromSignQExp_160(sign, exp - fracDigits, .{ .v = coeff });
 }
 
 // MARK: - Tests
@@ -460,11 +460,11 @@ test "d38 parse exact" {
 
 test "d48 parse exact" {
     const x = d48_parse("3.14");
-    try expectEqual(@as(u160, 314), d48mod.d48_u160(x));
+    try expectEqual(@as(u192, 314), d48mod.d48_u160(x).v);
     try expectEqual(@as(i64, -2), d48mod.d48_qExp(x));
     const y = d48_parse("-0.000999999999999999999999999999999999999999999999999E+10");
     try expect(d48mod.d48_signFlag(y));
-    try expectEqual(std.math.pow(u160, 10, 48) - 1, d48mod.d48_u160(y));
+    try expectEqual(std.math.pow(u192, 10, 48) - 1, d48mod.d48_u160(y).v);
     try expectEqual(@as(i64, -51 + 10), d48mod.d48_qExp(y));
     try expect(d48mod.d48_isZero(d48_parse("-0.000")));
 }

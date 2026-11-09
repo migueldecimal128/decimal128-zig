@@ -25,10 +25,11 @@ const lc = @import("d48_log_constants.zig");
 const logd48 = @import("d128_log_d48.zig");
 const n320 = @import("d48_u320_bridge.zig");
 const decide = @import("d48_decide.zig");
+const U320 = @import("../primitive/u320.zig").U320;
 
 const INT64_MIN: i64 = std.math.minInt(i64);
 
-const forceInexact = decide.forceInexact;
+const forceInexact = decide.d48_forceInexact;
 
 fn transcendentalOverflow(rounding: Round, ctxnull: ?*Context) D128 {
     return finalize.finalizeOverflow_ctxnull(false, rounding, ctxnull);
@@ -39,7 +40,7 @@ fn transcendentalUnderflow(rounding: Round, ctxnull: ?*Context) D128 {
 
 /// exp(z)^8 scaled by 10^n, rounded once into decimal128.
 pub fn finalizeScaled(e: D48, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
-    const result = finalize.finalize_256_ctxnull(false, d48mod.d48_qExp(e) + n, U256{ .v = d48mod.d48_u160(e) }, residue.RESIDUE_EXACT, rounding, ctxnull);
+    const result = finalize.finalize_256_ctxnull(false, d48mod.d48_qExp(e) + n, U256{ .v = d48mod.d48_u160(e).v }, residue.RESIDUE_EXACT, rounding, ctxnull);
     return forceInexact(result, ctxnull);
 }
 
@@ -57,7 +58,7 @@ pub fn expScaled_d48(x: D128) Scaled {
     var r = xd;
     if (n != 0) {
         const nMag: u320 = @intCast(if (n < 0) -n else n);
-        const nLn10 = ec.U320_LN10_WIDE_COEFF * nMag; // < 10^96 for |n| <= 4.4e5
+        const nLn10 = U320{ .v = ec.U320_LN10_WIDE_COEFF * nMag }; // < 10^96 for |n| <= 4.4e5
         r = d48fma.d48_addWide(d48mod.d48_signFlag(xd), d48mod.d48_qExp(xd), d48mod.d48_u320(xd), n > 0, ec.LN10_WIDE_QEXP, nLn10);
     }
 
@@ -107,7 +108,7 @@ pub fn exp10Trivial(xd: D48, rounding: Round, ctxnull: ?*Context) ?D128 {
 pub const E_EXP_D48: u320 = 10_000;
 
 pub fn ambiguousScaled(s: Scaled, e: u320) bool {
-    return decide.ambiguous(d48mod.d48_u320(s.z), d48mod.d48_qExp(s.z) + s.n, e);
+    return decide.d48_ambiguous(d48mod.d48_u320(s.z), d48mod.d48_qExp(s.z) + s.n, U320{ .v = e });
 }
 
 pub fn expImplFNZ_d48(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
@@ -117,7 +118,7 @@ pub fn expImplFNZ_d48(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const s = expScaled_d48(x);
     // Ambiguous: only the tiny-argument rule decides; otherwise round the D48 value.
     if (ambiguousScaled(s, E_EXP_D48) and (d.d128_sciExp(x) < decide.TINY_SCI_EXP)) {
-        return forceInexact(decide.onePlusTiny(!d.d128_signFlag(x), rounding, ctxnull), ctxnull);
+        return forceInexact(decide.d48_onePlusTiny(!d.d128_signFlag(x), rounding, ctxnull), ctxnull);
     }
     return finalizeScaled(s.z, s.n, rounding, ctxnull);
 }
@@ -134,7 +135,7 @@ pub fn exp10ImplFNZ_d48(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (exp10Trivial(xd, rounding, ctxnull)) |t| return t;
     const s = exp10Scaled_d48(xd);
     if (ambiguousScaled(s, E_EXP_D48) and (d.d128_sciExp(x) < decide.TINY_SCI_EXP - 1)) {
-        return forceInexact(decide.onePlusTiny(!d.d128_signFlag(x), rounding, ctxnull), ctxnull);
+        return forceInexact(decide.d48_onePlusTiny(!d.d128_signFlag(x), rounding, ctxnull), ctxnull);
     }
     return finalizeScaled(s.z, s.n, rounding, ctxnull);
 }

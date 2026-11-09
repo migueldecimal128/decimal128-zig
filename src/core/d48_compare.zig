@@ -8,13 +8,8 @@
 const std = @import("std");
 const d48mod = @import("d48.zig");
 const D48 = d48mod.D48;
-const n320 = @import("d48_u320_bridge.zig");
-
-inline fn cmp320(a: u320, b: u320) i64 {
-    if (a < b) return -1;
-    if (a > b) return 1;
-    return 0;
-}
+const u320m = @import("../primitive/u320.zig");
+const mulm = @import("../primitive/u320_mul.zig");
 
 pub fn d48_cmpMag(x: D48, y: D48) i64 {
     const xZero = d48mod.d48_isZero(x);
@@ -30,15 +25,18 @@ pub fn d48_cmpMag(x: D48, y: D48) i64 {
     // Same leading-digit position: |qDelta| = |digitLen difference| <= 47.
     const qDelta = d48mod.d48_qExp(x) - d48mod.d48_qExp(y);
     if (qDelta >= 0) {
-        return cmp320(n320.mulPow10_320(d48mod.d48_u320(x), qDelta), d48mod.d48_u320(y));
+        return u320m.cmp_int_320x320(mulm.mulPow10_320(d48mod.d48_u320(x), qDelta), d48mod.d48_u320(y));
     }
-    return cmp320(d48mod.d48_u320(x), n320.mulPow10_320(d48mod.d48_u320(y), -qDelta));
+    return u320m.cmp_int_320x320(d48mod.d48_u320(x), mulm.mulPow10_320(d48mod.d48_u320(y), -qDelta));
 }
 
 const expectEqual = std.testing.expectEqual;
 
+fn f(sign: bool, qExp: i64, c: u192) D48 {
+    return d48mod.d48_fromSignQExp_160(sign, qExp, .{ .v = c });
+}
+
 test "d48_cmpMag aligns exponents" {
-    const f = d48mod.d48_fromSignQExp_160;
     try expectEqual(@as(i64, 1), d48_cmpMag(f(false, 2, 5), f(false, 0, 5)));
     try expectEqual(@as(i64, 0), d48_cmpMag(f(false, 0, 12), f(false, -1, 120)));
     try expectEqual(@as(i64, -1), d48_cmpMag(f(true, 0, 3), f(false, 0, 9)));

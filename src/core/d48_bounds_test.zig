@@ -83,22 +83,22 @@ test "D48 errors stay under the boundary-test bounds" {
         if (std.mem.eql(u8, fnName, "exp")) {
             if (d.d128_sciExp(x) >= 6) continue;
             const s = expd48.expScaled_d48(x);
-            stats[0].add(unitsOff(false, d48mod.d48_u320(s.z), d48mod.d48_qExp(s.z) + s.n, truth), expd48.E_EXP_D48);
+            stats[0].add(unitsOff(false, d48mod.d48_u320(s.z).v, d48mod.d48_qExp(s.z) + s.n, truth), expd48.E_EXP_D48);
         } else if (std.mem.eql(u8, fnName, "exp10")) {
             if (d48round.d48_toLongOrMin(x48) != INT64_MIN) continue; // exact integer power
             const s = expd48.exp10Scaled_d48(x48);
-            stats[1].add(unitsOff(false, d48mod.d48_u320(s.z), d48mod.d48_qExp(s.z) + s.n, truth), expd48.E_EXP_D48);
+            stats[1].add(unitsOff(false, d48mod.d48_u320(s.z).v, d48mod.d48_qExp(s.z) + s.n, truth), expd48.E_EXP_D48);
         } else if (std.mem.eql(u8, fnName, "ln") or std.mem.eql(u8, fnName, "log10")) {
             const isLog10 = fnName.len == 5;
             const r = logd48.d48_logMagnitude(x48, isLog10);
             const k: usize = if (isLog10) 3 else 2;
-            stats[k].add(unitsOff(d48mod.d48_signFlag(r), d48mod.d48_u320(r), d48mod.d48_qExp(r), truth), logd48.E_LOG_D48);
+            stats[k].add(unitsOff(d48mod.d48_signFlag(r), d48mod.d48_u320(r).v, d48mod.d48_qExp(r), truth), logd48.E_LOG_D48);
         } else {
             const u = d48mod.d48_multiply(logd48.d48_fromD128(y, d.d128_signFlag(y)), logd48.d48_logMagnitude(x48, true));
             if (d48round.d48_toLongOrMin(u) != INT64_MIN) continue;
             const s = expd48.exp10Scaled_d48(u);
             const uMag: u320 = n320.pow10_320(@max(0, d48mod.d48_sciExp(u) + 1));
-            stats[4].add(unitsOff(false, d48mod.d48_u320(s.z), d48mod.d48_qExp(s.z) + s.n, truth), expd48.E_EXP_D48 + 1000 * uMag);
+            stats[4].add(unitsOff(false, d48mod.d48_u320(s.z).v, d48mod.d48_qExp(s.z) + s.n, truth), expd48.E_EXP_D48 + 1000 * uMag);
         }
     }
     var over: usize = 0;

@@ -25,6 +25,8 @@ const d48mod = @import("d48.zig");
 const logd48 = @import("d128_log_d48.zig");
 const expd48 = @import("d128_exp_d48.zig");
 const decide = @import("d48_decide.zig");
+const U128 = @import("../primitive/u128.zig").U128;
+const U320 = @import("../primitive/u320.zig").U320;
 const n320 = @import("d48_u320_bridge.zig");
 
 const Q_MAX: i64 = 6111;
@@ -171,7 +173,7 @@ fn powExact(x: D128, y: D128, preferred: i64, rounding: Round, ctxnull: ?*Contex
     const f: u128 = if (dd >= 0) @as(u128, 1) << @intCast(dd) else std.math.pow(u128, 5, @intCast(-dd));
     const t = @mulWithOverflow(rm, f);
     if ((t[1] != 0) or (t[0] >= POW10_34)) return null;
-    return decide.exactWithPreferred(false, t[0], @intCast(e), preferred, rounding, ctxnull);
+    return decide.d48_exactWithPreferred(false, U128{ .v = t[0] }, @intCast(e), preferred, rounding, ctxnull);
 }
 
 const POW10_34: u128 = 10_000_000_000_000_000_000_000_000_000_000_000;
@@ -201,7 +203,7 @@ fn powFromD48(x: D128, y: D128, preferred: i64, rounding: Round, ctxnull: ?*Cont
     if (expd48.ambiguousScaled(s, expd48.E_EXP_D48 + 1000 * uMag)) {
         if (powExact(x, y, preferred, rounding, ctxnull)) |r| return r;
         if (!d48mod.d48_isZero(u) and (d48mod.d48_sciExp(u) < decide.TINY_SCI_EXP - 1)) {
-            return decide.forceInexact(decide.onePlusTiny(!d48mod.d48_signFlag(u), rounding, ctxnull), ctxnull);
+            return decide.d48_forceInexact(decide.d48_onePlusTiny(!d48mod.d48_signFlag(u), rounding, ctxnull), ctxnull);
         }
     }
     return expd48.finalizeScaled(s.z, s.n, rounding, ctxnull);

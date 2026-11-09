@@ -24,6 +24,8 @@ const logd48 = @import("d128_log_d48.zig");
 const d48div = @import("d48_div.zig");
 const D48 = d48mod.D48;
 const decide = @import("d48_decide.zig");
+const U128 = @import("../primitive/u128.zig").U128;
+const U320 = @import("../primitive/u320.zig").U320;
 
 const POWN_QEXP_OVER: i64 = 6200;
 const POWN_QEXP_UNDER: i64 = -6250;
@@ -108,8 +110,8 @@ fn pownFNZ_powGE3_d48(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128
     // leaves 48 digits, so the ladder never rounded it), so r is rounded as is.
     // Its tail can still fall below 48 digits and land r on a decimal128 point:
     // Inexact comes from the operands, not from r.
-    const r = logd48.finalizeD48_ctxnull(z, rounding, ctxnull);
-    return if (pownPositiveExact(x, n)) r else decide.forceInexact(r, ctxnull);
+    const r = decide.finalizeD48_ctxnull(z, rounding, ctxnull);
+    return if (pownPositiveExact(x, n)) r else decide.d48_forceInexact(r, ctxnull);
 }
 
 const POW10_34: u128 = 10_000_000_000_000_000_000_000_000_000_000_000;
@@ -182,7 +184,7 @@ fn pownNegativeExact(x: D128, m: i64, rounding: Round, ctxnull: ?*Context) ?D128
         k = b * m;
     }
     const sign = d.d128_signFlag(x) and ((m & 1) != 0);
-    return decide.exactWithPreferred(sign, coeff, saturate(-k - e * m), saturate(-@as(i128, m) * d.d128_qExp(x)), rounding, ctxnull);
+    return decide.d48_exactWithPreferred(sign, U128{ .v = coeff }, saturate(-k - e * m), saturate(-@as(i128, m) * d.d128_qExp(x)), rounding, ctxnull);
 }
 
 /// pown for n <= −2 over D48 (D48ZigPrototypeWorkOrder.md Phase 4): ladder on |n|,
@@ -210,7 +212,7 @@ fn pownFNZ_negative_d48(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D1
         bit = bit >> 1;
     }
     // The exact rule ran first (pownNegativeExact), so 1/x^m is inexact.
-    return decide.forceInexact(logd48.finalizeD48_ctxnull(d48div.d48_divide(d48mod.d48_fromInt32(1), z), rounding, ctxnull), ctxnull);
+    return decide.d48_forceInexact(decide.finalizeD48_ctxnull(d48div.d48_divide(d48mod.d48_fromInt32(1), z), rounding, ctxnull), ctxnull);
 }
 
 fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {

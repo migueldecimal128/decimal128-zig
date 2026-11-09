@@ -15,6 +15,8 @@ const residue = @import("../primitive/residue.zig");
 const finalize = @import("finalize.zig");
 const U256 = @import("../primitive/u256.zig").U256;
 const n320 = @import("d48_u320_bridge.zig");
+const U192 = @import("../primitive/u320.zig").U192;
+const decide = @import("d48_decide.zig");
 const d48addsub = @import("d48_addsub.zig");
 const d48_cmpMag = @import("d48_compare.zig").d48_cmpMag;
 const d48div = @import("d48_div.zig");
@@ -42,7 +44,7 @@ fn extractKMostSigDigitRounded(x: D48) i64 {
     if (digitLen == 1) {
         return x.coeffDw0;
     }
-    const qr = n320.divPow10_checked_q320res(d48mod.d48_u320(x), digitLen - 1);
+    const qr = n320.divPow10_checked_q320res(d48mod.d48_u320(x).v, digitLen - 1);
     var dd: i64 = @intCast(qr.quot);
     if ((qr.residue == residue.RESIDUE_HALF) or (qr.residue == residue.RESIDUE_GT_HALF)) {
         dd += 1; // ties away from zero
@@ -58,7 +60,7 @@ pub fn d48_logMagnitude(xd: D48, isLog10: bool) D48 {
         eExp += 1;
     }
 
-    const divisor = d48mod.d48_fromSignQExp_160(false, eExp, @intCast(k));
+    const divisor = d48mod.d48_fromSignQExp_160(false, eExp, U192{ .v = @intCast(k) });
     var cPrime = d48div.d48_divide(xd, divisor);
 
     var zArg = d48addsub.d48_subtract(cPrime, lc.D48_ONE);
@@ -87,12 +89,7 @@ pub fn d48_logMagnitude(xd: D48, isLog10: bool) D48 {
 
 /// D128 → D48, exact (a 34-digit coefficient fits).
 pub inline fn d48_fromD128(x: D128, sign: bool) D48 {
-    return d48mod.d48_fromSignQExp_160(sign, d.d128_qExp(x), d.d128_u128(x).v);
-}
-
-/// Round a D48 result once into decimal128.
-pub inline fn finalizeD48_ctxnull(r: D48, rounding: Round, ctxnull: ?*Context) D128 {
-    return finalize.finalize_256_ctxnull(d48mod.d48_signFlag(r), d48mod.d48_qExp(r), U256{ .v = d48mod.d48_u160(r) }, residue.RESIDUE_EXACT, rounding, ctxnull);
+    return d48mod.d48_fromSignQExp_160(sign, d.d128_qExp(x), U192{ .v = d.d128_u128(x).v });
 }
 
 /// Error bound of the D48 ln / log10 kernel in units of the last digit (relative:
@@ -112,9 +109,9 @@ pub fn logImplFNZ_d48(x: D128, isLog10: bool, rounding: Round, ctxnull: ?*Contex
     const r = d48_logMagnitude(d48_fromD128(x, false), isLog10);
     // Exact: ln(1) = 0 and log10(10^k) = k. Everything else is inexact.
     if (d48mod.d48_isZero(r) or (isLog10 and isPowerOfTen(x))) {
-        return finalizeD48_ctxnull(r, rounding, ctxnull);
+        return decide.finalizeD48_ctxnull(r, rounding, ctxnull);
     }
-    const result = finalizeD48_ctxnull(r, rounding, ctxnull);
+    const result = decide.finalizeD48_ctxnull(r, rounding, ctxnull);
     if (ctxnull) |c| return ctx_mod.ctxSignalInexact_ctxnull(c, result);
     return result;
 }
