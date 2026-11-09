@@ -85,6 +85,7 @@ test {
     _ = @import("core/finalize.zig");
     // Core wave E — D38 arithmetic + U256Div/U256Sqrt
     _ = @import("primitive/u256_div.zig");
+    _ = @import("primitive/div192_test.zig");
     _ = @import("core/u256_sqrt.zig");
     _ = @import("core/d38_compare.zig");
     _ = @import("core/d38_addsub.zig");
