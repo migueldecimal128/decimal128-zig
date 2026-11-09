@@ -1,7 +1,7 @@
 //! Möller & Granlund reciprocal-divide wrappers (consumed by core), replacing
 //! Knuth Algorithm D for x > 2^128, y > 2^64. Two wrappers, deliberately
 //! distinct: the divide hot path needs only a <=128-bit quotient (D128 contract)
-//! → the branch-light 2-step div_256_128_q128r128_mg; sqrt / D38 consume the full
+//! → the branch-light 2-step div_256_128_q128r128_mg; sqrt consumes the full
 //! U256 quotient → the div_256_128_q256r128_mg schoolbook loop. Do NOT collapse
 //! one into the other. (Normalized dividend limbs are named w0..w4 — `u0`..`u4`
 //! are Zig primitive integer type names.)
@@ -87,7 +87,7 @@ pub fn div_256_128_q128r128_mg(x: U256, y: U128) Quot128Rem128 {
     return Quot128Rem128.new(@bitCast(qLo), @bitCast(qHi), @bitCast(remainderLo), @bitCast(remainderHi));
 }
 
-/// 256/128 → full quotient (sqrt / D38), up to ~192 bits. Schoolbook over the
+/// 256/128 → full quotient (sqrt), up to ~192 bits. Schoolbook over the
 /// 5-limb dividend / 2-limb divisor: the top two limbs give the 2^192 digit
 /// (qh in {0,1}), then one DIV3BY2 per lower limb.
 pub fn div_256_128_q256r128_mg(x: U256, y: U128) Quot256Rem128 {

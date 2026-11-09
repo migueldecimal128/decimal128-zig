@@ -1,5 +1,5 @@
 //! ln / log10 over the 48-digit D48 domain (D48ZigWorkOrder.md Phase 3; Swift
-//! D128LogD48.swift). Line-for-line the D38 kernel in d128_log.zig: argument
+//! D128LogD48.swift). Line-for-line the former D38 kernel: argument
 //! reduction x = k·10^e, square-root reduction until |c' − 1| < 0.02, then the
 //! [11/12] Padé kernel (d48_log_constants.zig).
 
@@ -111,20 +111,3 @@ pub inline fn d48_fromD128(x: D128, sign: bool) D48 {
 /// exact rule beyond ln(1) and log10(10^k), so they don't run the boundary test:
 /// a result near a rounding boundary is rounded as is (the documented gap).
 pub const E_LOG_D48 = U320.fromDw0(10_000);
-
-fn isPowerOfTen(x: D128) bool {
-    var c = d.d128_u128(x).v;
-    while (c % 10 == 0) c /= 10;
-    return c == 1;
-}
-
-pub fn logImplFNZ_d48(x: D128, isLog10: bool, rounding: Round, ctxnull: ?*Context) D128 {
-    const r = d48_logMagnitude(d48_fromD128(x, false), isLog10);
-    // Exact: ln(1) = 0 and log10(10^k) = k. Everything else is inexact.
-    if (d48mod.d48_isZero(r) or (isLog10 and isPowerOfTen(x))) {
-        return decide.finalizeD48_ctxnull(r, rounding, ctxnull);
-    }
-    const result = decide.finalizeD48_ctxnull(r, rounding, ctxnull);
-    if (ctxnull) |c| return ctx_mod.ctxSignalInexact_ctxnull(c, result);
-    return result;
-}

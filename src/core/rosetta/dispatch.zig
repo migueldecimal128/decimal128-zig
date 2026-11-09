@@ -764,5 +764,5 @@ test "rosetta core gate (dectest+fptest+intel+native)" {
         std.debug.print("{d} vectors failed\n", .{out.failed});
         return error.RosettaFailures;
     }
-    try std.testing.expect(out.passed >= 50000);
+    try std.testing.expect(out.passed >= 87978);
 }

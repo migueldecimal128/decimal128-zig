@@ -78,22 +78,14 @@ test {
     _ = @import("core/d128_non_computational.zig");
     // Core wave C — DivPow10 dispatch
     _ = @import("core/div_pow10.zig");
-    // Core wave D — Context, D38, Finalize, D38Finalize (the rounding heart)
+    // Core wave D — Context, Finalize (the rounding heart)
     _ = @import("core/context.zig");
-    _ = @import("core/d38.zig");
-    _ = @import("core/d38_finalize.zig");
     _ = @import("core/finalize.zig");
-    // Core wave E — D38 arithmetic + U256Div/U256Sqrt
+    // Core wave E — U256Div/U256Sqrt
     _ = @import("primitive/u256_div.zig");
     _ = @import("primitive/div192_test.zig");
     _ = @import("core/u256_sqrt.zig");
-    _ = @import("core/d38_compare.zig");
-    _ = @import("core/d38_addsub.zig");
-    _ = @import("core/d38_div.zig");
-    _ = @import("core/d38_sqrt.zig");
-    _ = @import("core/d38_fma.zig");
-    _ = @import("core/d38_round_to_integral.zig");
-    // D48 (D48ZigWorkOrder.md) — beside D38 until the Phase 4 switch
+    // D48 — the transcendentals' 48-digit internal domain (D48ZigWorkOrder.md)
     _ = @import("primitive/u320.zig");
     _ = @import("primitive/u320_mul.zig");
     _ = @import("primitive/u320_pow10.zig");
@@ -115,6 +107,7 @@ test {
     _ = @import("core/d48_fma.zig");
     _ = @import("core/d48_round_to_integral.zig");
     _ = @import("core/d48_vectors_test.zig");
+    _ = @import("core/d48_n_edges_test.zig");
     _ = @import("core/d48_exp_constants.zig");
     _ = @import("core/d48_log_constants.zig");
     // Core wave F — D128 arithmetic + IEEE compare
@@ -143,8 +136,6 @@ test {
     _ = @import("core/d128_next_up_down.zig");
     _ = @import("core/d128_min_max.zig");
     // Core wave J — §9 transcendental math
-    _ = @import("core/d128_exp_constants.zig");
-    _ = @import("core/d128_log_constants.zig");
     _ = @import("core/d128_log.zig");
     _ = @import("core/d128_exp.zig");
     _ = @import("core/d128_pown.zig");

@@ -1,12 +1,18 @@
-//! IEEE 754-2019 §9.2 pown (integer power): left-to-right binary exponentiation
-//! in the 38-digit D38 domain with a single final round, plus exact fast paths
-//! for n in {0,1,2}, |x| in {1,10}, and the special classes.
+//! IEEE 754-2019 §9.2 pown(x, n): x raised to a signed integer power. Left-to-
+//! right binary exponentiation in the 48-digit D48 domain with a single final
+//! round (n >= 3 and n <= -2; n <= -2 first tries the exact 2^a / 5^b rule), exact
+//! fast paths for n in {0, ±1, 2} and |x| in {1, 10}, plus the special classes.
+//! Correctly rounded except in the documented 1-ulp gap for bases very close to
+//! 1 in directed modes (CrossPlatformArchitecture.md §12).
+//!
+//! n is i64 and every value of it is valid (D48ZigWorkOrder.md Z-8, Rust R-9):
+//! |n| is taken as u64 (`@abs`) and every product with n is formed in i128, so
+//! n = minInt(i64) follows the rules (overflow / full underflow / ±1) instead of
+//! overflowing. Swift traps there; this is a deliberate difference.
 
 const std = @import("std");
 const d = @import("d128.zig");
 const D128 = d.D128;
-const d38mod = @import("d38.zig");
-const D38 = d38mod.D38;
 const ctx_mod = @import("context.zig");
 const Context = ctx_mod.Context;
 const Round = @import("round.zig").Round;
@@ -16,9 +22,7 @@ const compare = @import("d128_arith_compare.zig");
 const divmod = @import("d128_arith_div.zig");
 const mul = @import("d128_arith_mul.zig");
 const tables = @import("../primitive/primitive_tables.zig");
-const clz_int_64 = @import("../primitive/tier0.zig").clz_int_64;
 const verify = @import("../verify.zig").verify;
-const wide_d48 = @import("build_options").wide_d48;
 const d48mod = @import("d48.zig");
 const logd48 = @import("d128_log_d48.zig");
 const d48div = @import("d48_div.zig");
@@ -62,37 +66,27 @@ fn tenPowN(sign: bool, n: i64, preferredQExp: i64, rounding: Round, ctxnull: ?*C
     return finalize.finalize_128_ctxnull(sign, preferredQExp, tables.pow10U128(coeffExp), residue.RESIDUE_EXACT, rounding, ctxnull);
 }
 
-fn pownFNZ_powGE3(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
-    verify(n >= 3, "");
-    if (comptime wide_d48) return pownFNZ_powGE3_d48(x, n, rounding, ctxnull);
-    const resultSign = d.d128_signFlag(x) and ((n & 1) != 0);
-    const m = d38mod.d38_fromSignQExp_64x64(d.d128_signFlag(x), d.d128_qExp(x), x.ubdLo64, d.d128_hi49(x));
-    var z = m;
-    var bit: i64 = @as(i64, 1) << @intCast(62 - clz_int_64(n));
-    while (bit != 0) {
-        z = d38mod.d38_square(z);
-        if ((n & bit) != 0) {
-            z = d38mod.d38_multiply(z, m);
-        }
-        if (d38mod.d38_qExp(z) > POWN_QEXP_OVER) {
-            return finalize.finalizeOverflow_ctxnull(resultSign, rounding, ctxnull);
-        }
-        if (d38mod.d38_qExp(z) < POWN_QEXP_UNDER) {
-            return finalize.finalizeUnderflowFullySwamped(resultSign, rounding, ctxnull);
-        }
-        bit = bit >> 1;
-    }
-    return finalize.finalize_128_ctxnull(d38mod.d38_signFlag(z), d38mod.d38_qExp(z), d38mod.d38_u128(z), residue.RESIDUE_EXACT, rounding, ctxnull);
+/// The ladder's first bit below |n|'s top bit (|n| >= 2), as u64.
+fn ladderStartBit(m: u64) u64 {
+    const top: u6 = @intCast(63 - @clz(m));
+    return if (top == 0) 0 else @as(u64, 1) << (top - 1);
 }
 
-/// The same ladder over D48 (D48ZigPrototypeWorkOrder.md Phase 3, `-Dwide=d48`).
-/// The guard bands keep their D38 values: they bound the ladder's qExp, and at
-/// 48 digits they still sit beyond overflow (sciExp > 6247) and full underflow.
-fn pownFNZ_powGE3_d48(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
+// Quantum-exponent guard band on the running D48 ladder value. D48 is a bare
+// finite carrier with no infinity, so the ladder guards qExp: a value with
+// qExp > OVER has magnitude >= 10^6200 and one with qExp < UNDER magnitude
+// < 10^-6203, both unrepresentable in decimal128, so clamping never drops a
+// representable result. The ladder magnitude is monotonic, so the first band
+// crossing is terminal.
+
+/// Left-to-right binary exponentiation for n >= 3 in the 48-digit D48 domain,
+/// rounded once into the result (the round-once discipline of pow).
+fn pownFNZ_powGE3(x: D128, n: u64, rounding: Round, ctxnull: ?*Context) D128 {
+    verify(n >= 3, "");
     const resultSign = d.d128_signFlag(x) and ((n & 1) != 0);
     const m = logd48.d48_fromD128(x, d.d128_signFlag(x));
     var z = m;
-    var bit: i64 = @as(i64, 1) << @intCast(62 - clz_int_64(n));
+    var bit = ladderStartBit(n);
     while (bit != 0) {
         z = d48mod.d48_square(z);
         if ((n & bit) != 0) {
@@ -119,12 +113,12 @@ const POW10_34: u128 = 10_000_000_000_000_000_000_000_000_000_000_000;
 /// True if x^n (n >= 3) has at most 34 significant digits, i.e. is exact in
 /// decimal128 before range limits: c'^n < 10^34 with c' the coefficient of x
 /// stripped of trailing zeros (c' not a multiple of 10, so neither is c'^n).
-fn pownPositiveExact(x: D128, n: i64) bool {
+fn pownPositiveExact(x: D128, n: u64) bool {
     var c: u128 = d.d128_u128(x).v;
     while (c % 10 == 0) c /= 10;
     if (c == 1) return true;
     var p: u128 = 1;
-    var i: i64 = 0;
+    var i: u64 = 0;
     while (i < n) : (i += 1) { // c >= 2: at most 113 rounds before p >= 10^34
         const t = @mulWithOverflow(p, c);
         if ((t[1] != 0) or (t[0] >= POW10_34)) return false;
@@ -149,11 +143,12 @@ fn saturate(v: i128) i64 {
 }
 
 /// Exact 1/x^m (m >= 2) when it exists in decimal128, else null
-/// (D48ZigPrototypeWorkOrder.md Phase 6b). Strip x's trailing zeros: x = c'·10^e.
+/// Strip x's trailing zeros: x = c'·10^e.
 /// 1/x^m is a terminating decimal iff c' = 2^a or 5^b (or 1), and fits 34 digits
 /// iff a·m <= 48 (5^48 < 10^34) or b·m <= 112 (2^112 < 10^34). The result takes
-/// the exponent closest to the preferred n·Q(x).
-fn pownNegativeExact(x: D128, m: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
+/// the exponent closest to the preferred n·Q(x). m is |n| as u64 and every
+/// product with it is i128 (Z-8).
+fn pownNegativeExact(x: D128, m: u64, rounding: Round, ctxnull: ?*Context) ?D128 {
     const c: u128 = d.d128_u128(x).v;
     const p2: u7 = @intCast(@ctz(c));
     const odd = c >> p2;
@@ -172,32 +167,32 @@ fn pownNegativeExact(x: D128, m: i64, rounding: Round, ctxnull: ?*Context) ?D128
     const a = @as(i64, p2) - t; // power of two left after stripping tens
     const b = q5 - t; // power of five left (a and b are not both > 0)
     const e: i128 = @as(i128, d.d128_qExp(x)) + t;
+    const mi: i128 = m;
     var coeff: u128 = 1;
     var k: i128 = 0; // 1/x^m = coeff · 10^(−k − e·m)
     if (a > 0) {
-        if (a * m > 48) return null;
-        coeff = POW5_U128[@intCast(a * m)];
-        k = a * m;
+        if (a * mi > 48) return null;
+        coeff = POW5_U128[@intCast(a * mi)];
+        k = a * mi;
     } else if (b > 0) {
-        if (b * m > 112) return null;
-        coeff = @as(u128, 1) << @intCast(b * m);
-        k = b * m;
+        if (b * mi > 112) return null;
+        coeff = @as(u128, 1) << @intCast(b * mi);
+        k = b * mi;
     }
     const sign = d.d128_signFlag(x) and ((m & 1) != 0);
-    return decide.d48_exactWithPreferred(sign, U128{ .v = coeff }, saturate(-k - e * m), saturate(-@as(i128, m) * d.d128_qExp(x)), rounding, ctxnull);
+    return decide.d48_exactWithPreferred(sign, U128{ .v = coeff }, saturate(-k - e * mi), saturate(-mi * d.d128_qExp(x)), rounding, ctxnull);
 }
 
-/// pown for n <= −2 over D48 (D48ZigPrototypeWorkOrder.md Phase 4): ladder on |n|,
-/// one D48 divide 1/z, one final rounding. The guard bands are inverted: a huge z
-/// means 1/z fully underflows, a tiny z means 1/z overflows.
-fn pownFNZ_negative_d48(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
-    verify(n <= -2, "");
-    const absPow = -n;
+/// pown for n <= −2 over D48, absPow = |n| as u64: ladder on |n|, one D48
+/// divide 1/z, one final rounding. The guard bands are inverted: a huge z means
+/// 1/z fully underflows, a tiny z means 1/z overflows.
+fn pownFNZ_negative_d48(x: D128, absPow: u64, rounding: Round, ctxnull: ?*Context) D128 {
+    verify(absPow >= 2, "");
     if (pownNegativeExact(x, absPow, rounding, ctxnull)) |exact| return exact;
     const resultSign = d.d128_signFlag(x) and ((absPow & 1) != 0);
     const m = logd48.d48_fromD128(x, d.d128_signFlag(x));
     var z = m;
-    var bit: i64 = @as(i64, 1) << @intCast(62 - clz_int_64(absPow));
+    var bit = ladderStartBit(absPow);
     while (bit != 0) {
         z = d48mod.d48_square(z);
         if ((absPow & bit) != 0) {
@@ -222,19 +217,18 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
 
     const negative = d.d128_signFlag(x) and ((n & 1) != 0);
 
-    // |x| == 1: ±1 carrying the preferred exponent n·Q(x), clamped to [−33, 0].
+    // |x| == 1: ±1 carrying the preferred exponent n·Q(x), clamped to [−33, 0]
+    // (the product in i128: n may be minInt(i64)).
     if (compare.cmpMagFnzFnz(x, d.d128_fromInt64(1)) == 0) {
-        const prod = n * d.d128_qExp(x);
-        var clamped: i64 = if (prod < 0) prod else 0;
-        if (clamped < -33) clamped = -33;
-        return oneWithQExp(negative, clamped);
+        const prod: i128 = @as(i128, n) * d.d128_qExp(x);
+        return oneWithQExp(negative, @intCast(std.math.clamp(prod, -33, 0)));
     }
 
     // |x| == 10: an exact power of ten.
     if (compare.cmpMagFnzFnz(x, d.d128_fromInt64(10)) == 0) {
         if (n > 6144) return finalize.finalizeOverflow_ctxnull(negative, rounding, ctxnull);
         if (n < -6176) return finalize.finalizeUnderflowFullySwamped(negative, rounding, ctxnull);
-        const preferredQExpLong = n * d.d128_qExp(x);
+        const preferredQExpLong = n * d.d128_qExp(x); // |n| <= 6176 here
         var minPreferredQExp = n - 33;
         if (minPreferredQExp < -32) minPreferredQExp = -32;
         if (minPreferredQExp > 0) minPreferredQExp = 0;
@@ -242,23 +236,16 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
         return tenPowN(negative, n, preferredQExp, rounding, ctxnull);
     }
 
-    if (n < 0) {
-        // D48 (Phase 4): |x|^|n| and the reciprocal in D48, rounded once. n = −1 is a
-        // single correctly rounded divide already, so it keeps the D128 path below.
-        if (comptime wide_d48) {
-            if (n != -1) return pownFNZ_negative_d48(x, n, rounding, ctxnull);
-        }
-        const absPow = -n;
-        const estimatedResultExp = d.d128_sciExp(x) * absPow;
-        if (estimatedResultExp < 6100) {
-            const raised = pownFNZ(x, absPow, rounding, ctxnull);
-            return divmod.d128_divide_rnd_ctxnull(d.d128_fromInt64(1), raised, rounding, ctxnull);
-        }
-        const reciprocal = divmod.d128_divide_rnd_ctxnull(d.d128_fromInt64(1), x, rounding, ctxnull);
-        return pownFNZ(reciprocal, absPow, rounding, ctxnull);
+    // n <= -2: |x|^|n| and the reciprocal in D48, rounded once
+    // (pownFNZ_negative_d48). n = -1 is a single correctly rounded divide, so it
+    // keeps the D128 path below.
+    if (n < -1) {
+        return pownFNZ_negative_d48(x, @abs(n), rounding, ctxnull);
     }
-
-    return pownFNZ_powGE3(x, n, rounding, ctxnull);
+    if (n < 0) {
+        return divmod.d128_divide_rnd_ctxnull(d.d128_fromInt64(1), x, rounding, ctxnull);
+    }
+    return pownFNZ_powGE3(x, @intCast(n), rounding, ctxnull);
 }
 
 pub fn d128_pown_rnd_ctxnull(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {

@@ -1,8 +1,8 @@
-//! Transcendental microbenchmark (D48ZigPrototypeWorkOrder.md Phase 6): ns/op for
-//! exp / exp10 / ln / log10 / pow / pown (n > 0 and n < 0) on a pool of 64 inputs
-//! per op taken from widesweep_inputs.txt, ties-to-even. Build once per domain:
-//!   zig build transcendental -Doptimize=ReleaseFast -Dwide=d38
-//!   zig build transcendental -Doptimize=ReleaseFast -Dwide=d48
+//! Transcendental microbenchmark (D48ZigWorkOrder.md Z-12): ns/op for exp / exp10 /
+//! ln / log10 / pow / pown (n > 0 and n < 0) on the shared pools in
+//! resources/d48/bench_pool.txt (64 inputs per op, the same inputs every port
+//! measures), ties-to-even:
+//!   zig build transcendental -Doptimize=ReleaseFast
 //! Each measurement cycles the whole pool (so branch history is realistic), takes
 //! ~30 ms, and reports the min over reps.
 
@@ -11,7 +11,7 @@ const dec = @import("decimal128");
 const D = dec.Decimal128;
 const Rounding = dec.Rounding;
 
-const INPUTS = @embedFile("widesweep_inputs.txt");
+const POOL_PATH = "resources/d48/bench_pool.txt";
 const POOL = 64;
 const reps = 7;
 
@@ -25,40 +25,29 @@ fn nowNs() u64 {
     return @as(u64, @intCast(ts.sec)) * 1_000_000_000 + @as(u64, @intCast(ts.nsec));
 }
 
-fn source(op: Op) []const u8 {
-    return switch (op) {
-        .exp => "exp",
-        .exp10 => "exp10",
-        .ln => "ln",
-        .log10 => "log10",
-        .pow => "pow",
-        .pown_pos, .pown_neg => "pown",
-    };
-}
-
-fn loadPool(op: Op, pool: *[POOL]Arg) void {
-    var lines = std.mem.splitScalar(u8, INPUTS, '\n');
+/// The op's 64 lines from bench_pool.txt: `op x [y|n]` (pown_neg's n is negative).
+fn loadPool(text: []const u8, op: Op, pool: *[POOL]Arg) void {
+    var lines = std.mem.splitScalar(u8, text, '\n');
     var count: usize = 0;
     while (lines.next()) |line| {
-        if (count == POOL) break;
-        var it = std.mem.tokenizeScalar(u8, line, ' ');
+        if ((line.len == 0) or (line[0] == '#')) continue;
+        var it = std.mem.tokenizeAny(u8, line, " \r");
         const name = it.next() orelse continue;
-        if (!std.mem.eql(u8, name, source(op))) continue;
-        _ = it.next(); // mode: the bench always uses ties-to-even
+        if (!std.mem.eql(u8, name, @tagName(op))) continue;
+        if (count == POOL) @panic("bench_pool.txt: more than 64 lines for an op");
         const x = D.parse(it.next().?).?;
         var a = Arg{ .x = x, .y = x, .n = 0 };
         if (it.next()) |arg| {
             if (op == .pow) {
                 a.y = D.parse(arg).?;
             } else {
-                const n = std.fmt.parseInt(i64, arg, 10) catch unreachable;
-                a.n = if (op == .pown_neg) -n else n;
+                a.n = std.fmt.parseInt(i64, arg, 10) catch unreachable;
             }
         }
         pool[count] = a;
         count += 1;
     }
-    std.debug.assert(count == POOL);
+    if (count != POOL) @panic("bench_pool.txt: fewer than 64 lines for an op");
 }
 
 inline fn apply(op: Op, a: Arg) D {
@@ -87,9 +76,9 @@ fn pass(op: Op, pool: *[POOL]Arg, passes: u64) u64 {
     return nowNs() - t0;
 }
 
-fn ns(op: Op) f64 {
+fn ns(text: []const u8, op: Op) f64 {
     var pool: [POOL]Arg = undefined;
-    loadPool(op, &pool);
+    loadPool(text, op, &pool);
     var passes: u64 = 1;
     while (pass(op, &pool, passes) < 2_000_000) passes *= 2;
     const per_pass = @as(f64, @floatFromInt(pass(op, &pool, passes))) / @as(f64, @floatFromInt(passes));
@@ -104,9 +93,10 @@ fn ns(op: Op) f64 {
     return best;
 }
 
-pub fn main() void {
+pub fn main(init: std.process.Init) !void {
+    const text = try std.Io.Dir.cwd().readFileAlloc(init.io, POOL_PATH, init.arena.allocator(), .limited(1024 * 1024));
     std.debug.print("op        ns/op\n", .{});
     inline for (@typeInfo(Op).@"enum".fields) |f| {
-        std.debug.print("{s:9} {d:8.1}\n", .{ f.name, ns(@enumFromInt(f.value)) });
+        std.debug.print("{s:9} {d:8.1}\n", .{ f.name, ns(text, @enumFromInt(f.value)) });
     }
 }

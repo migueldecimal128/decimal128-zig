@@ -1,26 +1,25 @@
-//! pow(x, y) = exp10(y·log10(x)), full 38-digit precision through the product so
-//! the result is rounded exactly once. Integer exponents route to pown; the
-//! special classes and the GDAS preferred exponent match the Swift reference.
+//! IEEE 754-2019 §9.2 pow(x, y): x raised to a decimal power. Integer exponents
+//! delegate to d128_pown; the finite-nonzero transcendental core computes
+//! x^y = exp10(y · log10(x)) entirely in the 48-digit D48 intermediate (a single
+//! final round), with an integer exactness test for results that are exact
+//! decimals, then applies the GDAS preferred exponent ⌊y·Q(x)⌋. Correctly rounded
+//! except in the documented 1-ulp gap for results very close to 1 in directed
+//! modes (CrossPlatformArchitecture.md §12).
 
 const std = @import("std");
 const d = @import("d128.zig");
 const D128 = d.D128;
-const d38mod = @import("d38.zig");
-const D38 = d38mod.D38;
 const ctx_mod = @import("context.zig");
 const Context = ctx_mod.Context;
 const Round = @import("round.zig").Round;
 const residue = @import("../primitive/residue.zig");
 const compare = @import("d128_arith_compare.zig");
-const exp = @import("d128_exp.zig");
-const log = @import("d128_log.zig");
 const pown = @import("d128_pown.zig");
 const strip = @import("d128_strip_trailing_zeros.zig");
 const toint = @import("d128_to_integral.zig");
-const d38round = @import("d38_round_to_integral.zig");
+const d48round = @import("d48_round_to_integral.zig");
 const div_pow10 = @import("div_pow10.zig");
 const mulPow10_128_128 = @import("../primitive/mul_pow10.zig").mulPow10_128_128;
-const wide_d48 = @import("build_options").wide_d48;
 const d48mod = @import("d48.zig");
 const logd48 = @import("d128_log_d48.zig");
 const expd48 = @import("d128_exp_d48.zig");
@@ -91,13 +90,14 @@ fn applyPreferredScale(x: D128, preferredQExp: i64) D128 {
     return strip.d128_stripTrailingZeros(x, -qDelta);
 }
 
-fn powPreferredQExp(x: D128, y: D128, yd: D38) i64 {
+fn powPreferredQExp(x: D128, y: D128) i64 {
     const qX = d.d128_qExp(x);
     if (qX == 0) return 0;
     if (d.d128_sciExp(y) >= 5) return if (d.d128_signFlag(y)) Q_TINY else Q_MAX;
-    const prod = d38mod.d38_multiply(yd, d38mod.d38_fromInt32(qX));
-    const floored = d38round.d38_roundToIntegralTowardNegative(prod);
-    var l = d38round.d38_toLongOrMin(floored);
+    // y·Q(x) is exact in D48 (34 + 5 digits).
+    const prod = d48mod.d48_multiply(logd48.d48_fromD128(y, d.d128_signFlag(y)), d48mod.d48_fromInt32(qX));
+    const floored = d48round.d48_roundToIntegralTowardNegative(prod);
+    var l = d48round.d48_toLongOrMin(floored);
     if (l > Q_MAX) l = Q_MAX;
     if (l < Q_TINY) l = Q_TINY;
     return l;
@@ -215,21 +215,11 @@ fn powFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (d.d128_signFlag(x)) {
         return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .POWER_OF_NEG_BASE_NON_INTEGER_EXPONENT);
     }
-    const xd = d38mod.d38_fromSignQExp_64x64(false, d.d128_qExp(x), x.ubdLo64, d.d128_hi49(x));
-    const yd = d38mod.d38_fromSignQExp_64x64(d.d128_signFlag(y), d.d128_qExp(y), y.ubdLo64, d.d128_hi49(y));
-
-    // The preferred exponent (powPreferredQExp) stays on D38: y·Q(x) is exact there.
-    if (comptime wide_d48) {
-        const preferred = powPreferredQExp(x, y, yd);
-        const result = powFromD48(x, y, preferred, rounding, ctxnull);
-        return if (d.d128_isFNZ(result)) applyPreferredScale(result, preferred) else result;
-    }
-    const log10X = log.d38_logMagnitude(xd, true);
-    const yLog10X = d38mod.d38_multiply(yd, log10X);
-    const result = exp.d128_exp10_from_d38(yLog10X, rounding, ctxnull);
-
+    // GDAS preferred exponent ⌊y·Q(x)⌋ (applied to a finite-nonzero result).
+    const preferred = powPreferredQExp(x, y);
+    const result = powFromD48(x, y, preferred, rounding, ctxnull);
     if (d.d128_isFNZ(result)) {
-        return applyPreferredScale(result, powPreferredQExp(x, y, yd));
+        return applyPreferredScale(result, preferred);
     }
     return result;
 }

@@ -1,14 +1,12 @@
 //! decimal128 string parser: finite decimals (with `.`, exponent, `_`
 //! separators), Infinity, and (s/q)NaN with payload. Byte-cursor over a slice;
 //! reads past the end return 0. Accumulators are u64 (a 19-digit chunk fits u64
-//! exactly), so no signed-overflow concern. Also hosts d38_parse.
+//! exactly), so no signed-overflow concern. Also hosts d48_parse.
 
 const std = @import("std");
 const a = @import("d128_constants.zig");
 const d = @import("d128.zig");
 const D128 = d.D128;
-const d38mod = @import("d38.zig");
-const D38 = d38mod.D38;
 const d48mod = @import("d48.zig");
 const D48 = d48mod.D48;
 const ctx_mod = @import("context.zig");
@@ -334,26 +332,10 @@ pub fn d128_parseOrNaN(s: []const u8) D128 {
     return d.D128_QNAN0;
 }
 
-// MARK: - D38 parse (exact <= 38-digit coefficient form)
-
-pub fn d38_parse(s: []const u8) D38 {
-    var txt = Txt{ .s = s, .i = 0 };
-    var ch = txt.nextChar();
-    const sign = ch == a.ascii_minus;
-    if ((ch == a.ascii_plus) or (ch == a.ascii_minus)) {
-        ch = txt.nextChar();
-    }
-    const r = parseFiniteValueText(sign, ch, &txt, 38);
-    if ((r.status == .SUCCESS) and (r.res == residue.RESIDUE_EXACT)) {
-        return d38mod.d38_fromSignQExp_64x64(r.sign, r.qExp, r.coeff.dw0(), r.coeff.dw1());
-    }
-    impossible("D38 parse error");
-}
-
 // MARK: - D48 parse (exact <= 48-digit coefficient form)
 
 /// Exact `[+-]digits[.digits][(e|E)[+-]digits]` with at most 48 significant
-/// digits. D38's parser builds a U128 coefficient, which cannot hold 48 digits,
+/// digits. The D128 parser builds a U128 coefficient, which cannot hold 48 digits,
 /// so D48 has its own: used for constants and tests only (D48 work order).
 pub fn d48_parse(s: []const u8) D48 {
     var i: usize = 0;
@@ -450,12 +432,6 @@ test "parse failures yield NaN" {
     var out: D128 = undefined;
     try expect(!d128_parse("xyz", &out));
     try expect(d128_parse("42", &out) and eq(out, false, 0, 42));
-}
-
-test "d38 parse exact" {
-    const x = d38_parse("3.14");
-    try expectEqual(@as(u128, 314), d38mod.d38_u128(x).v);
-    try expectEqual(@as(i64, -2), d38mod.d38_qExp(x));
 }
 
 test "d48 parse exact" {

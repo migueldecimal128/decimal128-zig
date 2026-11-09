@@ -1,5 +1,5 @@
 //! exp / exp10 over the 48-digit D48 domain (D48ZigWorkOrder.md Phase 3; Swift
-//! D128ExpD48.swift). Line-for-line the D38 kernels in d128_exp.zig: range
+//! D128ExpD48.swift). Line-for-line the former D38 kernels: range
 //! reduction, then exp(r) = exp(r/8)^8 via the [12/12] Padé kernel
 //! (d48_exp_constants.zig) and three squarings. exp's reduction uses ln10 at 90
 //! digits in U320.

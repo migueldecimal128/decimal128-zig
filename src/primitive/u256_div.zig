@@ -1,6 +1,6 @@
 //! 256-bit division dispatch: fast paths for narrow divisors / narrow dividends,
 //! otherwise Möller–Granlund reciprocal division (U256DivMG). The divider behind
-//! D128 divide (u256DivResidue_128) and the sqrt/D38 wide-quotient consumers.
+//! D128 divide (u256DivResidue_128) and the sqrt wide-quotient consumer.
 
 const std = @import("std");
 const U128 = @import("u128.zig").U128;
@@ -38,7 +38,7 @@ pub fn u256DivRem_128(x: U256, y: U128) Quot128Rem128 {
     // The D128 divide path (quotient <= 128 bits by contract) routes a one-word
     // divisor through the 192/64 primitive (D54) and its class-N case
     // (x > 2^128, y > 2^64) through the branch-light 2-step M&G divide;
-    // sqrt/D38 reach the wide-quotient loop via u256DivRem128 directly.
+    // sqrt reaches the wide-quotient loop via u256DivRem128 directly.
     if (y.dw1() == 0) {
         // The 128-bit quotient bound means x.dw3 == 0 and x.dw2 <u y, so two
         // chained 128/64 steps suffice.

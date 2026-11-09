@@ -1,4 +1,4 @@
-//! D48 gap-line identity (D48ZigWorkOrder.md Phase 0b; Swift TestD48GapLines,
+//! D48 gap-line identity (D48ZigWorkOrder.md Phase 0b / 4; Swift TestD48GapLines,
 //! C test_d48_gap_lines, Rust d48_gap_lines.rs). The D48 files in
 //! resources/rosetta/native comment out each line the D48 configuration doesn't
 //! get right, recording the reference D48 answer:
@@ -6,10 +6,9 @@
 //!   // pow-cohort: ...   // compound-1+x: ...   (punchlist bugs, same note shape)
 //! Zig must give exactly the recorded D48 answer on every such line (bitwise:
 //! value and cohort). A difference, including a line Zig now gets right, is a
-//! bug in one of the ports. Runs only with `-Dwide=d48` until the D48 switch.
+//! bug in one of the ports.
 
 const std = @import("std");
-const wide_d48 = @import("build_options").wide_d48;
 const Round = @import("../round.zig").Round;
 const d = @import("../d128.zig");
 const D128 = d.D128;
@@ -105,7 +104,6 @@ fn checkFile(a: std.mem.Allocator, io: std.Io, file: []const u8) FileResult {
 }
 
 test "d48 gap lines: every recorded D48 answer matches" {
-    if (comptime !wide_d48) return error.SkipZigTest;
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const a = arena.allocator();

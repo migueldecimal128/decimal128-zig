@@ -1,5 +1,13 @@
-//! rootn(x, n) = x^(1/n). Power-of-two |n| via repeated sqrt; otherwise
-//! |x|^(1/n) through pow, with the sign restored for odd n.
+//! IEEE 754-2019 §9.2 rootn(x, n) = x^(1/n) for integer n != 0. When |n| is a
+//! power of two, take sqrt repeatedly (then the reciprocal for n < 0): in D48
+//! with one final round when that is two or more steps, as single D128
+//! operations for n = 2 and n = ±1. Otherwise |x|^(1/n) via pow, restoring the
+//! sign for odd n. Correctly rounded except in the documented 1-ulp gap near 1 in
+//! directed modes (CrossPlatformArchitecture.md §12).
+//!
+//! n is i64 and every value of it is valid (D48ZigWorkOrder.md Z-8, Rust R-9):
+//! |n| is u64, so n = minInt(i64) gives shifts = 63, and rootnExact's exponent
+//! arithmetic (q·2^shifts) is i128.
 
 const std = @import("std");
 const d = @import("d128.zig");
@@ -12,9 +20,7 @@ const nc = @import("d128_non_computational.zig");
 const divmod = @import("d128_arith_div.zig");
 const sqrtmod = @import("d128_sqrt.zig");
 const pow = @import("d128_pow.zig");
-const tier0 = @import("../primitive/tier0.zig");
 const verify = @import("../verify.zig").verify;
-const wide_d48 = @import("build_options").wide_d48;
 const d48mod = @import("d48.zig");
 const d48div = @import("d48_div.zig");
 const d48sqrt = @import("d48_sqrt.zig");
@@ -23,7 +29,7 @@ const decide = @import("d48_decide.zig");
 const U128 = @import("../primitive/u128.zig").U128;
 const U320 = @import("../primitive/u320.zig").U320;
 
-/// x^(±1/2^shifts) for x > 0 over D48, rounded once (Phase 4). The boundary test
+/// x^(±1/2^shifts) for x > 0 over D48, rounded once. The boundary test
 /// gates the exactness check (rootnExact); a result it doesn't decide is rounded
 /// as is, and is inexact. Error bound: each sqrt halves the error so far and adds ½ ulp
 /// (< 1 ulp in total), 1/z adds ½: under 1.5 units; 40 leaves wide slack.
@@ -83,18 +89,17 @@ fn rootnExact(x: D128, shifts: i64, invert: bool, candidate: D128, rounding: Rou
 }
 
 fn rootnFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
-    const nAbs: i64 = if (n < 0) -n else n;
+    // |n| as an unsigned magnitude (defined for minInt(i64)).
+    const nAbs: u64 = @abs(n);
 
-    if (tier0.popcount_int_64(nAbs) == 1) {
+    if (@popCount(nAbs) == 1) {
         // |n| a power of two: sqrt applied `shifts` times.
-        const shifts = tier0.ctz_int_64(nAbs);
-        // D48 (Phase 4): when the D128 path below would round more than once
-        // (two or more sqrt steps, or a sqrt followed by 1/z), run the whole chain
-        // in D48 and round once. n = 2 and n = ±1 stay single D128 operations.
-        if (comptime wide_d48) {
-            const steps = shifts + @intFromBool(n < 0);
-            if (steps >= 2) return rootnChain_d48(x, shifts, n < 0, rounding, ctxnull);
-        }
+        const shifts: i64 = @ctz(nAbs);
+        // When the D128 path below would round more than once (two or more sqrt
+        // steps, or a sqrt followed by 1/z), run the whole chain in D48 and round
+        // once. n = 2 and n = ±1 stay single D128 operations.
+        const steps = shifts + @intFromBool(n < 0);
+        if (steps >= 2) return rootnChain_d48(x, shifts, n < 0, rounding, ctxnull);
         var z = x;
         var i: i64 = 0;
         while (i < shifts) : (i += 1) {

@@ -844,5 +844,5 @@ test "rosetta wrapper gate (public API: dectest+fptest+intel)" {
         std.debug.print("{d} vectors failed\n", .{out.failed});
         return error.RosettaWrapperFailures;
     }
-    try std.testing.expect(out.passed >= 40000);
+    try std.testing.expect(out.passed >= 83131);
 }

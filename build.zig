@@ -9,11 +9,6 @@ pub fn build(b: *std.Build) void {
     const verify_enabled = b.option(bool, "verify", "Arm verify() assertions") orelse false;
     const build_options = b.addOptions();
     build_options.addOption(bool, "verify", verify_enabled);
-    // `-Dwide=d48` routes exp/exp10/ln/log10/pow/pown through the 48-digit D48
-    // domain instead of D38 (D48ZigPrototypeWorkOrder.md D-1). Default d38.
-    const Wide = enum { d38, d48 };
-    const wide = b.option(Wide, "wide", "Internal extended-precision domain for the transcendentals (d38|d48)") orelse .d38;
-    build_options.addOption(bool, "wide_d48", wide == .d48);
 
     // The public library module: root re-exports only the wrapper (D-Z1).
     const mod = b.addModule("decimal128", .{
@@ -59,8 +54,8 @@ pub fn build(b: *std.Build) void {
     const swept_step = b.step("swept", "Run the swept microbenchmark");
     swept_step.dependOn(&run_swept.step);
 
-    // D38-vs-D48 differential sweep (D48ZigPrototypeWorkOrder.md Phase 3): run
-    // once per `-Dwide` value and diff with workorder/d48-prototype/widesweep.py.
+    // D48 sweep (D48ZigWorkOrder.md Z-12): the engine widesweep.py gen-rosetta
+    // reads to regenerate the transc Rosetta files.
     const widesweep_mod = b.createModule(.{
         .root_source_file = b.path("bench/widesweep.zig"),
         .target = target,
@@ -73,11 +68,11 @@ pub fn build(b: *std.Build) void {
     widesweep_mod.addOptions("sweep_options", sweep_options);
     const widesweep_exe = b.addExecutable(.{ .name = "widesweep", .root_module = widesweep_mod });
     const run_widesweep = b.addRunArtifact(widesweep_exe);
-    const widesweep_step = b.step("widesweep", "D38-vs-D48 differential sweep (prints to stderr)");
+    const widesweep_step = b.step("widesweep", "D48 transcendental sweep (prints to stderr)");
     widesweep_step.dependOn(&run_widesweep.step);
 
-    // Transcendental ns/op, D38 vs D48 (D48ZigPrototypeWorkOrder.md Phase 6).
-    // `zig build transcendental -Doptimize=ReleaseFast -Dwide=d38|d48`.
+    // Transcendental ns/op on resources/d48/bench_pool.txt (D48ZigWorkOrder.md Z-12).
+    // `zig build transcendental -Doptimize=ReleaseFast`.
     const trans_mod = b.createModule(.{
         .root_source_file = b.path("bench/transcendental.zig"),
         .target = target,
@@ -87,20 +82,6 @@ pub fn build(b: *std.Build) void {
     trans_mod.link_libc = true; // clock_gettime
     const trans_exe = b.addExecutable(.{ .name = "transcendental", .root_module = trans_mod });
     const run_trans = b.addRunArtifact(trans_exe);
-    const trans_step = b.step("transcendental", "Transcendental ns/op (D38 vs D48 via -Dwide)");
+    const trans_step = b.step("transcendental", "Transcendental ns/op on the shared D48 bench pools");
     trans_step.dependOn(&run_trans.step);
-
-    // D48 kernel vs native operator, isolated (Phase 6). Rooted in src/ to reach
-    // the primitives. `zig build d48kernels -Doptimize=ReleaseFast`.
-    const kern_mod = b.createModule(.{
-        .root_source_file = b.path("src/d48_kernel_bench.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    kern_mod.addOptions("build_options", build_options);
-    kern_mod.link_libc = true; // clock_gettime
-    const kern_exe = b.addExecutable(.{ .name = "d48kernels", .root_module = kern_mod });
-    const run_kern = b.addRunArtifact(kern_exe);
-    const kern_step = b.step("d48kernels", "D48 Phase 6 kernels vs native u320 operators");
-    kern_step.dependOn(&run_kern.step);
 }

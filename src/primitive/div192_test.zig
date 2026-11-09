@@ -1,7 +1,7 @@
 //! divRem_q128r64_192x64 (PrimitiveLayer.md D54) against a native-u256 oracle,
 //! and the one-word-divisor branch of u256DivRem_128 / u256DivResidue_128
 //! against the old full-quotient path (u256DivRem128 + 128-bit residue) that
-//! sqrt/D38 keep.
+//! sqrt keeps.
 
 const std = @import("std");
 const U128 = @import("u128.zig").U128;
