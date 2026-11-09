@@ -24,6 +24,8 @@ const wide_d48 = @import("build_options").wide_d48;
 const d48mod = @import("d48.zig");
 const logd48 = @import("d128_log_d48.zig");
 const expd48 = @import("d128_exp_d48.zig");
+const decide = @import("d48_decide.zig");
+const n320 = @import("../primitive/u320_native.zig");
 
 const Q_MAX: i64 = 6111;
 const Q_TINY: i64 = -6176;
@@ -98,6 +100,113 @@ fn powPreferredQExp(x: D128, y: D128, yd: D38) i64 {
     return l;
 }
 
+/// x^y when it is exactly a decimal128 value (D48ZigPrototypeWorkOrder.md §6.7),
+/// for x > 0 and y not an integer; null otherwise. Write y = m/n in lowest terms
+/// (n = 2^a2·5^a5 >= 2) and x = 2^A·5^B·w with w coprime to 10. x^y is a finite
+/// decimal iff n | A, n | B and w = r^n; then x^y = 2^(A·m/n)·5^(B·m/n)·r^m. For
+/// w > 1, r >= 3 and r^m < 10^34 bound n and m by 71, and m must be positive (a
+/// negative power of r doesn't terminate). Integer operations only; the result
+/// takes the exponent closest to `preferred` (pow's preferred exponent).
+fn powExact(x: D128, y: D128, preferred: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
+    // y = ±cy·10^−k with cy free of trailing zeros, then reduced to m/n.
+    var cy: u128 = d.d128_u128(y).v;
+    var qy: i64 = d.d128_qExp(y);
+    while (cy % 10 == 0) {
+        cy /= 10;
+        qy += 1;
+    }
+    if (qy >= 0) return null; // an integer y never reaches this path
+    const k = -qy;
+    var t2: i64 = 0;
+    while ((t2 < k) and ((cy & 1) == 0)) : (t2 += 1) cy >>= 1;
+    var t5: i64 = 0;
+    while ((t5 < k) and (cy % 5 == 0)) : (t5 += 1) cy /= 5;
+    const m: u128 = cy;
+    const a2 = k - t2;
+    const a5 = k - t5;
+    // |A|, |B| < 2^14: a larger n divides them only when x = 1 (decided elsewhere).
+    if ((a2 > 20) or (a5 > 10)) return null;
+    const n: i64 = (@as(i64, 1) << @intCast(a2)) * std.math.pow(i64, 5, a5);
+
+    // x = 2^A·5^B·w.
+    var cx: u128 = d.d128_u128(x).v;
+    const p2: i64 = @ctz(cx);
+    cx >>= @intCast(p2);
+    var p5: i64 = 0;
+    while (cx % 5 == 0) : (p5 += 1) cx /= 5;
+    const A = p2 + d.d128_qExp(x);
+    const B = p5 + d.d128_qExp(x);
+    if ((@rem(A, n) != 0) or (@rem(B, n) != 0)) return null;
+
+    // r^m, with w = r^n checked one root at a time (each step must be exact).
+    var rm: u128 = 1;
+    if (cx != 1) {
+        if ((n > 71) or d.d128_signFlag(y) or (m > 71)) return null;
+        var r = cx;
+        var j: i64 = 0;
+        while (j < a5) : (j += 1) r = iroot5(r) orelse return null;
+        j = 0;
+        while (j < a2) : (j += 1) {
+            const sq: u128 = std.math.sqrt(r);
+            if (sq * sq != r) return null;
+            r = sq;
+        }
+        var i: u128 = 0;
+        while (i < m) : (i += 1) {
+            const t = @mulWithOverflow(rm, r);
+            if ((t[1] != 0) or (t[0] >= POW10_34)) return null;
+            rm = t[0];
+        }
+    }
+
+    // x^y = 2^ap·5^bp·r^m = coeff·10^min(ap, bp).
+    const mMag: i128 = @intCast(m); // m < 10^34 < 2^127
+    const mS: i128 = if (d.d128_signFlag(y)) -mMag else mMag;
+    const ap: i128 = @divExact(A, n) * mS;
+    const bp: i128 = @divExact(B, n) * mS;
+    const dd = ap - bp;
+    if ((dd > 112) or (dd < -48)) return null; // 2^dd or 5^−dd alone is over 34 digits
+    const e = @min(ap, bp);
+    if ((e < -6176 - 40) or (e > 6144 + 40)) return null; // fully out of range: the D48 path decides
+    const f: u128 = if (dd >= 0) @as(u128, 1) << @intCast(dd) else std.math.pow(u128, 5, @intCast(-dd));
+    const t = @mulWithOverflow(rm, f);
+    if ((t[1] != 0) or (t[0] >= POW10_34)) return null;
+    return decide.exactWithPreferred(false, t[0], @intCast(e), preferred, rounding, ctxnull);
+}
+
+const POW10_34: u128 = 10_000_000_000_000_000_000_000_000_000_000_000;
+
+/// The exact integer fifth root of v, or null.
+fn iroot5(v: u128) ?u128 {
+    if (v >= POW10_34) return null; // r^5 < 10^34 keeps r below 7·10^6
+    const est: u128 = @intFromFloat(@round(std.math.pow(f64, @floatFromInt(v), 0.2)));
+    var r: u128 = if (est > 0) est - 1 else 0;
+    while (r <= est + 1) : (r += 1) {
+        if (r * r * r * r * r == v) return r;
+    }
+    return null;
+}
+
+/// pow(x, y) = 10^u, u = y·log10(x), over D48 (Phase 3), rounded once. The D48
+/// bound grows with |u|: log10(x)'s relative error ~E_LOG_D48 units becomes an
+/// absolute error |u|·1e−44 in u, a relative error ≈ 2.3·|u|·1e−44 of 10^u:
+/// < 1000·|u| units. An ambiguous result goes to the exact rules (powExact, then
+/// the tiny-argument rule); one they don't decide is rounded as is (§6.8 #1).
+fn powFromD48(x: D128, y: D128, preferred: i64, rounding: Round, ctxnull: ?*Context) D128 {
+    const log10X48 = logd48.d48_logMagnitude(logd48.d48_fromD128(x, false), true);
+    const u = d48mod.d48_multiply(logd48.d48_fromD128(y, d.d128_signFlag(y)), log10X48);
+    if (expd48.exp10Trivial(u, rounding, ctxnull)) |t| return t;
+    const s = expd48.exp10Scaled_d48(u);
+    const uMag: u320 = n320.pow10_320(@max(0, d48mod.d48_sciExp(u) + 1));
+    if (expd48.ambiguousScaled(s, expd48.E_EXP_D48 + 1000 * uMag)) {
+        if (powExact(x, y, preferred, rounding, ctxnull)) |r| return r;
+        if (!d48mod.d48_isZero(u) and (d48mod.d48_sciExp(u) < decide.TINY_SCI_EXP - 1)) {
+            return decide.forceInexact(decide.onePlusTiny(!d48mod.d48_signFlag(u), rounding, ctxnull), ctxnull);
+        }
+    }
+    return expd48.finalizeScaled(s.z, s.n, rounding, ctxnull);
+}
+
 fn powFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (d.d128_signFlag(x)) {
         return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .POWER_OF_NEG_BASE_NON_INTEGER_EXPONENT);
@@ -106,15 +215,14 @@ fn powFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const yd = d38mod.d38_fromSignQExp_64x64(d.d128_signFlag(y), d.d128_qExp(y), y.ubdLo64, d.d128_hi49(y));
 
     // The preferred exponent (powPreferredQExp) stays on D38: y·Q(x) is exact there.
-    const result = if (comptime wide_d48) blk: {
-        const log10X48 = logd48.d48_logMagnitude(logd48.d48_fromD128(x, false), true);
-        const yLog10X48 = d48mod.d48_multiply(logd48.d48_fromD128(y, d.d128_signFlag(y)), log10X48);
-        break :blk expd48.powFromD48(x, y, yLog10X48, rounding, ctxnull);
-    } else blk: {
-        const log10X = log.d38_logMagnitude(xd, true);
-        const yLog10X = d38mod.d38_multiply(yd, log10X);
-        break :blk exp.d128_exp10_from_d38(yLog10X, rounding, ctxnull);
-    };
+    if (comptime wide_d48) {
+        const preferred = powPreferredQExp(x, y, yd);
+        const result = powFromD48(x, y, preferred, rounding, ctxnull);
+        return if (d.d128_isFNZ(result)) applyPreferredScale(result, preferred) else result;
+    }
+    const log10X = log.d38_logMagnitude(xd, true);
+    const yLog10X = d38mod.d38_multiply(yd, log10X);
+    const result = exp.d128_exp10_from_d38(yLog10X, rounding, ctxnull);
 
     if (d.d128_isFNZ(result)) {
         return applyPreferredScale(result, powPreferredQExp(x, y, yd));

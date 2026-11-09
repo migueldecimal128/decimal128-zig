@@ -1,7 +1,6 @@
 //! D48 kernel-isolated microbenchmark (D48ZigPrototypeWorkOrder.md Phase 6):
 //! each Phase 6 kernel vs the native u320 operator it replaced, on a pool of 64
-//! representative D48 operands; plus the Phase 6b W96 slow-path ops (native u640
-//! division). Lives under src/ because it calls internal primitives.
+//! representative D48 operands. Lives under src/ because it calls internal primitives.
 //! `zig build d48kernels -Doptimize=ReleaseFast`.
 
 const std = @import("std");
@@ -9,7 +8,6 @@ const n320 = @import("primitive/u320_native.zig");
 const recip = @import("primitive/div_pow10_recipmul320.zig");
 const div320 = @import("primitive/u320_div_mg.zig");
 const isqrt = @import("primitive/u320_isqrt.zig");
-const w96 = @import("core/w96.zig");
 
 const POOL = 64;
 const reps = 7;
@@ -20,7 +18,7 @@ fn nowNs() u64 {
     return @as(u64, @intCast(ts.sec)) * 1_000_000_000 + @as(u64, @intCast(ts.nsec));
 }
 
-const Kind = enum { divpow10_native, divpow10_recipmul, div_native, div_mg, sqrt_native, sqrt_newton, w96_mul, w96_div, w96_sqrt };
+const Kind = enum { divpow10_native, divpow10_recipmul, div_native, div_mg, sqrt_native, sqrt_newton };
 
 const Operand = struct { x: u320, y: u160, k: i64 };
 
@@ -35,10 +33,6 @@ inline fn run(comptime kind: Kind, o: Operand) u320 {
         },
         .sqrt_native => std.math.sqrt(o.x),
         .sqrt_newton => isqrt.isqrt_320(o.x),
-        // W96 slow-path ops (Phase 6b) on 95–96-digit operands built from x.
-        .w96_mul => w96.mul(.{ .sign = false, .qExp = -95, .coeff = o.x }, .{ .sign = false, .qExp = -95, .coeff = o.x ^ 1 }).coeff,
-        .w96_div => w96.div(.{ .sign = false, .qExp = -95, .coeff = o.x }, .{ .sign = false, .qExp = -95, .coeff = o.x ^ 1 }).coeff,
-        .w96_sqrt => w96.sqrt(.{ .sign = false, .qExp = -95, .coeff = o.x }).coeff,
     };
 }
 

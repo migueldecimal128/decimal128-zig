@@ -19,27 +19,24 @@ const d48mod = @import("d48.zig");
 const d48div = @import("d48_div.zig");
 const d48sqrt = @import("d48_sqrt.zig");
 const logd48 = @import("d128_log_d48.zig");
-const w96 = @import("w96.zig");
+const decide = @import("d48_decide.zig");
 
-/// x^(±1/2^shifts) for x > 0 over D48, rounded once (Phase 4), with the Phase 6b
-/// boundary test. Error bound: each sqrt halves the error so far and adds ½ ulp
+/// x^(±1/2^shifts) for x > 0 over D48, rounded once (Phase 4). The boundary test
+/// gates the exactness check (rootnExact); a result it doesn't decide is rounded
+/// as is, and is inexact. Error bound: each sqrt halves the error so far and adds ½ ulp
 /// (< 1 ulp in total), 1/z adds ½: under 1.5 units; 40 leaves wide slack.
 fn rootnChain_d48(x: D128, shifts: i64, invert: bool, rounding: Round, ctxnull: ?*Context) D128 {
     var z = logd48.d48_fromD128(x, false);
     var j: i64 = 0;
     while (j < shifts) : (j += 1) z = d48sqrt.d48_sqrt(z);
     if (invert) z = d48div.d48_divide(d48mod.d48_fromInt32(1), z);
-    if (!w96.ambiguous(d48mod.d48_u320(z), d48mod.d48_qExp(z), 40)) {
-        return logd48.finalizeD48_ctxnull(z, rounding, ctxnull);
+    if (decide.ambiguous(d48mod.d48_u320(z), d48mod.d48_qExp(z), 40)) {
+        // Near a boundary. An exact root lands on a 34-digit point: check it exactly.
+        const candidate = logd48.finalizeD48_ctxnull(z, Round.ROUND_TIES_TO_EVEN, null);
+        if (rootnExact(x, shifts, invert, candidate, rounding, ctxnull)) |exact| return exact;
     }
-    // Near a boundary. An exact root lands on a 34-digit point: check it exactly.
-    const candidate = logd48.finalizeD48_ctxnull(z, Round.ROUND_TIES_TO_EVEN, null);
-    if (rootnExact(x, shifts, invert, candidate, rounding, ctxnull)) |exact| return exact;
-    var w = w96.fromD128(x);
-    j = 0;
-    while (j < shifts) : (j += 1) w = w96.sqrt(w);
-    if (invert) w = w96.div(w96.fromInt(1), w);
-    return w96.toD128(w, rounding, ctxnull);
+    // Not exact (an exact root is always ambiguous, and rootnExact found it).
+    return decide.forceInexact(logd48.finalizeD48_ctxnull(z, rounding, ctxnull), ctxnull);
 }
 
 fn stripTens(cIn: u128, qIn: i64) struct { c: u128, q: i64 } {
@@ -80,7 +77,7 @@ fn rootnExact(x: D128, shifts: i64, invert: bool, candidate: D128, rounding: Rou
     j = 0;
     while (j < shifts) : (j += 1) preferred = @divFloor(preferred, 2);
     if (invert) preferred = -preferred;
-    return w96.exactWithPreferred(false, ys.c, ys.q, preferred, rounding, ctxnull);
+    return decide.exactWithPreferred(false, ys.c, ys.q, preferred, rounding, ctxnull);
 }
 
 fn rootnFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {

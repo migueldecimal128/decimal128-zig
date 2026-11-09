@@ -24,15 +24,11 @@ const ec = @import("d48_exp_constants.zig");
 const lc = @import("d48_log_constants.zig");
 const logd48 = @import("d128_log_d48.zig");
 const n320 = @import("../primitive/u320_native.zig");
-const w96 = @import("w96.zig");
-const wt = @import("w96_transcendental.zig");
+const decide = @import("d48_decide.zig");
 
 const INT64_MIN: i64 = std.math.minInt(i64);
 
-fn forceInexact(dd: D128, ctxnull: ?*Context) D128 {
-    if (ctxnull) |c| return ctx_mod.ctxSignalInexact_ctxnull(c, dd);
-    return dd;
-}
+const forceInexact = decide.forceInexact;
 
 fn transcendentalOverflow(rounding: Round, ctxnull: ?*Context) D128 {
     return finalize.finalizeOverflow_ctxnull(false, rounding, ctxnull);
@@ -42,7 +38,7 @@ fn transcendentalUnderflow(rounding: Round, ctxnull: ?*Context) D128 {
 }
 
 /// exp(z)^8 scaled by 10^n, rounded once into decimal128.
-fn finalizeScaled(e: D48, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
+pub fn finalizeScaled(e: D48, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     const result = finalize.finalize_256_ctxnull(false, d48mod.d48_qExp(e) + n, U256{ .v = d48mod.d48_u160(e) }, residue.RESIDUE_EXACT, rounding, ctxnull);
     return forceInexact(result, ctxnull);
 }
@@ -89,7 +85,7 @@ pub fn exp10Scaled_d48(xd: D48) Scaled {
 
 /// 10^xd when it needs no kernel: an exact integer power, or certain overflow /
 /// underflow. Null otherwise.
-fn exp10Trivial(xd: D48, rounding: Round, ctxnull: ?*Context) ?D128 {
+pub fn exp10Trivial(xd: D48, rounding: Round, ctxnull: ?*Context) ?D128 {
     const l = d48round.d48_toLongOrMin(xd);
     if (l != INT64_MIN) {
         if (l > 6144) return transcendentalOverflow(rounding, ctxnull);
@@ -110,8 +106,8 @@ fn exp10Trivial(xd: D48, rounding: Round, ctxnull: ?*Context) ?D128 {
 /// test measures the real kernels. ×250 slack.
 pub const E_EXP_D48: u320 = 10_000;
 
-fn ambiguousScaled(s: Scaled, e: u320) bool {
-    return w96.ambiguous(d48mod.d48_u320(s.z), d48mod.d48_qExp(s.z) + s.n, e);
+pub fn ambiguousScaled(s: Scaled, e: u320) bool {
+    return decide.ambiguous(d48mod.d48_u320(s.z), d48mod.d48_qExp(s.z) + s.n, e);
 }
 
 pub fn expImplFNZ_d48(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
@@ -119,9 +115,11 @@ pub fn expImplFNZ_d48(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
         return if (d.d128_signFlag(x)) transcendentalUnderflow(rounding, ctxnull) else transcendentalOverflow(rounding, ctxnull);
     }
     const s = expScaled_d48(x);
-    if (!ambiguousScaled(s, E_EXP_D48)) return finalizeScaled(s.z, s.n, rounding, ctxnull);
-    if (d.d128_sciExp(x) < -60) return forceInexact(w96.onePlusTiny(!d.d128_signFlag(x), rounding, ctxnull), ctxnull);
-    return forceInexact(w96.toD128Inexact(wt.expW96(w96.fromD128(x)), rounding, ctxnull), ctxnull);
+    // Ambiguous: only the tiny-argument rule decides; otherwise round the D48 value.
+    if (ambiguousScaled(s, E_EXP_D48) and (d.d128_sciExp(x) < decide.TINY_SCI_EXP)) {
+        return forceInexact(decide.onePlusTiny(!d.d128_signFlag(x), rounding, ctxnull), ctxnull);
+    }
+    return finalizeScaled(s.z, s.n, rounding, ctxnull);
 }
 
 /// 10^xd rounded once (used by tests and the D48 exp10 entry).
@@ -135,27 +133,8 @@ pub fn exp10ImplFNZ_d48(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const xd = logd48.d48_fromD128(x, d.d128_signFlag(x));
     if (exp10Trivial(xd, rounding, ctxnull)) |t| return t;
     const s = exp10Scaled_d48(xd);
-    if (!ambiguousScaled(s, E_EXP_D48)) return finalizeScaled(s.z, s.n, rounding, ctxnull);
-    if (d.d128_sciExp(x) < -61) return forceInexact(w96.onePlusTiny(!d.d128_signFlag(x), rounding, ctxnull), ctxnull);
-    return forceInexact(w96.toD128Inexact(wt.exp10W96(x), rounding, ctxnull), ctxnull);
-}
-
-/// pow(x, y) = 10^u, u = y·log10(x) from D48 (D48 pow path). The D48 bound grows
-/// with |u|: log10(x)'s relative error ~E_LOG_D48 units becomes an absolute error
-/// |u|·1e−44 in u, a relative error ≈ 2.3·|u|·1e−44 of 10^u: < 1000·|u| units.
-/// Slow path: W96 exp(y·ln x); if W96 is still on a boundary the result is taken as
-/// exact there (pow(4, 0.5) = 2 — heuristic: exactness of x^y is not decided here).
-pub fn powFromD48(x: D128, y: D128, u: D48, rounding: Round, ctxnull: ?*Context) D128 {
-    if (exp10Trivial(u, rounding, ctxnull)) |t| return t;
-    const s = exp10Scaled_d48(u);
-    const uMag: u320 = n320.pow10_320(@max(0, d48mod.d48_sciExp(u) + 1));
-    if (!ambiguousScaled(s, E_EXP_D48 + 1000 * uMag)) return finalizeScaled(s.z, s.n, rounding, ctxnull);
-    const lnx = logd48.d48_logMagnitude(logd48.d48_fromD128(x, false), false);
-    const uw = wt.powExponentW96(x, y, lnx); // y·ln x
-    if ((uw.coeff != 0) and (w96.sciExp(uw) < -60)) return forceInexact(w96.onePlusTiny(!uw.sign, rounding, ctxnull), ctxnull);
-    const w = wt.expW96(uw);
-    if (w96.ambiguous(w.coeff, w.qExp, wt.powBoundW96(y))) {
-        return w96.toD128(w96.snap(w), rounding, ctxnull);
+    if (ambiguousScaled(s, E_EXP_D48) and (d.d128_sciExp(x) < decide.TINY_SCI_EXP - 1)) {
+        return forceInexact(decide.onePlusTiny(!d.d128_signFlag(x), rounding, ctxnull), ctxnull);
     }
-    return forceInexact(w96.toD128Inexact(w, rounding, ctxnull), ctxnull);
+    return finalizeScaled(s.z, s.n, rounding, ctxnull);
 }

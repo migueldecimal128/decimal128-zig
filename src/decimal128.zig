@@ -98,8 +98,7 @@ test {
     _ = @import("primitive/div_pow10_recipmul320.zig");
     _ = @import("primitive/u320_div_mg.zig");
     _ = @import("primitive/u320_isqrt.zig");
-    _ = @import("core/w96.zig");
-    _ = @import("core/w96_transcendental.zig");
+    _ = @import("core/d48_decide.zig");
     _ = @import("core/d48_bounds_test.zig");
     _ = @import("core/d48.zig");
     _ = @import("core/d48_finalize.zig");

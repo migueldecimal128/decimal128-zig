@@ -23,7 +23,7 @@ const d48mod = @import("d48.zig");
 const logd48 = @import("d128_log_d48.zig");
 const d48div = @import("d48_div.zig");
 const D48 = d48mod.D48;
-const w96 = @import("w96.zig");
+const decide = @import("d48_decide.zig");
 
 const POWN_QEXP_OVER: i64 = 6200;
 const POWN_QEXP_UNDER: i64 = -6250;
@@ -104,7 +104,31 @@ fn pownFNZ_powGE3_d48(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128
         }
         bit = bit >> 1;
     }
-    return pownDecide(x, n, false, z, rounding, ctxnull);
+    // No boundary test: pown n >= 3 has no exact rule to gate (an exact x^n never
+    // leaves 48 digits, so the ladder never rounded it), so r is rounded as is.
+    // Its tail can still fall below 48 digits and land r on a decimal128 point:
+    // Inexact comes from the operands, not from r.
+    const r = logd48.finalizeD48_ctxnull(z, rounding, ctxnull);
+    return if (pownPositiveExact(x, n)) r else decide.forceInexact(r, ctxnull);
+}
+
+const POW10_34: u128 = 10_000_000_000_000_000_000_000_000_000_000_000;
+
+/// True if x^n (n >= 3) has at most 34 significant digits, i.e. is exact in
+/// decimal128 before range limits: c'^n < 10^34 with c' the coefficient of x
+/// stripped of trailing zeros (c' not a multiple of 10, so neither is c'^n).
+fn pownPositiveExact(x: D128, n: i64) bool {
+    var c: u128 = d.d128_u128(x).v;
+    while (c % 10 == 0) c /= 10;
+    if (c == 1) return true;
+    var p: u128 = 1;
+    var i: i64 = 0;
+    while (i < n) : (i += 1) { // c >= 2: at most 113 rounds before p >= 10^34
+        const t = @mulWithOverflow(p, c);
+        if ((t[1] != 0) or (t[0] >= POW10_34)) return false;
+        p = t[0];
+    }
+    return true;
 }
 
 const POW5_U128: [56]u128 = blk: {
@@ -158,38 +182,7 @@ fn pownNegativeExact(x: D128, m: i64, rounding: Round, ctxnull: ?*Context) ?D128
         k = b * m;
     }
     const sign = d.d128_signFlag(x) and ((m & 1) != 0);
-    return w96.exactWithPreferred(sign, coeff, saturate(-k - e * m), saturate(-@as(i128, m) * d.d128_qExp(x)), rounding, ctxnull);
-}
-
-/// x^m (or 1/x^m) in the 96-digit W96 slow path, same ladder as D48.
-fn pownW96(x: D128, m: i64, invert: bool) w96.W96 {
-    const base = w96.fromD128(x);
-    var z = base;
-    var bit: i64 = @as(i64, 1) << @intCast(62 - clz_int_64(m));
-    while (bit != 0) {
-        z = w96.square(z);
-        if ((m & bit) != 0) {
-            z = w96.mul(z, base);
-        }
-        bit = bit >> 1;
-    }
-    return if (invert) w96.div(w96.fromInt(1), z) else z;
-}
-
-/// Round the D48 ladder result r once, unless it sits too close to a rounding
-/// boundary to trust (Phase 6b): then recompute in W96. Error bound, in units of
-/// the last digit: each ladder op adds at most ½ ulp of relative error and a
-/// squaring doubles the error so far, so x^m carries at most (m − 1)·½ ulp
-/// (+½ for 1/z), i.e. < 5(m + 1) units of a 48-digit coefficient; doubled for
-/// the second-order terms. The same count holds in units of W96's last digit.
-fn pownDecide(x: D128, m: i64, invert: bool, r: D48, rounding: Round, ctxnull: ?*Context) D128 {
-    // An unrounded ladder leaves fewer than 48 digits: r is exact.
-    const exact = !invert and (d48mod.d48_digitLen(r) < 48);
-    const e: u320 = if (exact) 0 else 10 * (@as(u320, @intCast(m)) + 1);
-    if (!w96.ambiguous(d48mod.d48_u320(r), d48mod.d48_qExp(r), e)) {
-        return logd48.finalizeD48_ctxnull(r, rounding, ctxnull);
-    }
-    return w96.toD128(pownW96(x, m, invert), rounding, ctxnull);
+    return decide.exactWithPreferred(sign, coeff, saturate(-k - e * m), saturate(-@as(i128, m) * d.d128_qExp(x)), rounding, ctxnull);
 }
 
 /// pown for n <= −2 over D48 (D48ZigPrototypeWorkOrder.md Phase 4): ladder on |n|,
@@ -216,8 +209,8 @@ fn pownFNZ_negative_d48(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D1
         }
         bit = bit >> 1;
     }
-    const r = d48div.d48_divide(d48mod.d48_fromInt32(1), z);
-    return pownDecide(x, absPow, true, r, rounding, ctxnull);
+    // The exact rule ran first (pownNegativeExact), so 1/x^m is inexact.
+    return decide.forceInexact(logd48.finalizeD48_ctxnull(d48div.d48_divide(d48mod.d48_fromInt32(1), z), rounding, ctxnull), ctxnull);
 }
 
 fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {

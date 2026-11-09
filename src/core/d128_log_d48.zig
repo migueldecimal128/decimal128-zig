@@ -21,8 +21,6 @@ const d48div = @import("d48_div.zig");
 const d48fma = @import("d48_fma.zig");
 const d48sqrt = @import("d48_sqrt.zig");
 const lc = @import("d48_log_constants.zig");
-const w96 = @import("w96.zig");
-const wt = @import("w96_transcendental.zig");
 
 pub fn d48_padeEval(zArg: D48, P: []const D48, Q: []const D48) D48 {
     var pAcc = P[P.len - 1];
@@ -100,6 +98,8 @@ pub inline fn finalizeD48_ctxnull(r: D48, rounding: Round, ctxnull: ?*Context) D
 /// Error bound of the D48 ln / log10 kernel in units of the last digit (relative:
 /// argument reduction keeps |c' − 1| < 0.02, so no cancellation). Phase 2's
 /// simulation peaks near 10 units; the transc_vectors test measures the kernel.
+/// ln / log10 have no exact rule beyond ln(1) and log10(10^k), so they don't run
+/// the boundary test: a result near a rounding boundary is rounded as is (§6.8 #1).
 pub const E_LOG_D48: u320 = 10_000;
 
 fn isPowerOfTen(x: D128) bool {
@@ -114,14 +114,7 @@ pub fn logImplFNZ_d48(x: D128, isLog10: bool, rounding: Round, ctxnull: ?*Contex
     if (d48mod.d48_isZero(r) or (isLog10 and isPowerOfTen(x))) {
         return finalizeD48_ctxnull(r, rounding, ctxnull);
     }
-    var result: D128 = undefined;
-    if (!w96.ambiguous(d48mod.d48_u320(r), d48mod.d48_qExp(r), E_LOG_D48)) {
-        result = finalizeD48_ctxnull(r, rounding, ctxnull);
-    } else {
-        const lnx = if (isLog10) d48_logMagnitude(d48_fromD128(x, false), false) else r;
-        const w = if (isLog10) wt.log10W96(x, lnx) else wt.lnW96(x, lnx);
-        result = w96.toD128Inexact(w, rounding, ctxnull);
-    }
+    const result = finalizeD48_ctxnull(r, rounding, ctxnull);
     if (ctxnull) |c| return ctx_mod.ctxSignalInexact_ctxnull(c, result);
     return result;
 }
