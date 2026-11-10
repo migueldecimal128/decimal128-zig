@@ -110,11 +110,12 @@ test "d48 gap lines: every recorded D48 answer matches" {
     var threaded: std.Io.Threaded = .init(a, .{});
     const io = threaded.io();
 
-    // Swift / C / Rust: gap 49 / 350 / 5, pow-cohort 238 / 36 / 16,
-    // compound-1+x 1,330 / 0 / 0 -- 2,024 lines in all.
+    // Swift / C / Rust: gap 49 / 350 / 5, pow-cohort 238 / 36 / 16 -- 694 lines in
+    // all. The 1,330 compound-1+x lines moved to transccompound.txt
+    // (CompoundD48OnePlusXWorkOrder.md CX-6), where they are active.
     const Expected = struct { file: []const u8, counts: [TAGS.len]usize };
     const expected = [_]Expected{
-        .{ .file = "transcsweep.txt", .counts = .{ 49, 238, 1330 } },
+        .{ .file = "transcsweep.txt", .counts = .{ 49, 238, 0 } },
         .{ .file = "transcstress.txt", .counts = .{ 350, 36, 0 } },
         .{ .file = "transcoracle.txt", .counts = .{ 5, 16, 0 } },
     };
@@ -129,7 +130,7 @@ test "d48 gap lines: every recorded D48 answer matches" {
         }
         diffs += r.diffs;
     }
-    try std.testing.expectEqual(@as(usize, 2024), total);
+    try std.testing.expectEqual(@as(usize, 694), total);
     if (diffs != 0) {
         std.debug.print("{d} lines where Zig differs from the recorded D48 answer\n", .{diffs});
         return error.D48GapLineDifferences;

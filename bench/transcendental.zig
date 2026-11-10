@@ -1,5 +1,6 @@
 //! Transcendental microbenchmark (D48ZigWorkOrder.md Z-12): ns/op for exp / exp10 /
-//! ln / log10 / pow / pown (n > 0 and n < 0) on the shared pools in
+//! ln / log10 / pow / pown (n > 0 and n < 0) / compound (CompoundD48OnePlusXWorkOrder.md)
+//! on the shared pools in
 //! resources/d48/bench_pool.txt (64 inputs per op, the same inputs every port
 //! measures), ties-to-even:
 //!   zig build transcendental -Doptimize=ReleaseFast
@@ -15,7 +16,7 @@ const POOL_PATH = "resources/d48/bench_pool.txt";
 const POOL = 64;
 const reps = 7;
 
-const Op = enum { exp, exp10, ln, log10, pow, pown_pos, pown_neg };
+const Op = enum { exp, exp10, ln, log10, pow, pown_pos, pown_neg, compound };
 
 const Arg = struct { x: D, y: D, n: i64 };
 
@@ -59,6 +60,7 @@ inline fn apply(op: Op, a: Arg) D {
         .log10 => r.log10(a.x),
         .pow => r.raisedTo(a.x, a.y),
         .pown_pos, .pown_neg => r.raisedToInt(a.x, a.n),
+        .compound => r.compounded(a.x, a.n),
     };
 }
 
