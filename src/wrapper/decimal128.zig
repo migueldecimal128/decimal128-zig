@@ -179,6 +179,41 @@ pub const Rounding = enum(i64) {
     pub fn log10(self: Rounding, x: Decimal128) Decimal128 {
         return .{ .core = core.d128_log10_rnd(x.core, self.coreRound()) };
     }
+    /// `ln(1 + x)`, rounded in this direction.
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// “Transcendental accuracy”).
+    pub fn lnp1(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_lnp1_rnd(x.core, self.coreRound()) };
+    }
+    /// `log₂(1 + x)`, rounded in this direction.
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// “Transcendental accuracy”).
+    pub fn log2p1(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_log2p1_rnd(x.core, self.coreRound()) };
+    }
+    /// `log₁₀(1 + x)`, rounded in this direction.
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// “Transcendental accuracy”).
+    pub fn log10p1(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_log10p1_rnd(x.core, self.coreRound()) };
+    }
+    /// `eˣ − 1`, rounded in this direction.
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// “Transcendental accuracy”).
+    pub fn expm1(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_expm1_rnd(x.core, self.coreRound()) };
+    }
+    /// `10ˣ − 1`, rounded in this direction.
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// “Transcendental accuracy”).
+    pub fn exp10m1(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_exp10m1_rnd(x.core, self.coreRound()) };
+    }
     /// `xⁿ` for an integer power `n` (IEEE `pown`), rounded in this direction.
     /// Correctly rounded, except that for arguments very close to 1 (for `exp`
     /// and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
@@ -376,6 +411,41 @@ pub const Decimal128 = struct {
     /// accuracy”).
     pub fn log10(self: Decimal128) Decimal128 {
         return .{ .core = core.d128_log10_tte(self.core) };
+    }
+    /// `ln(1 + self)`, rounded ties-to-even (IEEE `logp1`).
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// “Transcendental accuracy”).
+    pub fn lnp1(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_lnp1_tte(self.core) };
+    }
+    /// `log₂(1 + self)`, rounded ties-to-even (IEEE `log2p1`).
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// “Transcendental accuracy”).
+    pub fn log2p1(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_log2p1_tte(self.core) };
+    }
+    /// `log₁₀(1 + self)`, rounded ties-to-even (IEEE `log10p1`).
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// “Transcendental accuracy”).
+    pub fn log10p1(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_log10p1_tte(self.core) };
+    }
+    /// `eˣ − 1`, rounded ties-to-even (IEEE `expm1`).
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// “Transcendental accuracy”).
+    pub fn expm1(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_expm1_tte(self.core) };
+    }
+    /// `10ˣ − 1`, rounded ties-to-even (IEEE `exp10m1`).
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// “Transcendental accuracy”).
+    pub fn exp10m1(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_exp10m1_tte(self.core) };
     }
     /// `selfⁿ` for an integer power `n` (IEEE `pown`), rounded ties-to-even.
     /// Correctly rounded, except that for arguments very close to 1 (for `exp`
@@ -734,6 +804,41 @@ pub const DecimalContext = struct {
     /// accuracy”).
     pub fn log10(self: *DecimalContext, x: Decimal128) Decimal128 {
         return self.run1(core.d128_log10_ctx, x);
+    }
+    /// `ln(1 + x)`, flag-tracked.
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// “Transcendental accuracy”).
+    pub fn lnp1(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_lnp1_ctx, x);
+    }
+    /// `log₂(1 + x)`, flag-tracked.
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// “Transcendental accuracy”).
+    pub fn log2p1(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_log2p1_ctx, x);
+    }
+    /// `log₁₀(1 + x)`, flag-tracked.
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// “Transcendental accuracy”).
+    pub fn log10p1(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_log10p1_ctx, x);
+    }
+    /// `eˣ − 1`, flag-tracked.
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// “Transcendental accuracy”).
+    pub fn expm1(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_expm1_ctx, x);
+    }
+    /// `10ˣ − 1`, flag-tracked.
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// “Transcendental accuracy”).
+    pub fn exp10m1(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_exp10m1_ctx, x);
     }
     /// `x²` (`x × x`), flag-tracked.
     pub fn square(self: *DecimalContext, x: Decimal128) Decimal128 {

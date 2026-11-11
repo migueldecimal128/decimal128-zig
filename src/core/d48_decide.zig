@@ -25,6 +25,7 @@ const digitLen_int_128 = @import("../primitive/calc_bit_len_digit_len.zig").digi
 const mulPow10_128_128 = @import("../primitive/mul_pow10.zig").mulPow10_128_128;
 const d48mod = @import("d48.zig");
 const D48 = d48mod.D48;
+const verify = @import("../verify.zig").verify;
 
 /// True if a value R = coeff·10^qExp, known only to within ±e units of its last
 /// digit, could round differently into decimal128 than R itself: the digits that
@@ -92,10 +93,44 @@ pub const TINY_SCI_EXP: i64 = -35;
 /// e^u for a tiny u (see TINY_SCI_EXP): 1 + u, decided by u's sign alone.
 /// Rounds 1⁺ (just above one) or 1⁻ (just below) into decimal128.
 pub fn d48_onePlusTiny(positive: bool, rounding: Round, ctxnull: ?*Context) D128 {
-    if (positive) {
-        return finalize.finalize_128_ctxnull(false, -33, tables.pow10U128(33), residue.RESIDUE_LT_HALF, rounding, ctxnull);
+    return d48_nudge_320(false, 0, U320.fromDw0(1), positive, rounding, ctxnull);
+}
+
+/// round(v ± tiny) for an exact value v = ±coeff·10^qExp (coeff != 0, below
+/// 10^77): v moved toward +∞ (`up`) or −∞ by less than any ulp, rounded once
+/// into decimal128, Inexact (LogP1ExpM1WorkOrder.md §3, the nudge helper;
+/// d48_onePlusTiny is v = 1). v may be a decimal128 point, a midpoint, or any
+/// other value. coeff is first scaled to at least 35 digits, so the final round
+/// always drops a digit; the tiny is then a residue below coeff's last digit:
+/// magnitude up is coeff + (0, ½), magnitude down (coeff − 1) + (½, 1).
+pub fn d48_nudge_320(sign: bool, qExp: i64, coeffIn: U320, up: bool, rounding: Round, ctxnull: ?*Context) D128 {
+    var c = coeffIn;
+    var q = qExp;
+    const len = pow10m.digitLen_320(c);
+    if (len < 35) {
+        c = mulm.mulPow10_320(c, 35 - len);
+        q -= 35 - len;
     }
-    return finalize.finalize_128_ctxnull(false, -34, U128{ .v = tables.pow10U128(34).v - 1 }, residue.RESIDUE_GT_HALF, rounding, ctxnull);
+    const magnitudeUp = (up != sign);
+    if (!magnitudeUp) c = u320m.sub_320_320x320(c, U320.fromDw0(1));
+    verify(c.dw4() == 0, "");
+    const r = if (magnitudeUp) residue.RESIDUE_LT_HALF else residue.RESIDUE_GT_HALF;
+    return finalize.finalize_256_ctxnull(sign, q, U256.new(c.dw0(), c.dw1(), c.dw2(), c.dw3()), r, rounding, ctxnull);
+}
+
+/// d48_ambiguous on a D48 result with e in units of its 48th significant digit:
+/// the coefficient is padded to 48 digits first, so the test does not depend on
+/// how many trailing zeros the D48 operation left.
+pub fn d48_ambiguous48(r: D48, e: U320) bool {
+    if (d48mod.d48_isZero(r)) return false;
+    var c = d48mod.d48_u320(r);
+    var q = d48mod.d48_qExp(r);
+    const len = pow10m.digitLen_320(c);
+    if (len < d48mod.D48_DIGITS) {
+        c = mulm.mulPow10_320(c, d48mod.D48_DIGITS - len);
+        q -= d48mod.D48_DIGITS - len;
+    }
+    return d48_ambiguous(c, q, e);
 }
 
 /// Round a D48 result once into decimal128.

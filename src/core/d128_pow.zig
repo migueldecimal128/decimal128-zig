@@ -34,7 +34,7 @@ const Q_TINY: i64 = -6176;
 const INT32_MIN: i64 = std.math.minInt(i32);
 const INT32_MAX: i64 = std.math.maxInt(i32);
 
-fn d128_isExactIntegral(x: D128) bool {
+pub fn d128_isExactIntegral(x: D128) bool {
     if (!d.d128_isFIN(x)) return false;
     if (d.d128_isZER(x)) return true;
     const q = d.d128_qExp(x);

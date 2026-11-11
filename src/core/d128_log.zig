@@ -18,7 +18,7 @@ const logd48 = @import("d128_log_d48.zig");
 const decide = @import("d48_decide.zig");
 
 // True iff x is exactly an integer power of ten (1·10^n) — the log10 fast path.
-fn isExactPowerOf10(x: D128) bool {
+pub fn isExactPowerOf10(x: D128) bool {
     const digitLen = d.d128_digitLen(x);
     const c = d.d128_u128(x);
     return tables.cmp_int_128x128_pow10(c.dw0(), c.dw1(), digitLen - 1) == 0;

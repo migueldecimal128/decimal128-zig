@@ -1,5 +1,6 @@
 //! Transcendental microbenchmark (D48ZigWorkOrder.md Z-12): ns/op for exp / exp10 /
-//! ln / log10 / pow / pown (n > 0 and n < 0) / compound (CompoundD48OnePlusXWorkOrder.md)
+//! ln / log10 / pow / pown (n > 0 and n < 0) / compound (CompoundD48OnePlusXWorkOrder.md) /
+//! lnp1 / log2p1 / log10p1 / expm1 / exp10m1 (LogP1ExpM1WorkOrder.md)
 //! on the shared pools in
 //! resources/d48/bench_pool.txt (64 inputs per op, the same inputs every port
 //! measures), ties-to-even:
@@ -16,7 +17,7 @@ const POOL_PATH = "resources/d48/bench_pool.txt";
 const POOL = 64;
 const reps = 7;
 
-const Op = enum { exp, exp10, ln, log10, pow, pown_pos, pown_neg, compound };
+const Op = enum { exp, exp10, ln, log10, pow, pown_pos, pown_neg, compound, lnp1, log2p1, log10p1, expm1, exp10m1 };
 
 const Arg = struct { x: D, y: D, n: i64 };
 
@@ -61,6 +62,11 @@ inline fn apply(op: Op, a: Arg) D {
         .pow => r.raisedTo(a.x, a.y),
         .pown_pos, .pown_neg => r.raisedToInt(a.x, a.n),
         .compound => r.compounded(a.x, a.n),
+        .lnp1 => r.lnp1(a.x),
+        .log2p1 => r.log2p1(a.x),
+        .log10p1 => r.log10p1(a.x),
+        .expm1 => r.expm1(a.x),
+        .exp10m1 => r.exp10m1(a.x),
     };
 }
 

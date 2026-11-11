@@ -174,6 +174,11 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     if (eq(op, "exp10")) return un1ctxRnd(case, pc, ctx, DecimalContext.exp10, Rounding.exp10);
     if (eq(op, "ln")) return un1ctxRnd(case, pc, ctx, DecimalContext.ln, Rounding.ln);
     if (eq(op, "log10")) return un1ctxRnd(case, pc, ctx, DecimalContext.log10, Rounding.log10);
+    if (eq(op, "lnp1")) return un1ctxRnd(case, pc, ctx, DecimalContext.lnp1, Rounding.lnp1);
+    if (eq(op, "log2p1")) return un1ctxRnd(case, pc, ctx, DecimalContext.log2p1, Rounding.log2p1);
+    if (eq(op, "log10p1")) return un1ctxRnd(case, pc, ctx, DecimalContext.log10p1, Rounding.log10p1);
+    if (eq(op, "expm1")) return un1ctxRnd(case, pc, ctx, DecimalContext.expm1, Rounding.expm1);
+    if (eq(op, "exp10m1")) return un1ctxRnd(case, pc, ctx, DecimalContext.exp10m1, Rounding.exp10m1);
     if (eq(op, "square")) return un1ctxRnd(case, pc, ctx, DecimalContext.square, Rounding.square);
 
     // Native-only power/root/compound corpus — cross-checked `_ctx` vs `_rnd`.

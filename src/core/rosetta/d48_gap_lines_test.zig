@@ -16,6 +16,7 @@ const d128_parse = @import("../d128_parse.zig").d128_parse;
 const printm = @import("../d128_print.zig");
 const expm = @import("../d128_exp.zig");
 const logm = @import("../d128_log.zig");
+const lp1m = @import("../d128_logp1_expm1.zig");
 const powm = @import("../d128_pow.zig");
 const pownm = @import("../d128_pown.zig");
 const rootnm = @import("../d128_rootn.zig");
@@ -51,6 +52,11 @@ fn evaluate(op: []const u8, rnd: Round, args: []const []const u8) D128 {
     if (std.mem.eql(u8, op, "d128_exp10_ctx")) return expm.d128_exp10_rnd(x, rnd);
     if (std.mem.eql(u8, op, "d128_ln_ctx")) return logm.d128_ln_rnd(x, rnd);
     if (std.mem.eql(u8, op, "d128_log10_ctx")) return logm.d128_log10_rnd(x, rnd);
+    if (std.mem.eql(u8, op, "d128_lnp1_ctx")) return lp1m.d128_lnp1_rnd(x, rnd);
+    if (std.mem.eql(u8, op, "d128_log2p1_ctx")) return lp1m.d128_log2p1_rnd(x, rnd);
+    if (std.mem.eql(u8, op, "d128_log10p1_ctx")) return lp1m.d128_log10p1_rnd(x, rnd);
+    if (std.mem.eql(u8, op, "d128_expm1_ctx")) return lp1m.d128_expm1_rnd(x, rnd);
+    if (std.mem.eql(u8, op, "d128_exp10m1_ctx")) return lp1m.d128_exp10m1_rnd(x, rnd);
     if (std.mem.eql(u8, op, "d128_pow_ctx")) return powm.d128_pow_rnd(x, parse(args[1]), rnd);
     if (std.mem.eql(u8, op, "d128_pown_ctx")) return pownm.d128_pown_rnd(x, int(args[1]), rnd);
     if (std.mem.eql(u8, op, "d128_rootn_ctx")) return rootnm.d128_rootn_rnd(x, int(args[1]), rnd);
@@ -115,7 +121,8 @@ test "d48 gap lines: every recorded D48 answer matches" {
     // lines moved to transcendental_compound.txt (CompoundD48OnePlusXWorkOrder.md CX-6),
     // where they are active. transcendental_large_n.txt: 21 gap lines, the large-n
     // route's near-1 family (PownLargeNWorkOrder.md LN-6). transcendental_rootn_sweep.txt:
-    // 54 gap lines, the general-n rootn route's near-1 family. 753 in all.
+    // 54 gap lines, the general-n rootn route's near-1 family. transcendental_expm1.txt:
+    // 3 gap lines, expm1's third-order residual (LogP1ExpM1WorkOrder.md §3). 756 in all.
     const Expected = struct { file: []const u8, counts: [TAGS.len]usize };
     const expected = [_]Expected{
         .{ .file = "transcendental_sweep.txt", .counts = .{ 49, 238, 0 } },
@@ -123,6 +130,7 @@ test "d48 gap lines: every recorded D48 answer matches" {
         .{ .file = "transcendental_pown_rootn.txt", .counts = .{ 5, 0, 0 } },
         .{ .file = "transcendental_large_n.txt", .counts = .{ 21, 0, 0 } },
         .{ .file = "transcendental_rootn_sweep.txt", .counts = .{ 54, 0, 0 } },
+        .{ .file = "transcendental_expm1.txt", .counts = .{ 3, 0, 0 } },
     };
     var total: usize = 0;
     var diffs: usize = 0;
@@ -135,7 +143,7 @@ test "d48 gap lines: every recorded D48 answer matches" {
         }
         diffs += r.diffs;
     }
-    try std.testing.expectEqual(@as(usize, 753), total);
+    try std.testing.expectEqual(@as(usize, 756), total);
     if (diffs != 0) {
         std.debug.print("{d} lines where Zig differs from the recorded D48 answer\n", .{diffs});
         return error.D48GapLineDifferences;

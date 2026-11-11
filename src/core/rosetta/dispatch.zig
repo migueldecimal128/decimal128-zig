@@ -27,6 +27,7 @@ const cmp = @import("../d128_arith_compare.zig");
 const sqrtm = @import("../d128_sqrt.zig");
 const expm = @import("../d128_exp.zig");
 const logm = @import("../d128_log.zig");
+const lp1m = @import("../d128_logp1_expm1.zig");
 const powm = @import("../d128_pow.zig");
 const pownm = @import("../d128_pown.zig");
 const rootnm = @import("../d128_rootn.zig");
@@ -250,6 +251,11 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
     if (eq(op, "exp")) return unaryDecCtx(expm.d128_exp_ctx, case, ctx, decOp(case), false);
     if (eq(op, "ln")) return unaryDecCtx(logm.d128_ln_ctx, case, ctx, decOp(case), false);
     if (eq(op, "log10")) return unaryDecCtx(logm.d128_log10_ctx, case, ctx, decOp(case), false);
+    if (eq(op, "lnp1")) return unaryDecCtx(lp1m.d128_lnp1_ctx, case, ctx, decOp(case), false);
+    if (eq(op, "log2p1")) return unaryDecCtx(lp1m.d128_log2p1_ctx, case, ctx, decOp(case), false);
+    if (eq(op, "log10p1")) return unaryDecCtx(lp1m.d128_log10p1_ctx, case, ctx, decOp(case), false);
+    if (eq(op, "expm1")) return unaryDecCtx(lp1m.d128_expm1_ctx, case, ctx, decOp(case), false);
+    if (eq(op, "exp10m1")) return unaryDecCtx(lp1m.d128_exp10m1_ctx, case, ctx, decOp(case), false);
     if (eq(op, "square")) return unaryDecCtx(muls.d128_square_ctx, case, ctx, decOp(case), false);
 
     // decimal64 -> decimal128 widening decode (exact; a strict subset, so never
