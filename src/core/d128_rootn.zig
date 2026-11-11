@@ -1,8 +1,8 @@
 //! IEEE 754-2019 §9.2 rootn(x, n) = x^(1/n) for integer n != 0. When |n| is a
 //! power of two, take sqrt repeatedly (then the reciprocal for n < 0): in D48
 //! with one final round when that is two or more steps, as single D128
-//! operations for n = 2 and n = ±1. Otherwise |x|^(1/n) via pow, restoring the
-//! sign for odd n. Correctly rounded except in the documented 1-ulp gap near 1 in
+//! operations for n = 2 and n = ±1. Otherwise 10^(log10|x| / n) in D48, rounded
+//! once with the result's sign (rootnGeneral_d48). Correctly rounded except in the documented 1-ulp gap near 1 in
 //! directed modes (CrossPlatformArchitecture.md §12).
 //!
 //! n is i64 and every value of it is valid (D48ZigWorkOrder.md Z-8, Rust R-9):
@@ -19,7 +19,13 @@ const forMagnitude = @import("round.zig").forMagnitude;
 const nc = @import("d128_non_computational.zig");
 const divmod = @import("d128_arith_div.zig");
 const sqrtmod = @import("d128_sqrt.zig");
-const pow = @import("d128_pow.zig");
+const expd48 = @import("d128_exp_d48.zig");
+const finalize = @import("finalize.zig");
+const residue = @import("../primitive/residue.zig");
+const d48round = @import("d48_round_to_integral.zig");
+const U256 = @import("../primitive/u256.zig").U256;
+const u320m = @import("../primitive/u320.zig");
+const mulm = @import("../primitive/u320_mul.zig");
 const verify = @import("../verify.zig").verify;
 const d48mod = @import("d48.zig");
 const d48div = @import("d48_div.zig");
@@ -111,11 +117,96 @@ fn rootnFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
         return z;
     }
 
-    // General case: |x|^(1/n), sign restored for odd n.
-    const absX = nc.d128_abs(x);
-    const nReciprocal = divmod.d128_divide_tte(d.d128_fromInt64(1), d.d128_fromInt64(n));
-    const z = pow.d128_pow_rnd_ctxnull(absX, nReciprocal, forMagnitude(rounding, d.d128_signFlag(x)), ctxnull);
-    return if (d.d128_signFlag(x)) nc.d128_negate(z) else z;
+    return rootnGeneral_d48(x, n, rounding, ctxnull);
+}
+
+// MARK: - D48 route for general n (RootnGeneralNWorkOrder.md)
+
+/// x^(1/n) for |n| >= 3 not a power of two (x < 0 only for odd n): 10^u with
+/// u = log10|x| / n in D48 -- n is exact and 1/n is never formed, so no rounded
+/// exponent gets magnified by |ln(result)| -- rounded once with the result's
+/// sign. |u| <= 2,059, so 10^u never over- or underflows and keeps about 8 guard
+/// digits (pow's bound). An integer u, or a result too close to a rounding
+/// boundary, goes to the exact rule; then the tiny rule; anything left is rounded
+/// as is: the documented 1-ulp gap near 1.
+fn rootnGeneral_d48(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
+    const sign = d.d128_signFlag(x);
+    const u = d48div.d48_divide(logd48.d48_logMagnitude(logd48.d48_fromD128(x, false), true), d48mod.d48_fromInt32(n));
+    const l = d48round.d48_toLongOrMin(u);
+    if (l != std.math.minInt(i64)) {
+        // 10^u is a power of ten (rootn(1000, 3) = 10): exact iff (10^u)^n == |x|.
+        if (rootnExactGeneral(x, n, 1, l, rounding, ctxnull)) |r| return r;
+        const r = finalize.finalize_128_ctxnull(sign, l, U128{ .v = 1 }, residue.RESIDUE_EXACT, rounding, ctxnull);
+        return decide.d48_forceInexact(r, ctxnull);
+    }
+    const s = expd48.exp10Scaled_d48(u);
+    const uMag = mulm.mulPow10_320(U320.fromDw0(1000), @max(0, d48mod.d48_sciExp(u) + 1));
+    if (expd48.ambiguousScaled(s, u320m.add_320_320x320(expd48.E_EXP_D48, uMag))) {
+        // An exact root lands on a 34-digit point: test the ties-to-even candidate.
+        const c = d48mod.d48_u320(s.z);
+        const candidate = finalize.finalize_256_ctxnull(false, d48mod.d48_qExp(s.z) + s.n, U256.new(c.dw0(), c.dw1(), c.dw2(), 0), residue.RESIDUE_EXACT, Round.ROUND_TIES_TO_EVEN, null);
+        if (d.d128_isFNZ(candidate)) {
+            if (rootnExactGeneral(x, n, d.d128_u128(candidate).v, d.d128_qExp(candidate), rounding, ctxnull)) |r| return r;
+        }
+        if (d48mod.d48_sciExp(u) < decide.TINY_SCI_EXP - 1) {
+            // 10^u = 1 ± tiny, decided by u's sign; the magnitude rounds in the
+            // mode that gives the signed result the caller's rounding.
+            const r = decide.d48_onePlusTiny(!d48mod.d48_signFlag(u), forMagnitude(rounding, sign), ctxnull);
+            return decide.d48_forceInexact(if (sign) nc.d128_negate(r) else r, ctxnull);
+        }
+    }
+    return expd48.finalizeScaled(sign, s.z, s.n, rounding, ctxnull);
+}
+
+/// c = 2^a · 5^b exactly, or null.
+fn twoFive(cIn: u128) ?struct { a: i64, b: i64 } {
+    const a: i64 = @ctz(cIn);
+    var c = cIn >> @intCast(a);
+    var b: i64 = 0;
+    while (c % 5 == 0) {
+        c /= 5;
+        b += 1;
+    }
+    return if (c == 1) .{ .a = a, .b = b } else null;
+}
+
+/// If y = cy·10^qy is exactly |x|^(1/n), return ±y at the exponent nearest the
+/// preferred ⌊Q(x)/n⌋ (RootnGeneralNWorkOrder.md RN-3); null otherwise. Integers
+/// only, with x and y stripped of trailing zeros: n > 0 needs qx = n·qy and
+/// cy^n = cx (cx < 10^34, so the power is abandoned once it passes cx); n < 0
+/// needs cx·cy^|n| = 10^k with k = n·qy − qx, so both coefficients are 2^a·5^b
+/// and it reduces to exponent arithmetic.
+fn rootnExactGeneral(x: D128, n: i64, cy: u128, qy: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
+    const ys = stripTens(cy, qy);
+    const xs = stripTens(d.d128_u128(x).v, d.d128_qExp(x));
+    const nqy = std.math.mul(i64, n, ys.q) catch return null;
+    if (n > 0) {
+        if (nqy != xs.q) return null;
+        var p: u128 = 1;
+        if (ys.c != 1) {
+            var j: i64 = 0;
+            while (p < xs.c) : (j += 1) { // ys.c >= 2: at most 113 rounds
+                p = std.math.mul(u128, p, ys.c) catch return null;
+            }
+            if (j != n) return null;
+        }
+        if (p != xs.c) return null;
+    } else {
+        const k = std.math.sub(i64, nqy, xs.q) catch return null;
+        const fy = twoFive(ys.c) orelse return null;
+        const fx = twoFive(xs.c) orelse return null;
+        // cx·cy^m = 2^(fx.a + m·fy.a) · 5^(fx.b + m·fy.b); both exponents must be k.
+        var a = fx.a;
+        var b = fx.b;
+        if (ys.c != 1) {
+            const m: u64 = @abs(n);
+            if (m > 400) return null; // cy >= 2: cy^m would dwarf any 10^k in range
+            a += @as(i64, @intCast(m)) * fy.a;
+            b += @as(i64, @intCast(m)) * fy.b;
+        }
+        if ((a != k) or (b != k)) return null;
+    }
+    return decide.d48_exactWithPreferred(d.d128_signFlag(x), U128{ .v = ys.c }, ys.q, @divFloor(d.d128_qExp(x), n), rounding, ctxnull);
 }
 
 pub fn d128_rootn_rnd_ctxnull(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {

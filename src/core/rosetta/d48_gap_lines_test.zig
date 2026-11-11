@@ -110,16 +110,19 @@ test "d48 gap lines: every recorded D48 answer matches" {
     var threaded: std.Io.Threaded = .init(a, .{});
     const io = threaded.io();
 
-    // Swift / C / Rust: gap 49 / 350 / 5, pow-cohort 238 / 36 / 16 -- 694 lines in
-    // all. The 1,330 compound-1+x lines moved to transcendental_compound.txt
-    // (CompoundD48OnePlusXWorkOrder.md CX-6), where they are active. transcendental_large_n.txt:
-    // 21 gap lines, the large-n route's near-1 family (PownLargeNWorkOrder.md LN-6).
+    // Swift / C / Rust: gap 49 / 350 / 5, pow-cohort 238 / 36 / 0 (the 16 pow-cohort
+    // rootn lines are active since RootnGeneralNWorkOrder.md). The 1,330 compound-1+x
+    // lines moved to transcendental_compound.txt (CompoundD48OnePlusXWorkOrder.md CX-6),
+    // where they are active. transcendental_large_n.txt: 21 gap lines, the large-n
+    // route's near-1 family (PownLargeNWorkOrder.md LN-6). transcendental_rootn_sweep.txt:
+    // 54 gap lines, the general-n rootn route's near-1 family. 753 in all.
     const Expected = struct { file: []const u8, counts: [TAGS.len]usize };
     const expected = [_]Expected{
         .{ .file = "transcendental_sweep.txt", .counts = .{ 49, 238, 0 } },
         .{ .file = "transcendental_stress.txt", .counts = .{ 350, 36, 0 } },
-        .{ .file = "transcendental_pown_rootn.txt", .counts = .{ 5, 16, 0 } },
+        .{ .file = "transcendental_pown_rootn.txt", .counts = .{ 5, 0, 0 } },
         .{ .file = "transcendental_large_n.txt", .counts = .{ 21, 0, 0 } },
+        .{ .file = "transcendental_rootn_sweep.txt", .counts = .{ 54, 0, 0 } },
     };
     var total: usize = 0;
     var diffs: usize = 0;
@@ -132,7 +135,7 @@ test "d48 gap lines: every recorded D48 answer matches" {
         }
         diffs += r.diffs;
     }
-    try std.testing.expectEqual(@as(usize, 715), total);
+    try std.testing.expectEqual(@as(usize, 753), total);
     if (diffs != 0) {
         std.debug.print("{d} lines where Zig differs from the recorded D48 answer\n", .{diffs});
         return error.D48GapLineDifferences;
