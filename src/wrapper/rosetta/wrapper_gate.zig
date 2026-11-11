@@ -32,6 +32,7 @@ const Source = cse.Source;
 const parsers = @import("../../core/rosetta/parsers.zig");
 const native_corpus = @import("../../core/rosetta/native_corpus.zig");
 const coreGate = @import("../../core/rosetta/dispatch.zig");
+const skips = @import("../../core/rosetta/skips.zig");
 const Round = @import("../../core/round.zig").Round;
 
 // MARK: - Outcome
@@ -246,6 +247,12 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     // → Int: classification, quantum exponent, int64 conversions.
     if (eq(op, "ieeeclass")) {
         const x = decode(opAt(case, 0), pc) orelse return .Skip;
+        if (case.source == .Dectest) {
+            // dectest spells the class as a name ("+Normal", "sNaN", ...).
+            const got = coreGate.dectestClassName(x.decimalClass().code());
+            if (std.mem.eql(u8, got, case.result)) return .Pass;
+            return .{ .Fail = std.fmt.bufPrint(&failScratch, "class: got {s} want {s}", .{ got, case.result }) catch "class mismatch" };
+        }
         return .{ .Int = .{ .value = @intFromEnum(x.decimalClass()), .check_flags = false } };
     }
     if (eq(op, "quantexp")) {
@@ -363,8 +370,34 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     if (eq(op, "toexp")) return un1bareStyle(case, pc, .exponential, true);
     if (eq(op, "toraw")) return un1bareStyle(case, pc, .coefficientExponent, true);
 
+    // Intel-only conversions (RosettaCoveragePartitionWorkOrder.md Phase 1).
+    // from_uint64 has no public constructor in this wrapper, so it falls through
+    // to .Skip (counted).
+    if (eq(op, "from_int64")) {
+        const n = parseI64(opAt(case, 0)) orelse return .Skip;
+        return dec(Decimal128.fromInt(n), .automatic, false);
+    }
+    // Rounding parse: the context's direction, flags into the context.
+    if (eq(op, "parse_ctx")) return dec(ctx.parseOrNaN(opAt(case, 0)), .automatic, true);
+    // Quiet round-to-integral in the case's direction. The public quiet form
+    // lives on Rounding and is flag-free, so only the value is checked.
+    if (eq(op, "round_integral_mode")) {
+        const x = decode(opAt(case, 0), pc) orelse return .Skip;
+        return dec(ctx.rounding.roundToIntegral(x), .automatic, false);
+    }
+    // Convert to Int64, signaling inexact, in the case's direction (the context
+    // already carries it).
+    if (eq(op, "to_int64_xmode")) {
+        const x = decode(opAt(case, 0), pc) orelse return .Skip;
+        return .{ .Int = .{ .value = ctx.toInt64SignalingInexact(x), .check_flags = true } };
+    }
+
     return .Skip;
 }
+
+// Backing store for a formatted .Fail message (copied when the failure is
+// recorded; never needs to outlive the case).
+var failScratch: [160]u8 = undefined;
 
 fn ident(x: Decimal128) Decimal128 {
     return x;
@@ -733,7 +766,7 @@ fn evaluate(case: *const Case, out: *Outcome, a: std.mem.Allocator) void {
     const t = std.mem.trim(u8, case.text, " \t\r\n");
     const skiplisted = switch (case.source) {
         .Dectest => contains(coreGate.SKIP_LINES[0..], t),
-        .Intel => contains(coreGate.INTEL_SKIP[0..], t),
+        .Intel => skips.intelSkips(t),
         else => false,
     };
     if (skiplisted) {
@@ -849,5 +882,5 @@ test "rosetta wrapper gate (public API: dectest+fptest+intel)" {
         std.debug.print("{d} vectors failed\n", .{out.failed});
         return error.RosettaWrapperFailures;
     }
-    try std.testing.expect(out.passed >= 83131);
+    try std.testing.expect(out.passed >= 147369);
 }

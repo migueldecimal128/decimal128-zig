@@ -402,8 +402,13 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
         return .{ .observed = .{ .Int = lsm.d128_quantumInt_ctxnull(x, ctx) }, .expected = .{ .Int = intExpected(case) }, .value_only = false };
     }
     if (eq(op, "ieeeclass")) {
+        // Intel spells the class as its 0..9 code; dectest as a name.
         const x = decodeOperand(case.operands[0], src, ctx);
-        return .{ .observed = .{ .Int = d.d128_ieeeClass(x) }, .expected = .{ .Int = intExpected(case) }, .value_only = false };
+        const cls = d.d128_ieeeClass(x);
+        if (src == .Dectest) {
+            return .{ .observed = .{ .Str = dectestClassName(cls) }, .expected = .{ .Str = case.result }, .value_only = false };
+        }
+        return .{ .observed = .{ .Int = cls }, .expected = .{ .Int = intExpected(case) }, .value_only = false };
     }
     if (eq(op, "to_int64_rnint")) return intConv(toint.d128_toInt64TiesToEven_ctxnull, case, ctx);
     if (eq(op, "to_int64_rninta")) return intConv(toint.d128_toInt64TiesToAway_ctxnull, case, ctx);
@@ -441,7 +446,117 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
     if (eq(op, "rootn")) return decIntArg(rootnm.d128_rootn_ctx, case, ctx);
     if (eq(op, "compound")) return decIntArg(compoundm.d128_compound_ctx, case, ctx);
 
+    // Intel-only conversions (RosettaCoveragePartitionWorkOrder.md Phase 1).
+    if (eq(op, "from_int64")) {
+        const n = std.fmt.parseInt(i64, case.operands[0], 10) catch 0;
+        return .{ .observed = .{ .Dec = d.d128_fromInt64(n) }, .expected = decOp(case), .value_only = false };
+    }
+    if (eq(op, "from_uint64")) {
+        const n = std.fmt.parseInt(u64, case.operands[0], 10) catch 0;
+        return .{ .observed = .{ .Dec = d.d128_fromUInt64(n) }, .expected = decOp(case), .value_only = false };
+    }
+    // Rounding parse: rounds to 34 digits in the case's mode, raises flags. A
+    // rejected string yields NaN (+ invalid).
+    if (eq(op, "parse_ctx")) {
+        return .{ .observed = .{ .Dec = parseOrNaNctx(case.operands[0], ctx) }, .expected = decOp(case), .value_only = false };
+    }
+    // Quiet round-to-integral in the case's rounding direction.
+    if (eq(op, "round_integral_mode")) {
+        const r = case.rounding;
+        if (r.code == Round.ROUND_TOWARD_NEGATIVE.code) return unaryDecCtx(toint.d128_roundToIntegralTowardNegative_ctx, case, ctx, decOp(case), false);
+        if (r.code == Round.ROUND_TOWARD_POSITIVE.code) return unaryDecCtx(toint.d128_roundToIntegralTowardPositive_ctx, case, ctx, decOp(case), false);
+        if (r.code == Round.ROUND_TOWARD_ZERO.code) return unaryDecCtx(toint.d128_roundToIntegralTowardZero_ctx, case, ctx, decOp(case), false);
+        if (r.code == Round.ROUND_TIES_TO_AWAY.code) return unaryDecCtx(toint.d128_roundToIntegralTiesToAway_ctx, case, ctx, decOp(case), false);
+        return unaryDecCtx(toint.d128_roundToIntegralTiesToEven_ctx, case, ctx, decOp(case), false);
+    }
+    // Convert to Int64, signaling inexact, in the case's rounding direction.
+    if (eq(op, "to_int64_xmode")) {
+        const r = case.rounding;
+        if (r.code == Round.ROUND_TOWARD_NEGATIVE.code) return intConv(toint.d128_toInt64TowardNegativeSignalInexact_ctxnull, case, ctx);
+        if (r.code == Round.ROUND_TOWARD_POSITIVE.code) return intConv(toint.d128_toInt64TowardPositiveSignalInexact_ctxnull, case, ctx);
+        if (r.code == Round.ROUND_TOWARD_ZERO.code) return intConv(toint.d128_toInt64TowardZeroSignalInexact_ctxnull, case, ctx);
+        if (r.code == Round.ROUND_TIES_TO_AWAY.code) return intConv(toint.d128_toInt64TiesToAwaySignalInexact_ctxnull, case, ctx);
+        return intConv(toint.d128_toInt64TiesToEvenSignalInexact_ctxnull, case, ctx);
+    }
+
     return null;
+}
+
+/// dectest's class names, indexed by the IEEE class code (Intel's bid128_class
+/// numbering: 0 sNaN ... 9 +Infinity).
+pub fn dectestClassName(cls: i64) []const u8 {
+    return switch (cls) {
+        0 => "sNaN",
+        1 => "NaN",
+        2 => "-Infinity",
+        3 => "-Normal",
+        4 => "-Subnormal",
+        5 => "-Zero",
+        6 => "+Zero",
+        7 => "+Subnormal",
+        8 => "+Normal",
+        9 => "+Infinity",
+        else => "?class",
+    };
+}
+
+/// Operand count every case of a dispatch token must carry (Rosetta.md §9,
+/// R-7), or null for a token with no dispatch arm. An explicit table so it
+/// ports verbatim.
+pub fn arity(op: []const u8) ?usize {
+    const two = [_][]const u8{
+        "add",                "subtract",              "multiply",        "divide",
+        "copysign",           "compare",               "comparesig",      "comparetotal",
+        "comparetotmag",      "quantize",              "divideint",       "remainder",
+        "remaindernear",      "scaleb",                "samequantum",     "max",
+        "min",                "maxmag",                "minmag",          "minimum",
+        "maximum",            "minimummag",            "maximummag",      "isequal",
+        "isnotequal",         "isgreater",             "isgreaterequal",  "isgreaterunordered",
+        "isless",             "islessequal",           "islessunordered", "isnotgreater",
+        "isnotless",          "isordered",             "isunordered",     "sig_greater",
+        "sig_greater_equal",  "sig_greater_unordered", "sig_less",        "sig_less_equal",
+        "sig_less_unordered", "sig_not_greater",       "sig_not_less",    "totalorder",
+        "totalordermag",      "pow",                   "pown",            "rootn",
+        "compound",
+    };
+    const one = [_][]const u8{
+        "abs",                 "copyabs",                 "minus",                       "copynegate",
+        "copy",                "reduce",                  "apply",                       "sqrt",
+        "square",              "exp",                     "exp10",                       "ln",
+        "log10",               "lnp1",                    "log2p1",                      "log10p1",
+        "expm1",               "exp10m1",                 "tosci",                       "toeng",
+        "toexp",               "toraw",                   "logb",                        "nextplus",
+        "nextminus",           "tointegralx",             "round_integral_nearest_even", "round_integral_nearest_away",
+        "round_integral_zero", "round_integral_positive", "round_integral_negative",     "isfinite",
+        "isinf",               "isnan",                   "isqnan",                      "isnormal",
+        "issignaling",         "issigned",                "issubnormal",                 "iszero",
+        "quantexp",            "ieeeclass",               "to_int64_rnint",              "to_int64_rninta",
+        "to_int64_ceil",       "to_int64_floor",          "to_int64_int",                "to_int64_xrnint",
+        "to_int64_xrninta",    "to_int64_xceil",          "to_int64_xfloor",             "to_int64_xint",
+        "to_uint64_rnint",     "to_uint64_rninta",        "to_uint64_ceil",              "to_uint64_floor",
+        "to_uint64_int",       "to_uint64_xrnint",        "to_uint64_xrninta",           "to_uint64_xceil",
+        "to_uint64_xfloor",    "to_uint64_xint",          "fitsint64",                   "fitsuint64",
+        "from_bid64",          "from_dpd64",              "parse",                       "from_int64",
+        "from_uint64",         "parse_ctx",               "round_integral_mode",         "to_int64_xmode",
+    };
+    if (std.mem.eql(u8, op, "fma")) return 3;
+    for (two) |t| {
+        if (std.mem.eql(u8, t, op)) return 2;
+    }
+    for (one) |t| {
+        if (std.mem.eql(u8, t, op)) return 1;
+    }
+    return null;
+}
+
+/// R-7 operand-count rule. Too few operands is always an error. Intel's own
+/// runner (readtest.c) splits a line by token count and passes each function
+/// only the operands it takes, so an Intel line may carry extra operands the op
+/// ignores (18 nextup/nextdown lines do). Every other source must match.
+fn operandCountOK(case: *const Case) bool {
+    const n = arity(case.operation) orelse return false;
+    if (case.source == .Intel) return case.operands.len >= n;
+    return case.operands.len == n;
 }
 
 // MARK: - Dispatch helpers
@@ -624,7 +739,6 @@ pub const Outcome = struct {
     passed: u64 = 0,
     failed: u64 = 0,
     skipped: u64 = 0,
-    unimplemented: u64 = 0,
     failures: std.ArrayList([]const u8) = .empty,
 };
 
@@ -638,7 +752,7 @@ fn runCase(a: std.mem.Allocator, case: *const Case, out: *Outcome) void {
     const t = trimLine(case.text);
     const skipped = switch (case.source) {
         .Dectest => contains(SKIP_LINES[0..], t),
-        .Intel => contains(INTEL_SKIP[0..], t),
+        .Intel => skips.intelSkips(t),
         .Fptest, .Native => false,
     };
     if (skipped) {
@@ -646,19 +760,24 @@ fn runCase(a: std.mem.Allocator, case: *const Case, out: *Outcome) void {
         return;
     }
 
+    // R-7: a line whose operand count doesn't fit its op is a failure naming it,
+    // never a crash or a silent drop. Skip-list it (with a reason) to accept it.
+    if (!operandCountOK(case)) {
+        out.failed += 1;
+        if (out.failures.items.len < FAILURE_CAP) {
+            out.failures.append(a, std.fmt.allocPrint(a, "[{s}] {s}\n  operand count {d} does not fit op '{s}' (arity {?d})", .{ @tagName(case.source), case.text, case.operands.len, case.operation, arity(case.operation) }) catch "?") catch {};
+        }
+        return;
+    }
+
     var fl = Flags.new();
     var ctx = Context.make(case.rounding, &fl);
     const disp = dispatch(case, &ctx) orelse {
-        // A native line exists to be run: one the dispatcher can't run is a
-        // failure, not `unimplemented` (D48ZigWorkOrder.md Z-10).
-        if (case.source == .Native) {
-            out.failed += 1;
-            if (out.failures.items.len < FAILURE_CAP) {
-                out.failures.append(a, std.fmt.allocPrint(a, "[Native] {s}\n  no core dispatch for {s}", .{ case.text, case.operation }) catch "?") catch {};
-            }
-            return;
+        // An included op with no dispatch arm is a failure, not a gap (R-7).
+        out.failed += 1;
+        if (out.failures.items.len < FAILURE_CAP) {
+            out.failures.append(a, std.fmt.allocPrint(a, "[{s}] {s}\n  no dispatch arm for '{s}'", .{ @tagName(case.source), case.text, case.operation }) catch "?") catch {};
         }
-        out.unimplemented += 1;
         return;
     };
 
@@ -752,8 +871,8 @@ pub const DECTEST_FILES = [_][]const u8{
     "log10.decTest",
 };
 
-pub const SKIP_LINES = @import("skips.zig").DECTEST_SKIP;
-pub const INTEL_SKIP = @import("skips.zig").INTEL_SKIP;
+const skips = @import("skips.zig");
+pub const SKIP_LINES = skips.DECTEST_SKIP;
 
 // MARK: - Test entry
 
@@ -764,11 +883,11 @@ test "rosetta core gate (dectest+fptest+intel+native)" {
 
     const out = run_all(a);
     const attempted = out.passed + out.failed;
-    std.debug.print("\nrosetta core: {d} passed, {d} failed, {d} skipped, {d} unimplemented (of {d} attempted)\n", .{ out.passed, out.failed, out.skipped, out.unimplemented, attempted });
+    std.debug.print("\nrosetta core: {d} passed, {d} failed, {d} skipped (of {d} attempted)\n", .{ out.passed, out.failed, out.skipped, attempted });
     if (out.failed != 0) {
         for (out.failures.items) |f| std.debug.print("----\n{s}\n", .{f});
         std.debug.print("{d} vectors failed\n", .{out.failed});
         return error.RosettaFailures;
     }
-    try std.testing.expect(out.passed >= 87978);
+    try std.testing.expect(out.passed >= 152256);
 }

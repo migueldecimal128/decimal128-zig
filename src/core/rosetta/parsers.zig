@@ -7,6 +7,7 @@ const Round = @import("../round.zig").Round;
 const cse = @import("case.zig");
 const Case = cse.Case;
 const Source = cse.Source;
+const maps = @import("maps.zig");
 
 const List = std.ArrayList(Case);
 
@@ -209,7 +210,9 @@ fn parseCase(a: std.mem.Allocator, line: []const u8, rounding: Round, list: *Lis
     var lhsTok: [3][]const u8 = undefined;
     const nLhs = splitWhitespaceLimit(lhs, 3, &lhsTok);
     if (nLhs < 3) return;
-    const operation = lower(a, lhsTok[1]);
+    // Every operation maps through the dectest INCLUDE table (Rosetta.md §9);
+    // an excluded or undecided token is dropped here and caught by coverage_test.
+    const operation = maps.lookup(&maps.DECTEST_INCLUDE, lower(a, lhsTok[1])) orelse return;
     var opsBuf: [3][]const u8 = undefined;
     const nOps = extractOperands(a, lhsTok[2], 3, &opsBuf);
     if (nOps == 0) return;
@@ -250,11 +253,7 @@ pub const FPTEST_FILES = [_][]const u8{
 };
 
 fn fpOperation(symbol: []const u8) ?[]const u8 {
-    if (std.mem.eql(u8, symbol, "+")) return "add";
-    if (std.mem.eql(u8, symbol, "-")) return "subtract";
-    if (std.mem.eql(u8, symbol, "*")) return "multiply";
-    if (std.mem.eql(u8, symbol, "/")) return "divide";
-    return null;
+    return maps.lookup(&maps.FPTEST_INCLUDE, symbol);
 }
 fn fpRounding(r: []const u8) Round {
     if (std.mem.eql(u8, r, "=0")) return Round.ROUND_TIES_TO_EVEN;
@@ -326,55 +325,8 @@ pub fn parseFptest(a: std.mem.Allocator, input: []const u8, list: *List) void {
 pub const INTEL_FILE = "readtest.in";
 
 fn intelOperation(func: []const u8) ?[]const u8 {
-    const map = .{
-        .{ "bid128_abs", "abs" },                                                 .{ "bid128_add", "add" },
-        .{ "bid128_class", "ieeeclass" },                                         .{ "bid128_copySign", "copysign" },
-        .{ "bid128_div", "divide" },                                              .{ "bid128_exp", "exp" },
-        .{ "bid128_exp10", "exp10" },                                             .{ "bid128_fma", "fma" },
-        .{ "bid128_isFinite", "isfinite" },                                       .{ "bid128_isInf", "isinf" },
-        .{ "bid128_isNaN", "isnan" },                                             .{ "bid128_isNormal", "isnormal" },
-        .{ "bid128_isSignaling", "issignaling" },                                 .{ "bid128_isSigned", "issigned" },
-        .{ "bid128_isSubnormal", "issubnormal" },                                 .{ "bid128_isZero", "iszero" },
-        .{ "bid128_log", "ln" },                                                  .{ "bid128_log10", "log10" },
-        .{ "bid128_log1p", "lnp1" },                                              .{ "bid128_expm1", "expm1" },
-        .{ "bid128_maxnum", "max" },                                              .{ "bid128_maxnum_mag", "maxmag" },
-        .{ "bid128_minnum", "min" },                                              .{ "bid128_minnum_mag", "minmag" },
-        .{ "bid128_mul", "multiply" },                                            .{ "bid128_nextdown", "nextminus" },
-        .{ "bid128_nextup", "nextplus" },                                         .{ "bid128_quantexp", "quantexp" },
-        .{ "bid128_quantize", "quantize" },                                       .{ "bid128_quiet_equal", "isequal" },
-        .{ "bid128_quiet_greater", "isgreater" },                                 .{ "bid128_quiet_greater_equal", "isgreaterequal" },
-        .{ "bid128_quiet_greater_unordered", "isgreaterunordered" },              .{ "bid128_quiet_less", "isless" },
-        .{ "bid128_quiet_less_equal", "islessequal" },                            .{ "bid128_quiet_less_unordered", "islessunordered" },
-        .{ "bid128_quiet_not_equal", "isnotequal" },                              .{ "bid128_quiet_not_greater", "isnotgreater" },
-        .{ "bid128_quiet_not_less", "isnotless" },                                .{ "bid128_quiet_ordered", "isordered" },
-        .{ "bid128_quiet_unordered", "isunordered" },                             .{ "bid128_rem", "remaindernear" },
-        .{ "bid128_round_integral_exact", "tointegralx" },                        .{ "bid128_round_integral_nearest_away", "round_integral_nearest_away" },
-        .{ "bid128_round_integral_nearest_even", "round_integral_nearest_even" }, .{ "bid128_round_integral_negative", "round_integral_negative" },
-        .{ "bid128_round_integral_positive", "round_integral_positive" },         .{ "bid128_round_integral_zero", "round_integral_zero" },
-        .{ "bid128_sameQuantum", "samequantum" },                                 .{ "bid128_scalbn", "scaleb" },
-        .{ "bid128_signaling_greater", "sig_greater" },                           .{ "bid128_signaling_greater_equal", "sig_greater_equal" },
-        .{ "bid128_signaling_greater_unordered", "sig_greater_unordered" },       .{ "bid128_signaling_less", "sig_less" },
-        .{ "bid128_signaling_less_equal", "sig_less_equal" },                     .{ "bid128_signaling_less_unordered", "sig_less_unordered" },
-        .{ "bid128_signaling_not_greater", "sig_not_greater" },                   .{ "bid128_signaling_not_less", "sig_not_less" },
-        .{ "bid128_sqrt", "sqrt" },                                               .{ "bid128_sub", "subtract" },
-        .{ "bid128_to_int64_ceil", "to_int64_ceil" },                             .{ "bid128_to_int64_floor", "to_int64_floor" },
-        .{ "bid128_to_int64_int", "to_int64_int" },                               .{ "bid128_to_int64_rnint", "to_int64_rnint" },
-        .{ "bid128_to_int64_rninta", "to_int64_rninta" },                         .{ "bid128_to_int64_xceil", "to_int64_xceil" },
-        .{ "bid128_to_int64_xfloor", "to_int64_xfloor" },                         .{ "bid128_to_int64_xint", "to_int64_xint" },
-        .{ "bid128_to_int64_xrnint", "to_int64_xrnint" },                         .{ "bid128_to_int64_xrninta", "to_int64_xrninta" },
-        // Unsigned convert-to-integer: full directed family (five directions ×
-        // {quiet, signal-inexact}), mirroring the signed to_int64 set.
-        .{ "bid128_to_uint64_ceil", "to_uint64_ceil" },                           .{ "bid128_to_uint64_floor", "to_uint64_floor" },
-        .{ "bid128_to_uint64_int", "to_uint64_int" },                             .{ "bid128_to_uint64_rnint", "to_uint64_rnint" },
-        .{ "bid128_to_uint64_rninta", "to_uint64_rninta" },                       .{ "bid128_to_uint64_xceil", "to_uint64_xceil" },
-        .{ "bid128_to_uint64_xfloor", "to_uint64_xfloor" },                       .{ "bid128_to_uint64_xint", "to_uint64_xint" },
-        .{ "bid128_to_uint64_xrnint", "to_uint64_xrnint" },                       .{ "bid128_to_uint64_xrninta", "to_uint64_xrninta" },
-        .{ "bid128_totalOrder", "totalorder" },                                   .{ "bid128_totalOrderMag", "totalordermag" },
-    };
-    inline for (map) |pair| {
-        if (std.mem.eql(u8, func, pair[0])) return pair[1];
-    }
-    return null;
+    if (!maps.intelInScope(func)) return null;
+    return maps.lookup(&maps.INTEL_INCLUDE, func);
 }
 
 fn intelRounding(code: i64) Round {

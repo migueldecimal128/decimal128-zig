@@ -1,6 +1,8 @@
 //! Per-line vector filters, ported verbatim from the Rust harness
 //! (RosettaDectestSkips + RosettaIntelSkips). Matched by trimmed line text.
 
+const std = @import("std");
+
 pub const DECTEST_SKIP = [_][]const u8{
     "dqabs523 abs  sNaN    ->  NaN   Invalid_operation",
     "dqabs525 abs  sNaN33  ->  NaN33 Invalid_operation",
@@ -210,4 +212,35 @@ pub const INTEL_SKIP = [_][]const u8{
     "bid128_rem 2 [397cdc9a254ff562,99bc2af7b316f57c] [268d807293a0dcac,afddbd631e831cbb] [a68c1d3c3991cbb19eee601c8bdcb12c] 00",
     "bid128_rem 3 [397cdc9a254ff562,99bc2af7b316f57c] [268d807293a0dcac,afddbd631e831cbb] [a68c1d3c3991cbb19eee601c8bdcb12c] 00",
     "bid128_rem 4 [397cdc9a254ff562,99bc2af7b316f57c] [268d807293a0dcac,afddbd631e831cbb] [a68c1d3c3991cbb19eee601c8bdcb12c] 00",
+    // from_string: malformed strings. We return NaN and raise invalid; Intel
+    // returns NaN with no flag (and reads the valid prefix of "1.1E-2E").
+    "bid128_from_string 0 1.. [7c000000000000000000000000000000] 00",
+    "bid128_from_string 0 1.1P2 [7c000000000000000000000000000000] 00",
+    "bid128_from_string 0 1.1EE [7c000000000000000000000000000000] 00",
+    "bid128_from_string 0 1.1P-2 [7c000000000000000000000000000000] 00",
+    "bid128_from_string 0 1.1E-2E [303a000000000000000000000000000b] 00",
+    "bid128_from_string 0 +INFi [7c000000000000000000000000000000] 00",
+    "bid128_from_string 0 +SNANi [7e000000000000000000000000000000] 00",
+    "bid128_from_string 0 +INFINITYi [7c000000000000000000000000000000] 00",
+    "bid128_from_string 0 INFi [7c000000000000000000000000000000] 00",
+    "bid128_from_string 0 SNANi [7e000000000000000000000000000000] 00",
+    "bid128_from_string 0 INFINITYi [7c000000000000000000000000000000] 00",
 };
+
+/// Intel lines outside this library's scope: lrint/lround tagged
+/// `longintsize=32` test a 32-bit `long` result (like to_int32_*, out of scope).
+/// On scalbln the same tag describes the exponent argument, so those lines run.
+fn isOutOfScopeIntelLine(t: []const u8) bool {
+    return (std.mem.startsWith(u8, t, "bid128_lrint ") or std.mem.startsWith(u8, t, "bid128_lround ")) and
+        (std.mem.indexOf(u8, t, " longintsize=32") != null);
+}
+
+/// The Intel per-line filter: skip-listed lines + out-of-scope lines. `t` is the
+/// trimmed line.
+pub fn intelSkips(t: []const u8) bool {
+    if (isOutOfScopeIntelLine(t)) return true;
+    for (INTEL_SKIP) |s| {
+        if (std.mem.eql(u8, s, t)) return true;
+    }
+    return false;
+}
