@@ -111,15 +111,15 @@ test "d48 gap lines: every recorded D48 answer matches" {
     const io = threaded.io();
 
     // Swift / C / Rust: gap 49 / 350 / 5, pow-cohort 238 / 36 / 16 -- 694 lines in
-    // all. The 1,330 compound-1+x lines moved to transccompound.txt
-    // (CompoundD48OnePlusXWorkOrder.md CX-6), where they are active. translargen.txt:
+    // all. The 1,330 compound-1+x lines moved to transcendental_compound.txt
+    // (CompoundD48OnePlusXWorkOrder.md CX-6), where they are active. transcendental_large_n.txt:
     // 21 gap lines, the large-n route's near-1 family (PownLargeNWorkOrder.md LN-6).
     const Expected = struct { file: []const u8, counts: [TAGS.len]usize };
     const expected = [_]Expected{
-        .{ .file = "transcsweep.txt", .counts = .{ 49, 238, 0 } },
-        .{ .file = "transcstress.txt", .counts = .{ 350, 36, 0 } },
-        .{ .file = "transcoracle.txt", .counts = .{ 5, 16, 0 } },
-        .{ .file = "translargen.txt", .counts = .{ 21, 0, 0 } },
+        .{ .file = "transcendental_sweep.txt", .counts = .{ 49, 238, 0 } },
+        .{ .file = "transcendental_stress.txt", .counts = .{ 350, 36, 0 } },
+        .{ .file = "transcendental_pown_rootn.txt", .counts = .{ 5, 16, 0 } },
+        .{ .file = "transcendental_large_n.txt", .counts = .{ 21, 0, 0 } },
     };
     var total: usize = 0;
     var diffs: usize = 0;
