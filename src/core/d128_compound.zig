@@ -20,6 +20,7 @@ const Context = ctx_mod.Context;
 const Round = @import("round.zig").Round;
 const add = @import("d128_arith_add.zig");
 const pown = @import("d128_pown.zig");
+const compare = @import("d128_arith_compare.zig");
 const d48mod = @import("d48.zig");
 const D48 = d48mod.D48;
 const addsub48 = @import("d48_addsub.zig");
@@ -133,6 +134,17 @@ fn compoundPowerD48(t: D48, tExact: bool, n: i64, rounding: Round, ctxnull: ?*Co
 }
 
 fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
+    // |n| > 2^31: pown's log route on ε = x itself, with the tiny rule; neither
+    // t = 1 + x nor round-to-odd (PownLargeNWorkOrder.md LN-4).
+    if (@abs(n) > pown.POWN_LARGE_N) {
+        if (d.d128_signFlag(x)) {
+            const cmp = compare.cmpMagFnzFnz(x, d.d128_fromInt64(1));
+            if (cmp > 0) return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .COMPOUND_X_LT_NEG_ONE); // x < −1
+            if (cmp == 0) return compoundMinusOne(x, n, ctxnull);
+        }
+        const eps = logd48.d48_fromD128(x, d.d128_signFlag(x));
+        return compoundZeroResult(x, n, pown.pown_largeN(eps, n, false, true, rounding, ctxnull));
+    }
     const span = compoundOnePlusXSpan(x);
     if (span <= 34) {
         // 1 + x is an exact D128: the add below never rounds.

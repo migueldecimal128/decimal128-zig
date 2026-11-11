@@ -92,6 +92,21 @@ pub const D48_LOG10_TABLE = [10]D48{
     w(0x33e5ffdbbdffdf7d, 0xe6a988af84d1b52e, 0x00000000a725b6c9, -96), // 0.954242509439324874590055806510230618400257728381
 };
 
+// log1p series weights (−1)^(k+1)/k, k = 1..10: log1p(ε) = ε·Σ w[k−1]·ε^(k−1)
+// for |ε| < 10^-5 (pown / compound at |n| > 2^31, PownLargeNWorkOrder.md).
+pub const D48_LOG1P_WEIGHTS = [10]D48{
+    w(0x0000000000000001, 0x0000000000000000, 0x0000000000000000, 0), // 1
+    w(0x0000000000000005, 0x0000000000000000, 0x0000000000000000, -1), // -0.5
+    w(0x7fc0555555555555, 0xaf6bdc9cdcd03b0e, 0x000000003a632f01, -96), // 0.333333333333333333333333333333333333333333333333
+    w(0x0000000000000019, 0x0000000000000000, 0x0000000000000000, -3), // -0.25
+    w(0x0000000000000002, 0x0000000000000000, 0x0000000000000000, -2), // 0.2
+    w(0x3fe02aaaaaaaaaab, 0xd7b5ee4e6e681d87, 0x000000001d319780, -95), // -0.166666666666666666666666666666666666666666666667
+    w(0x36c0249249249249, 0x0209a7b0f0eb8706, 0x000000001905ef93, -96), // 0.142857142857142857142857142857142857142857142857
+    w(0x000000000000007d, 0x0000000000000000, 0x0000000000000000, -5), // -0.125
+    w(0xd5401c71c71c71c7, 0x8fce9edef4456904, 0x0000000013766500, -96), // 0.111111111111111111111111111111111111111111111111
+    w(0x0000000000000001, 0x0000000000000000, 0x0000000000000000, -1), // -0.1
+};
+
 // MARK: - Tests
 
 test "every literal equals the decimal it encodes" {
@@ -158,6 +173,16 @@ test "every literal equals the decimal it encodes" {
     try std.testing.expect(eq(D48_LOG10_TABLE[7], d48_parse("0.845098040014256830712216258592636193483572396324")));
     try std.testing.expect(eq(D48_LOG10_TABLE[8], d48_parse("0.903089986991943585641216684173479080304569644386")));
     try std.testing.expect(eq(D48_LOG10_TABLE[9], d48_parse("0.954242509439324874590055806510230618400257728381")));
+    try std.testing.expect(eq(D48_LOG1P_WEIGHTS[0], d48_parse("1")));
+    try std.testing.expect(eq(D48_LOG1P_WEIGHTS[1], d48_parse("-0.5")));
+    try std.testing.expect(eq(D48_LOG1P_WEIGHTS[2], d48_parse("0.333333333333333333333333333333333333333333333333")));
+    try std.testing.expect(eq(D48_LOG1P_WEIGHTS[3], d48_parse("-0.25")));
+    try std.testing.expect(eq(D48_LOG1P_WEIGHTS[4], d48_parse("0.2")));
+    try std.testing.expect(eq(D48_LOG1P_WEIGHTS[5], d48_parse("-0.166666666666666666666666666666666666666666666667")));
+    try std.testing.expect(eq(D48_LOG1P_WEIGHTS[6], d48_parse("0.142857142857142857142857142857142857142857142857")));
+    try std.testing.expect(eq(D48_LOG1P_WEIGHTS[7], d48_parse("-0.125")));
+    try std.testing.expect(eq(D48_LOG1P_WEIGHTS[8], d48_parse("0.111111111111111111111111111111111111111111111111")));
+    try std.testing.expect(eq(D48_LOG1P_WEIGHTS[9], d48_parse("-0.1")));
     try std.testing.expect(eq(D48_ONE, d48_parse("1")));
     try std.testing.expect(eq(D48_LN10, d48_parse("2.30258509299404568401799145468436420760110148863")));
     try std.testing.expect(eq(D48_Z_THRESHOLD, d48_parse("0.02")));

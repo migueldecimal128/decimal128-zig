@@ -8,7 +8,8 @@
 //! n is i64 and every value of it is valid (D48ZigWorkOrder.md Z-8, Rust R-9):
 //! |n| is taken as u64 (`@abs`) and every product with n is formed in i128, so
 //! n = minInt(i64) follows the rules (overflow / full underflow / ±1) instead of
-//! overflowing. Swift traps there; this is a deliberate difference.
+//! overflowing. For |n| > 2^31 the result comes from pown_largeN's log route,
+//! whose error does not grow with n (PownLargeNWorkOrder.md).
 
 const std = @import("std");
 const d = @import("d128.zig");
@@ -30,6 +31,10 @@ const D48 = d48mod.D48;
 const decide = @import("d48_decide.zig");
 const U128 = @import("../primitive/u128.zig").U128;
 const U320 = @import("../primitive/u320.zig").U320;
+const addsub48 = @import("d48_addsub.zig");
+const d48fma = @import("d48_fma.zig");
+const lc = @import("d48_log_constants.zig");
+const expd48 = @import("d128_exp_d48.zig");
 
 const POWN_QEXP_OVER: i64 = 6200;
 const POWN_QEXP_UNDER: i64 = -6250;
@@ -82,6 +87,55 @@ fn ladderStartBit(m: u64) u64 {
 fn pownFNZ_powGE3(x: D128, n: u64, rounding: Round, ctxnull: ?*Context) D128 {
     verify(n >= 3, "");
     return pown_d48Positive(logd48.d48_fromD128(x, d.d128_signFlag(x)), n, pownPositiveExact(x, n), rounding, ctxnull);
+}
+
+// MARK: - large n (PownLargeNWorkOrder.md)
+
+/// |n| above which pown and compound take the log route (LN-1). Up to it the D48
+/// ladder's error, about |n|·5·10^-48, stays below 10^-38; past about 10^12 it
+/// exceeds an ulp.
+pub const POWN_LARGE_N: u64 = 1 << 31;
+
+/// log1p(ε) for |ε| < 10^-5: ε·Σ (−1)^(k+1)·ε^(k−1)/k, Horner in D48. Ten terms
+/// reach 48 digits relative to ε however small ε is; the general
+/// d48_logMagnitude is only absolutely accurate near 1.
+pub fn d48_log1pSeries(eps: D48) D48 {
+    const w = &lc.D48_LOG1P_WEIGHTS;
+    var acc = w[w.len - 1];
+    var k: usize = w.len - 1;
+    while (k > 0) {
+        k -= 1;
+        acc = d48fma.d48_fma(acc, eps, w[k]);
+    }
+    return d48mod.d48_multiply(acc, eps);
+}
+
+/// ±(1 + ε)^n for |n| > 2^31, rounded once: ε = |x| − 1 (pown) or x (compound),
+/// exact in D48. |ε| >= 10^-5 certainly overflows or fully underflows; below it
+/// z = n·log1p(ε)/ln10 has absolute error about 10^-43 for any finite result, so
+/// 10^z keeps about 8 guard digits whatever n is. No exact rule applies (x^n is
+/// exact here only for |x| ∈ {1, 10}, handled before), so a result too close to
+/// a rounding boundary is rounded as is: the documented 1-ulp gap, which here
+/// includes bases a few ulps from 1 in every mode (PownLargeNWorkOrder.md LN-6).
+/// `tinyRule` (compound only, whose ε can be far below 10^-34): |z| < 10^-35
+/// makes 10^z 1 ± tiny, decided by z's sign.
+pub fn pown_largeN(eps: D48, n: i64, resultSign: bool, tinyRule: bool, rounding: Round, ctxnull: ?*Context) D128 {
+    verify((@abs(n) > POWN_LARGE_N) and !d48mod.d48_isZero(eps), "");
+    // |n·ln(1 + ε)| > 2·10^4: the magnitude exceeds 1 iff ε and n share a sign (LN-3).
+    if (d48mod.d48_sciExp(eps) >= -5) {
+        return if (d48mod.d48_signFlag(eps) == (n < 0))
+            finalize.finalizeOverflow_ctxnull(resultSign, rounding, ctxnull)
+        else
+            finalize.finalizeUnderflowFullySwamped(resultSign, rounding, ctxnull);
+    }
+    const z = d48div.d48_divide(d48mod.d48_multiply(d48_log1pSeries(eps), d48mod.d48_fromInt32(n)), lc.D48_LN10);
+    if (tinyRule and (d48mod.d48_sciExp(z) < decide.TINY_SCI_EXP)) {
+        return decide.d48_forceInexact(decide.d48_onePlusTiny(!d48mod.d48_signFlag(z), rounding, ctxnull), ctxnull);
+    }
+    // z on an integer is a D48 accident (the true z is irrational): still Inexact.
+    if (expd48.exp10Trivial(resultSign, z, rounding, ctxnull)) |t| return decide.d48_forceInexact(t, ctxnull);
+    const s = expd48.exp10Scaled_d48(z);
+    return expd48.finalizeScaled(resultSign, s.z, s.n, rounding, ctxnull);
 }
 
 // MARK: - D48-base bodies (shared with compound, CompoundD48OnePlusXWorkOrder.md CX-2)
@@ -258,6 +312,13 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
         if (minPreferredQExp > 0) minPreferredQExp = 0;
         const preferredQExp = if (preferredQExpLong > minPreferredQExp) preferredQExpLong else minPreferredQExp;
         return tenPowN(negative, n, preferredQExp, rounding, ctxnull);
+    }
+
+    // |n| > 2^31: 10^(n·log1p(ε)/ln10) with ε = |x| − 1, whose error does not grow
+    // with n (pown_largeN).
+    if (@abs(n) > POWN_LARGE_N) {
+        const eps = addsub48.d48_subtract(logd48.d48_fromD128(x, false), d48mod.d48_fromInt32(1));
+        return pown_largeN(eps, n, negative, false, rounding, ctxnull);
     }
 
     // n <= -2: |x|^|n| and the reciprocal in D48, rounded once

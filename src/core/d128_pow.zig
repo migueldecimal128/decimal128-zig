@@ -199,7 +199,7 @@ fn iroot5(v: u128) ?u128 {
 fn powFromD48(x: D128, y: D128, preferred: i64, rounding: Round, ctxnull: ?*Context) D128 {
     const log10X48 = logd48.d48_logMagnitude(logd48.d48_fromD128(x, false), true);
     const u = d48mod.d48_multiply(logd48.d48_fromD128(y, d.d128_signFlag(y)), log10X48);
-    if (expd48.exp10Trivial(u, rounding, ctxnull)) |t| return t;
+    if (expd48.exp10Trivial(false, u, rounding, ctxnull)) |t| return t;
     const s = expd48.exp10Scaled_d48(u);
     const uMag = mulm.mulPow10_320(U320.fromDw0(1000), @max(0, d48mod.d48_sciExp(u) + 1));
     if (expd48.ambiguousScaled(s, u320m.add_320_320x320(expd48.E_EXP_D48, uMag))) {
@@ -208,7 +208,7 @@ fn powFromD48(x: D128, y: D128, preferred: i64, rounding: Round, ctxnull: ?*Cont
             return decide.d48_forceInexact(decide.d48_onePlusTiny(!d48mod.d48_signFlag(u), rounding, ctxnull), ctxnull);
         }
     }
-    return expd48.finalizeScaled(s.z, s.n, rounding, ctxnull);
+    return expd48.finalizeScaled(false, s.z, s.n, rounding, ctxnull);
 }
 
 fn powFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
