@@ -12,9 +12,12 @@
 //!   - result    -> compared by rendered string / canonical BID pattern / Int /
 //!                  DecimalComparison; flags via DecimalFlags.
 //!
-//! Intentional skips (counted, never failed): the shared dectest/Intel skip
-//! lists, Intel-only NaN-payload + min/max cohort conventions (reconciled only at
-//! the D128 level), the fptest trap-wrap, and a few DPD-hex NaN compare results.
+//! Intel expected values go through the core runner's Intel expectation-normalize
+//! (NaN payload, min/max Number cohort) by reference before the compare
+//! (WrapperIntelNormalizeWorkOrder.md WN-1/WN-2), so every Intel line is checked
+//! exactly. Intentional skips (counted by reason, never failed): the shared
+//! dectest/Intel skip lists, the fptest trap-wrap, and a few DPD-hex NaN compare
+//! results.
 
 const std = @import("std");
 
@@ -42,7 +45,28 @@ pub const Outcome = struct {
     failed: u64 = 0,
     skipped: u64 = 0,
     failures: std.ArrayList([]const u8) = .empty,
+    /// Skip count per reason, printed after the totals (as Swift's runner does).
+    reasons: std.StringArrayHashMapUnmanaged(u64) = .empty,
+    last_reason: []const u8 = "",
+
+    fn skip(self: *Outcome, a: std.mem.Allocator, reason: []const u8) void {
+        self.skipped += 1;
+        const gop = self.reasons.getOrPut(a, reason) catch @panic("oom");
+        if (!gop.found_existing) gop.value_ptr.* = 0;
+        gop.value_ptr.* += 1;
+        self.last_reason = reason;
+    }
+
+    /// Undo the last skip (a native line the wrapper skips is a failure instead).
+    fn unskip(self: *Outcome) void {
+        self.skipped -= 1;
+        if (self.reasons.getPtr(self.last_reason)) |n| n.* -= 1;
+    }
 };
+
+/// Why a plan was skipped: a fixed label, plus a detail (the op name) for
+/// "no dispatch arm".
+const SkipWhy = struct { label: []const u8, detail: []const u8 = "" };
 
 const FAILURE_CAP: usize = 40;
 
@@ -67,7 +91,7 @@ const Plan = union(enum) {
     Bool: BoolPlan,
     Cmp: CmpPlan,
     Int: IntPlan,
-    Skip,
+    Skip: SkipWhy,
     // An unconditional pass the arm already adjudicated (e.g. strict parse
     // correctly rejected a malformed string — there is no value/flag column to
     // compare). And a hard failure with a ready-made diagnostic message.
@@ -162,9 +186,9 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
 
     // Ternary fma — cross-checked through the `_rnd` surface as well as `_ctx`.
     if (eq(op, "fma")) {
-        const a = decode(opAt(case, 0), pc) orelse return .Skip;
-        const b = decode(opAt(case, 1), pc) orelse return .Skip;
-        const c = decode(opAt(case, 2), pc) orelse return .Skip;
+        const a = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
+        const b = decode(opAt(case, 1), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
+        const c = decode(opAt(case, 2), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
         const rnd = ctx.rounding;
         return decRnd(ctx.fma(a, b, c), rnd.fma(a, b, c), true);
     }
@@ -225,8 +249,8 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     if (eq(op, "nextplus")) return un1bare(case, pc, Decimal128.nextUp);
     if (eq(op, "nextminus")) return un1bare(case, pc, Decimal128.nextDown);
     if (eq(op, "copysign")) {
-        const x = decode(opAt(case, 0), pc) orelse return .Skip;
-        const y = decode(opAt(case, 1), pc) orelse return .Skip;
+        const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
+        const y = decode(opAt(case, 1), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
         // copysign(x, y): magnitude of x, sign of y.
         return dec(Decimal128.fromSignMagnitude(y, x), .automatic, false);
     }
@@ -234,19 +258,19 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     // Quantum.
     if (eq(op, "quantize")) return bin2ctx(case, pc, ctx, DecimalContext.quantized);
     if (eq(op, "samequantum")) {
-        const x = decode(opAt(case, 0), pc) orelse return .Skip;
-        const y = decode(opAt(case, 1), pc) orelse return .Skip;
+        const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
+        const y = decode(opAt(case, 1), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
         return .{ .Bool = .{ .value = x.hasSameQuantum(y), .check_flags = false } };
     }
     if (eq(op, "scaleb")) {
-        const x = decode(opAt(case, 0), pc) orelse return .Skip;
-        const n = parseI64(opAt(case, 1)) orelse return .Skip;
+        const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
+        const n = parseI64(opAt(case, 1)) orelse return .{ .Skip = .{ .label = "operand-form" } };
         return dec(ctx.scaled(x, n), .automatic, true);
     }
 
     // → Int: classification, quantum exponent, int64 conversions.
     if (eq(op, "ieeeclass")) {
-        const x = decode(opAt(case, 0), pc) orelse return .Skip;
+        const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
         if (case.source == .Dectest) {
             // dectest spells the class as a name ("+Normal", "sNaN", ...).
             const got = coreGate.dectestClassName(x.decimalClass().code());
@@ -256,7 +280,7 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
         return .{ .Int = .{ .value = @intFromEnum(x.decimalClass()), .check_flags = false } };
     }
     if (eq(op, "quantexp")) {
-        const x = decode(opAt(case, 0), pc) orelse return .Skip;
+        const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
         return .{ .Int = .{ .value = ctx.quantumExponent(x), .check_flags = true } };
     }
     // Convert to Int64 — 5 directions × {quiet, signal-inexact}. `evaluate` has
@@ -264,13 +288,13 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     if (eq(op, "to_int64_rnint") or eq(op, "to_int64_rninta") or eq(op, "to_int64_ceil") or
         eq(op, "to_int64_floor") or eq(op, "to_int64_int"))
     {
-        const x = decode(opAt(case, 0), pc) orelse return .Skip;
+        const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
         return .{ .Int = .{ .value = ctx.toInt64(x), .check_flags = true } };
     }
     if (eq(op, "to_int64_xrnint") or eq(op, "to_int64_xrninta") or eq(op, "to_int64_xceil") or
         eq(op, "to_int64_xfloor") or eq(op, "to_int64_xint"))
     {
-        const x = decode(opAt(case, 0), pc) orelse return .Skip;
+        const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
         return .{ .Int = .{ .value = ctx.toInt64SignalingInexact(x), .check_flags = true } };
     }
     // Convert to UInt64 — 5 directions × {quiet, signal-inexact}. `evaluate` has
@@ -279,13 +303,13 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     if (eq(op, "to_uint64_rnint") or eq(op, "to_uint64_rninta") or eq(op, "to_uint64_ceil") or
         eq(op, "to_uint64_floor") or eq(op, "to_uint64_int"))
     {
-        const x = decode(opAt(case, 0), pc) orelse return .Skip;
+        const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
         return .{ .Int = .{ .value = @bitCast(ctx.toUInt64(x)), .check_flags = true, .unsigned = true } };
     }
     if (eq(op, "to_uint64_xrnint") or eq(op, "to_uint64_xrninta") or eq(op, "to_uint64_xceil") or
         eq(op, "to_uint64_xfloor") or eq(op, "to_uint64_xint"))
     {
-        const x = decode(opAt(case, 0), pc) orelse return .Skip;
+        const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
         return .{ .Int = .{ .value = @bitCast(ctx.toUInt64SignalingInexact(x)), .check_flags = true, .unsigned = true } };
     }
 
@@ -306,35 +330,35 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
 
     // Total order (no flags).
     if (eq(op, "totalorder")) {
-        const x = decode(opAt(case, 0), pc) orelse return .Skip;
-        const y = decode(opAt(case, 1), pc) orelse return .Skip;
+        const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
+        const y = decode(opAt(case, 1), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
         return .{ .Bool = .{ .value = x.isTotallyOrdered(y), .check_flags = false } };
     }
     if (eq(op, "totalordermag")) {
-        const x = decode(opAt(case, 0), pc) orelse return .Skip;
-        const y = decode(opAt(case, 1), pc) orelse return .Skip;
+        const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
+        const y = decode(opAt(case, 1), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
         return .{ .Bool = .{ .value = x.isTotallyOrderedByMagnitude(y), .check_flags = false } };
     }
 
     // Three-way comparisons.
     if (eq(op, "compare")) {
-        const x = decode(opAt(case, 0), pc) orelse return .Skip;
-        const y = decode(opAt(case, 1), pc) orelse return .Skip;
+        const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
+        const y = decode(opAt(case, 1), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
         return .{ .Cmp = .{ .value = ctx.comparePartial(x, y), .check_flags = true } };
     }
     if (eq(op, "comparesig")) {
-        const x = decode(opAt(case, 0), pc) orelse return .Skip;
-        const y = decode(opAt(case, 1), pc) orelse return .Skip;
+        const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
+        const y = decode(opAt(case, 1), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
         return .{ .Cmp = .{ .value = ctx.comparePartialSignaling(x, y), .check_flags = true } };
     }
     if (eq(op, "comparetotal")) {
-        const x = decode(opAt(case, 0), pc) orelse return .Skip;
-        const y = decode(opAt(case, 1), pc) orelse return .Skip;
+        const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
+        const y = decode(opAt(case, 1), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
         return .{ .Cmp = .{ .value = x.totalOrdering(y), .check_flags = false } };
     }
     if (eq(op, "comparetotmag")) {
-        const x = decode(opAt(case, 0), pc) orelse return .Skip;
-        const y = decode(opAt(case, 1), pc) orelse return .Skip;
+        const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
+        const y = decode(opAt(case, 1), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
         return .{ .Cmp = .{ .value = x.totalMagnitudeOrdering(y), .check_flags = false } };
     }
 
@@ -342,11 +366,11 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     // 16-hex bid64/dpd64 word, parsed op-specifically (not the generic operand
     // decoder); exact, so no flags.
     if (eq(op, "from_bid64")) {
-        const word = cse.decimal64Hex(opAt(case, 0)) orelse return .Skip;
+        const word = cse.decimal64Hex(opAt(case, 0)) orelse return .{ .Skip = .{ .label = "operand-form" } };
         return dec(Decimal128.fromBid64(word), .automatic, false);
     }
     if (eq(op, "from_dpd64")) {
-        const word = cse.decimal64Hex(opAt(case, 0)) orelse return .Skip;
+        const word = cse.decimal64Hex(opAt(case, 0)) orelse return .{ .Skip = .{ .label = "operand-form" } };
         return dec(Decimal128.fromDpd64(word), .automatic, false);
     }
 
@@ -374,7 +398,7 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     // from_uint64 has no public constructor in this wrapper, so it falls through
     // to .Skip (counted).
     if (eq(op, "from_int64")) {
-        const n = parseI64(opAt(case, 0)) orelse return .Skip;
+        const n = parseI64(opAt(case, 0)) orelse return .{ .Skip = .{ .label = "operand-form" } };
         return dec(Decimal128.fromInt(n), .automatic, false);
     }
     // Rounding parse: the context's direction, flags into the context.
@@ -382,17 +406,17 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     // Quiet round-to-integral in the case's direction. The public quiet form
     // lives on Rounding and is flag-free, so only the value is checked.
     if (eq(op, "round_integral_mode")) {
-        const x = decode(opAt(case, 0), pc) orelse return .Skip;
+        const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
         return dec(ctx.rounding.roundToIntegral(x), .automatic, false);
     }
     // Convert to Int64, signaling inexact, in the case's direction (the context
     // already carries it).
     if (eq(op, "to_int64_xmode")) {
-        const x = decode(opAt(case, 0), pc) orelse return .Skip;
+        const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
         return .{ .Int = .{ .value = ctx.toInt64SignalingInexact(x), .check_flags = true } };
     }
 
-    return .Skip;
+    return .{ .Skip = .{ .label = "op", .detail = op } };
 }
 
 // Backing store for a formatted .Fail message (copied when the failure is
@@ -409,13 +433,13 @@ fn isQnan(x: Decimal128) bool {
 // MARK: - Dispatch helpers
 
 fn bin2ctx(case: *const Case, pc: ?*DecimalContext, ctx: *DecimalContext, comptime f: anytype) Plan {
-    const x = decode(opAt(case, 0), pc) orelse return .Skip;
-    const y = decode(opAt(case, 1), pc) orelse return .Skip;
+    const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
+    const y = decode(opAt(case, 1), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
     return dec(f(ctx, x, y), .automatic, true);
 }
 
 fn un1ctx(case: *const Case, pc: ?*DecimalContext, ctx: *DecimalContext, comptime f: anytype, check_flags: bool) Plan {
-    const x = decode(opAt(case, 0), pc) orelse return .Skip;
+    const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
     return dec(f(ctx, x), .automatic, check_flags);
 }
 
@@ -423,49 +447,49 @@ fn un1ctx(case: *const Case, pc: ?*DecimalContext, ctx: *DecimalContext, comptim
 // `_rnd` (flag-free, direction on `Rounding`) surfaces; the two must be
 // bit-identical. The `_ctx` result carries the value/flags check.
 fn un1ctxRnd(case: *const Case, pc: ?*DecimalContext, ctx: *DecimalContext, comptime fCtx: anytype, comptime fRnd: anytype) Plan {
-    const x = decode(opAt(case, 0), pc) orelse return .Skip;
+    const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
     const rnd = ctx.rounding;
     return decRnd(fCtx(ctx, x), fRnd(rnd, x), true);
 }
 
 fn bin2ctxRnd(case: *const Case, pc: ?*DecimalContext, ctx: *DecimalContext, comptime fCtx: anytype, comptime fRnd: anytype) Plan {
-    const x = decode(opAt(case, 0), pc) orelse return .Skip;
-    const y = decode(opAt(case, 1), pc) orelse return .Skip;
+    const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
+    const y = decode(opAt(case, 1), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
     const rnd = ctx.rounding;
     return decRnd(fCtx(ctx, x, y), fRnd(rnd, x, y), true);
 }
 
 fn intCtxRnd(case: *const Case, pc: ?*DecimalContext, ctx: *DecimalContext, comptime fCtx: anytype, comptime fRnd: anytype) Plan {
-    const x = decode(opAt(case, 0), pc) orelse return .Skip;
-    const n = parseI64(opAt(case, 1)) orelse return .Skip;
+    const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
+    const n = parseI64(opAt(case, 1)) orelse return .{ .Skip = .{ .label = "operand-form" } };
     const rnd = ctx.rounding;
     return decRnd(fCtx(ctx, x, n), fRnd(rnd, x, n), true);
 }
 
 fn un1bare(case: *const Case, pc: ?*DecimalContext, comptime f: anytype) Plan {
-    const x = decode(opAt(case, 0), pc) orelse return .Skip;
+    const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
     return dec(f(x), .automatic, false);
 }
 
 fn un1bareStyle(case: *const Case, pc: ?*DecimalContext, style: DecimalStyle, check_flags: bool) Plan {
-    const x = decode(opAt(case, 0), pc) orelse return .Skip;
+    const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
     return dec(x, style, check_flags);
 }
 
 fn roundDir(case: *const Case, pc: ?*DecimalContext, r: Rounding) Plan {
-    const x = decode(opAt(case, 0), pc) orelse return .Skip;
+    const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
     return dec(r.roundToIntegral(x), .automatic, false);
 }
 
 fn predBare(case: *const Case, pc: ?*DecimalContext, comptime f: anytype) Plan {
-    const x = decode(opAt(case, 0), pc) orelse return .Skip;
+    const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
     return .{ .Bool = .{ .value = f(x), .check_flags = false } };
 }
 
 /// Evaluate an IEEE compare predicate by deriving it from the three-way result.
 fn predCmp(case: *const Case, ctx: *DecimalContext, pc: ?*DecimalContext, signaling: bool) Plan {
-    const x = decode(opAt(case, 0), pc) orelse return .Skip;
-    const y = decode(opAt(case, 1), pc) orelse return .Skip;
+    const x = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
+    const y = decode(opAt(case, 1), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
     const c = if (signaling) ctx.comparePartialSignaling(x, y) else ctx.comparePartial(x, y);
     return .{ .Bool = .{ .value = predicateBool(c, case.operation), .check_flags = true } };
 }
@@ -505,10 +529,6 @@ fn isSignalingPredicate(op: []const u8) bool {
 fn isFormatOp(op: []const u8) bool {
     return eq(op, "tosci") or eq(op, "toeng") or eq(op, "toexp") or eq(op, "toraw");
 }
-fn isMinMaxNumber(op: []const u8) bool {
-    return eq(op, "max") or eq(op, "min") or eq(op, "maxmag") or eq(op, "minmag");
-}
-
 // MARK: - Comparison
 
 const Verdict = enum { pass, fail, skip };
@@ -542,21 +562,25 @@ fn compareDec(case: *const Case, actual: Decimal128, style: DecimalStyle, ctx: *
     var value_ok = false;
     if ((expected.len > 0) and ((expected[0] == '#') or (expected[0] == '['))) {
         // Hex result: compare by canonical *value* via the canonical BID pattern.
-        const want = decode(expected, null) orelse {
-            out.skipped += 1;
+        var want = decode(expected, null) orelse {
+            out.skip(a, "result-form");
             return;
         };
-        if (actual.toBid128() == want.toBid128()) {
-            value_ok = true;
-        } else if ((case.source == .Intel) and (actual.isNaN() or want.isNaN())) {
-            out.skipped += 1; // Intel NaN-payload convention (D128-level reconcile)
-            return;
-        } else if ((case.source == .Intel) and isMinMaxNumber(case.operation) and actual.isEqual(want)) {
-            out.skipped += 1; // Intel min/max equal-value cohort convention
-            return;
-        } else {
-            value_ok = false;
+        if (case.source == .Intel) {
+            // Intel's first-NaN-wins payload and min/max Number cohort picks →
+            // the library's, exactly as the core runner rewrites them.
+            var operands: [3]u128 = undefined;
+            var i: usize = 0;
+            while (i < case.operands.len) : (i += 1) {
+                const v = decode(opAt(case, i), null) orelse {
+                    out.skip(a, "operand-form");
+                    return;
+                };
+                operands[i] = v.toBid128();
+            }
+            want = Decimal128.fromBid128(coreGate.intelPublicExpected(case.operation, operands[0..case.operands.len], want.toBid128()));
         }
+        value_ok = (actual.toBid128() == want.toBid128());
     } else if (eq(expected, "Q")) {
         value_ok = actual.isNaN() and !actual.isSignalingNaN();
     } else if (eq(expected, "S")) {
@@ -578,11 +602,11 @@ fn compareDec(case: *const Case, actual: Decimal128, style: DecimalStyle, ctx: *
 fn compareFptest(case: *const Case, actual: Decimal128, ctx: *DecimalContext, check_flags: bool, out: *Outcome, a: std.mem.Allocator) void {
     const exp = stripQuotes(case.result);
     if (eq(exp, "#")) {
-        out.skipped += 1; // don't-care
+        out.skip(a, "fptest-dontcare");
         return;
     }
     if (case.traps.len != 0) {
-        out.skipped += 1; // trap-enabled (1985 trap-wrap)
+        out.skip(a, "fptest-trap-enabled");
         return;
     }
     var abuf: [96]u8 = undefined;
@@ -646,17 +670,17 @@ fn compareCmp(case: *const Case, actual: DecimalComparison, ctx: *DecimalContext
         want = .unordered;
     } else if ((exp.len > 0) and (exp[0] == '#')) {
         const u = cse.dpd128ParseDecTestHex(exp) orelse {
-            out.skipped += 1;
+            out.skip(a, std.fmt.allocPrint(a, "cmp-result:{s}", .{exp}) catch @panic("oom"));
             return;
         };
         if (Decimal128.fromDpd128(u.v).isNaN()) {
             want = .unordered;
         } else {
-            out.skipped += 1;
+            out.skip(a, std.fmt.allocPrint(a, "cmp-result:{s}", .{exp}) catch @panic("oom"));
             return;
         }
     } else {
-        out.skipped += 1;
+        out.skip(a, std.fmt.allocPrint(a, "cmp-result:{s}", .{exp}) catch @panic("oom"));
         return;
     }
     finish(case, actual == want, check_flags, ctx, @tagName(actual), out, a);
@@ -681,12 +705,12 @@ fn compareInt(case: *const Case, actual: i64, ctx: *DecimalContext, check_flags:
     // parse them as u64 and carry the bit pattern; signed as i64.
     const want: i64 = if (unsigned) blk: {
         const v = std.fmt.parseInt(u64, exp, 10) catch {
-            out.skipped += 1;
+            out.skip(a, std.fmt.allocPrint(a, "uint-result:{s}", .{exp}) catch @panic("oom"));
             return;
         };
         break :blk @bitCast(v);
     } else std.fmt.parseInt(i64, exp, 10) catch {
-        out.skipped += 1;
+        out.skip(a, std.fmt.allocPrint(a, "int-result:{s}", .{exp}) catch @panic("oom"));
         return;
     };
     // Invalid conversion returns an unspecified sentinel (our core: 0 unsigned /
@@ -708,7 +732,7 @@ fn compareBool(case: *const Case, actual: bool, ctx: *DecimalContext, check_flag
     } else if (eq(exp, "0")) {
         want = false;
     } else {
-        out.skipped += 1;
+        out.skip(a, std.fmt.allocPrint(a, "bool-result:{s}", .{exp}) catch @panic("oom"));
         return;
     }
     finish(case, actual == want, check_flags, ctx, if (actual) "true" else "false", out, a);
@@ -770,7 +794,7 @@ fn evaluate(case: *const Case, out: *Outcome, a: std.mem.Allocator) void {
         else => false,
     };
     if (skiplisted) {
-        out.skipped += 1;
+        out.skip(a, if (case.source == .Dectest) "dectest-skiplist" else "intel-skiplist");
         return;
     }
 
@@ -783,7 +807,10 @@ fn evaluate(case: *const Case, out: *Outcome, a: std.mem.Allocator) void {
     }
 
     switch (plan(case, &ctx)) {
-        .Skip => out.skipped += 1,
+        .Skip => |why| {
+            const reason = if (why.detail.len == 0) why.label else std.fmt.allocPrint(a, "{s}:{s}", .{ why.label, why.detail }) catch @panic("oom");
+            out.skip(a, reason);
+        },
         .Dec => |p| compareDec(case, p.value, p.style, &ctx, p.check_flags, out, a),
         .DecRnd => |p| compareDecRnd(case, p.ctx_value, p.rnd_value, &ctx, p.check_flags, out, a),
         .Bool => |p| compareBool(case, p.value, &ctx, p.check_flags, out, a),
@@ -855,7 +882,7 @@ pub fn run_all_wrapper(a: std.mem.Allocator) Outcome {
             const skipped0 = out.skipped;
             evaluate(case, &out, a);
             if (out.skipped != skipped0) {
-                out.skipped = skipped0;
+                out.unskip();
                 out.failed += 1;
                 if (out.failures.items.len < FAILURE_CAP) {
                     out.failures.append(a, std.fmt.allocPrint(a, "[Native] {s}: {s}\n  the wrapper runner skipped this line", .{ case.operation, case.text }) catch "?") catch {};
@@ -877,6 +904,10 @@ test "rosetta wrapper gate (public API: dectest+fptest+intel)" {
     const out = run_all_wrapper(a);
     const attempted = out.passed + out.failed;
     std.debug.print("\nrosetta wrapper: {d} passed, {d} failed, {d} skipped (of {d} attempted)\n", .{ out.passed, out.failed, out.skipped, attempted });
+    var it = out.reasons.iterator();
+    while (it.next()) |e| {
+        if (e.value_ptr.* != 0) std.debug.print("    skip {d}x  {s}\n", .{ e.value_ptr.*, e.key_ptr.* });
+    }
     if (out.failed != 0) {
         for (out.failures.items) |f| std.debug.print("----\n{s}\n", .{f});
         std.debug.print("{d} vectors failed\n", .{out.failed});

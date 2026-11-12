@@ -141,7 +141,34 @@ fn decodeExpectedDec(s: []const u8, source: Source) D128 {
 
 // MARK: - Intel expectation-normalize
 
-fn intelNanBinary(op1: D128, op2: D128, expected: D128) D128 {
+/// The same Intel rewrites for the public-API (wrapper) runner
+/// (WrapperIntelNormalizeWorkOrder.md WN-2). Values cross the boundary through
+/// the public BID interchange encoding; only the *expected* value changes.
+/// Chosen by arity and op exactly as the core dispatch does: binary → NaN
+/// payload (then `intelNumber` for the min/max Number forms), ternary (fma) →
+/// ternary NaN payload.
+pub fn intelPublicExpected(op: []const u8, operands: []const u128, expected: u128) u128 {
+    const exp = bidm.d128_from_bid128(.{ .v = expected });
+    var r = exp;
+    if (operands.len == 2) {
+        const x = bidm.d128_from_bid128(.{ .v = operands[0] });
+        const y = bidm.d128_from_bid128(.{ .v = operands[1] });
+        r = intelNanBinary(x, y, exp);
+        if (std.mem.eql(u8, op, "max") or std.mem.eql(u8, op, "maxmag")) {
+            r = intelNumber(x, y, r, true);
+        } else if (std.mem.eql(u8, op, "min") or std.mem.eql(u8, op, "minmag")) {
+            r = intelNumber(x, y, r, false);
+        }
+    } else if (operands.len == 3) {
+        const x = bidm.d128_from_bid128(.{ .v = operands[0] });
+        const y = bidm.d128_from_bid128(.{ .v = operands[1] });
+        const z = bidm.d128_from_bid128(.{ .v = operands[2] });
+        r = intelNanTernary(x, y, z, exp);
+    }
+    return bidm.d128_to_bid128(r).v;
+}
+
+pub fn intelNanBinary(op1: D128, op2: D128, expected: D128) D128 {
     if (!(d.d128_isNAN(expected) and d.d128_isNAN(op1) and d.d128_isNAN(op2))) return expected;
     const intel_choice = d.d128_quieted(op1);
     if (!d.d128_bitwiseEQ(expected, intel_choice)) return expected;
@@ -149,7 +176,7 @@ fn intelNanBinary(op1: D128, op2: D128, expected: D128) D128 {
     if (d.d128_isSNAN(op2)) return d.d128_quieted(op2);
     return d.d128_quieted(op1);
 }
-fn intelNanTernary(op1: D128, op2: D128, op3: D128, expected: D128) D128 {
+pub fn intelNanTernary(op1: D128, op2: D128, op3: D128, expected: D128) D128 {
     if (!d.d128_isNAN(expected)) return expected;
     if (!(d.d128_isNAN(op1) or d.d128_isNAN(op2) or d.d128_isNAN(op3))) return expected;
     var src = op3;
@@ -163,7 +190,7 @@ fn intelNanTernary(op1: D128, op2: D128, op3: D128, expected: D128) D128 {
     if (d.d128_isNAN(op2)) return d.d128_quieted(op2);
     return d.d128_quieted(op3);
 }
-fn intelNumber(op1: D128, op2: D128, expected: D128, is_max: bool) D128 {
+pub fn intelNumber(op1: D128, op2: D128, expected: D128, is_max: bool) D128 {
     const x_nan = d.d128_isNAN(op1);
     const y_nan = d.d128_isNAN(op2);
     if ((x_nan != y_nan) and d.d128_isNAN(expected)) {
