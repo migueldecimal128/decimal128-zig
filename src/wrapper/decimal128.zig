@@ -270,6 +270,11 @@ pub const Decimal128 = struct {
         return .{ .core = core.d128_fromInt64(value) };
     }
 
+    /// A value exactly equal to the given unsigned integer.
+    pub inline fn fromUInt(value: u64) Decimal128 {
+        return .{ .core = core.d128_fromUInt64(value) };
+    }
+
     /// Parses a decimal string (e.g. `"3.14"`, `"-1E+10"`, `"Infinity"`,
     /// `"NaN"`). Returns `null` if the text is not a valid decimal128 string.
     pub fn parse(text: []const u8) ?Decimal128 {

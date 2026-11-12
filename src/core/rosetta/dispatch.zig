@@ -708,13 +708,27 @@ fn reconcilePlain(a: std.mem.Allocator, case: *const Case, observed: Val, expect
 
 const TRAP_WRAP_BIAS: i64 = 9216;
 
-fn trapWrapDelta(case: *const Case, observed: D128, ctx: *Context) ?i64 {
+/// The fptest trap un-wrap for the public-API (wrapper) runner
+/// (WrapperSkipParityWorkOrder.md WS-2): the same delta and `scaleB` as the core
+/// path below, with values crossing as public BID128 patterns. Returns the
+/// un-wrapped expected value, or null if the line is not a trapped
+/// overflow/underflow (then the value compares as written). On non-null the
+/// caller asserts the value only — trapped flags follow 1985 conventions.
+pub fn trapUnwrapPublic(case: *const Case, observed: u128, expected: u128, overflowed: bool) ?u128 {
+    const delta = trapWrapDelta(case, bidm.d128_from_bid128(.{ .v = observed }), overflowed) orelse return null;
+    var fl = Flags.new();
+    var uctx = Context.make(case.rounding, &fl);
+    const unwrapped = lsm.d128_scaleB_ctxnull(bidm.d128_from_bid128(.{ .v = expected }), delta, &uctx);
+    return bidm.d128_to_bid128(unwrapped).v;
+}
+
+fn trapWrapDelta(case: *const Case, observed: D128, overflowed: bool) ?i64 {
     const has = struct {
         fn f(s: []const u8, c: u8) bool {
             return std.mem.indexOfScalar(u8, s, c) != null;
         }
     }.f;
-    if (has(case.traps, 'o') and has(case.expected_flags, 'o') and ctx.isOverflow()) return TRAP_WRAP_BIAS;
+    if (has(case.traps, 'o') and has(case.expected_flags, 'o') and overflowed) return TRAP_WRAP_BIAS;
     if (has(case.traps, 'u') and has(case.expected_flags, 'u') and d.d128_isFinite(observed) and !d.d128_isNormal(observed)) return -TRAP_WRAP_BIAS;
     return null;
 }
@@ -725,7 +739,7 @@ fn reconcileFptest(a: std.mem.Allocator, case: *const Case, observed: Val, expec
     const exp = expected.Dec;
 
     if (!std.mem.eql(u8, case.result, "#") and !d.d128_bitwiseEQ(obs, exp)) {
-        if (trapWrapDelta(case, obs, ctx)) |delta| {
+        if (trapWrapDelta(case, obs, ctx.isOverflow())) |delta| {
             var fl = Flags.new();
             var uctx = Context.make(case.rounding, &fl);
             _ = &uctx;

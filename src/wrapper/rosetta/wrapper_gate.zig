@@ -15,9 +15,10 @@
 //! Intel expected values go through the core runner's Intel expectation-normalize
 //! (NaN payload, min/max Number cohort) by reference before the compare
 //! (WrapperIntelNormalizeWorkOrder.md WN-1/WN-2), so every Intel line is checked
-//! exactly. Intentional skips (counted by reason, never failed): the shared
-//! dectest/Intel skip lists, the fptest trap-wrap, and a few DPD-hex NaN compare
-//! results.
+//! exactly. fptest trap-enabled lines are un-wrapped by the core runner's trap
+//! un-wrap by reference (WrapperSkipParityWorkOrder.md WS-1/WS-2), and every
+//! other line the core runner checks is checked here too, so the only skips are
+//! the shared dectest/Intel skip lists (counted by reason, never failed).
 
 const std = @import("std");
 
@@ -395,11 +396,13 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     if (eq(op, "toraw")) return un1bareStyle(case, pc, .coefficientExponent, true);
 
     // Intel-only conversions (RosettaCoveragePartitionWorkOrder.md Phase 1).
-    // from_uint64 has no public constructor in this wrapper, so it falls through
-    // to .Skip (counted).
     if (eq(op, "from_int64")) {
         const n = parseI64(opAt(case, 0)) orelse return .{ .Skip = .{ .label = "operand-form" } };
         return dec(Decimal128.fromInt(n), .automatic, false);
+    }
+    if (eq(op, "from_uint64")) {
+        const n = std.fmt.parseInt(u64, opAt(case, 0), 10) catch return .{ .Skip = .{ .label = "operand-form" } };
+        return dec(Decimal128.fromUInt(n), .automatic, false);
     }
     // Rounding parse: the context's direction, flags into the context.
     if (eq(op, "parse_ctx")) return dec(ctx.parseOrNaN(opAt(case, 0)), .automatic, true);
@@ -601,18 +604,12 @@ fn compareDec(case: *const Case, actual: Decimal128, style: DecimalStyle, ctx: *
 
 fn compareFptest(case: *const Case, actual: Decimal128, ctx: *DecimalContext, check_flags: bool, out: *Outcome, a: std.mem.Allocator) void {
     const exp = stripQuotes(case.result);
-    if (eq(exp, "#")) {
-        out.skip(a, "fptest-dontcare");
-        return;
-    }
-    if (case.traps.len != 0) {
-        out.skip(a, "fptest-trap-enabled");
-        return;
-    }
     var abuf: [96]u8 = undefined;
     var cbuf: [96]u8 = undefined;
     var value_ok = false;
-    if ((exp.len > 0) and (exp[0] == 'Q')) {
+    if (eq(exp, "#")) {
+        value_ok = true; // `#` = any value; flags still checked
+    } else if ((exp.len > 0) and (exp[0] == 'Q')) {
         value_ok = actual.isNaN() and !actual.isSignalingNaN();
     } else if ((exp.len > 0) and (exp[0] == 'S')) {
         value_ok = actual.isSignalingNaN();
@@ -622,6 +619,19 @@ fn compareFptest(case: *const Case, actual: Decimal128, ctx: *DecimalContext, ch
         value_ok = actual.isInfinite() and actual.isSignNegative();
     } else {
         value_ok = std.mem.eql(u8, fptestToCoefExp(exp, &cbuf), str(actual, .coefficientExponent, &abuf));
+    }
+    // Trap-enabled overflow/underflow line: the expected value is the 1985 trap
+    // handler's (exponent offset by ±9216). Un-wrap it with the core runner's
+    // un-wrap, assert the value, and skip the flag check (trapped flags follow
+    // 1985 conventions) — exactly as the core runner does.
+    if (!value_ok and !eq(exp, "#") and (case.traps.len != 0)) {
+        if (Decimal128.parse(fptestToCoefExp(exp, &cbuf))) |want| {
+            const overflowed = ctx.raisedFlags().contains(DecimalFlags.overflow);
+            if (coreGate.trapUnwrapPublic(case, actual.toBid128(), want.toBid128(), overflowed)) |unwrapped| {
+                finish(case, unwrapped == actual.toBid128(), false, ctx, str(actual, .coefficientExponent, &abuf), out, a);
+                return;
+            }
+        }
     }
     finish(case, value_ok, check_flags, ctx, str(actual, .coefficientExponent, &abuf), out, a);
 }
@@ -669,15 +679,21 @@ fn compareCmp(case: *const Case, actual: DecimalComparison, ctx: *DecimalContext
     } else if (containsNan(exp) or ((exp.len > 0) and (exp[0] == 'Q'))) {
         want = .unordered;
     } else if ((exp.len > 0) and (exp[0] == '#')) {
+        // dqCanonical spells the result as a DPD bit pattern (-1, 0, 1, or a
+        // NaN): decode and classify by NaN / zero / sign, as the core does.
         const u = cse.dpd128ParseDecTestHex(exp) orelse {
             out.skip(a, std.fmt.allocPrint(a, "cmp-result:{s}", .{exp}) catch @panic("oom"));
             return;
         };
-        if (Decimal128.fromDpd128(u.v).isNaN()) {
+        const dv = Decimal128.fromDpd128(u.v);
+        if (dv.isNaN()) {
             want = .unordered;
+        } else if (dv.isZero()) {
+            want = .equal;
+        } else if (dv.isSignNegative()) {
+            want = .ascending;
         } else {
-            out.skip(a, std.fmt.allocPrint(a, "cmp-result:{s}", .{exp}) catch @panic("oom"));
-            return;
+            want = .descending;
         }
     } else {
         out.skip(a, std.fmt.allocPrint(a, "cmp-result:{s}", .{exp}) catch @panic("oom"));
@@ -703,8 +719,12 @@ fn compareInt(case: *const Case, actual: i64, ctx: *DecimalContext, check_flags:
     const exp = stripQuotes(case.result);
     // Unsigned expecteds can reach 2^64-1 (and Intel's 2^63 invalid sentinel), so
     // parse them as u64 and carry the bit pattern; signed as i64.
+    const invalid = std.mem.indexOfScalar(u8, case.expected_flags, 'i') != null;
     const want: i64 = if (unsigned) blk: {
+        // Intel writes its 2^63 invalid sentinel signed (-9223372036854775808),
+        // which isn't a u64; once `i` is expected the value is don't-care.
         const v = std.fmt.parseInt(u64, exp, 10) catch {
+            if (invalid) break :blk 0;
             out.skip(a, std.fmt.allocPrint(a, "uint-result:{s}", .{exp}) catch @panic("oom"));
             return;
         };
@@ -715,7 +735,7 @@ fn compareInt(case: *const Case, actual: i64, ctx: *DecimalContext, check_flags:
     };
     // Invalid conversion returns an unspecified sentinel (our core: 0 unsigned /
     // Int64.min signed; Intel: 2^63); only the flag matters there.
-    const value_ok = (std.mem.indexOfScalar(u8, case.expected_flags, 'i') != null) or (actual == want);
+    const value_ok = invalid or (actual == want);
     var b: [32]u8 = undefined;
     const repr = if (unsigned)
         std.fmt.bufPrint(&b, "{d}", .{@as(u64, @bitCast(actual))}) catch "?"
@@ -760,8 +780,11 @@ fn finish(case: *const Case, value_ok: bool, check_flags: bool, ctx: *DecimalCon
 fn flagsMatch(case: *const Case, ctx: *DecimalContext) bool {
     var expected = flagsFromLetters(case.expected_flags);
     var got = ctx.raisedFlags();
-    // fptest accommodates a tininess (underflow) divergence: strip `u` both sides.
+    // fptest accommodates a tininess (underflow) divergence: strip `u` both
+    // sides — but, as the core runner does, a `u` we raise that fptest doesn't
+    // expect is a mismatch.
     if (case.source == .Fptest) {
+        if (got.contains(DecimalFlags.underflow) and !expected.contains(DecimalFlags.underflow)) return false;
         expected = expected.subtracting(DecimalFlags.underflow);
         got = got.subtracting(DecimalFlags.underflow);
     }

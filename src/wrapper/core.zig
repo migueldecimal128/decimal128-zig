@@ -21,6 +21,7 @@ pub const Context = @import("../core/context.zig").Context;
 // MARK: - d128.zig (value queries, construction, classification)
 
 pub const d128_fromInt64 = dmod.d128_fromInt64;
+pub const d128_fromUInt64 = dmod.d128_fromUInt64;
 pub const d128_isNAN = dmod.d128_isNAN;
 pub const d128_isSNAN = dmod.d128_isSNAN;
 pub const d128_isFinite = dmod.d128_isFinite;
