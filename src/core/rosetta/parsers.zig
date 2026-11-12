@@ -91,8 +91,22 @@ fn expectedFlags(a: std.mem.Allocator, rhs: []const u8) []const u8 {
     return dupe(a, buf[0..n]);
 }
 
+/// Strip a trailing `--` comment: the leftmost `--` outside a single- or
+/// double-quoted operand (dqbas504 toSci '--1', dqbas555 toSci '1E--1';
+/// RosettaHarnessAlignmentWorkOrder.md Phase 4). A doubled quote toggles twice.
 fn stripComment(line: []const u8) []const u8 {
-    if (std.mem.indexOf(u8, line, "--")) |idx| return line[0..idx];
+    var quote: ?u8 = null;
+    var i: usize = 0;
+    while (i < line.len) : (i += 1) {
+        const c = line[i];
+        if (quote) |q| {
+            if (c == q) quote = null;
+        } else if (c == '\'' or c == '"') {
+            quote = c;
+        } else if (c == '-' and i + 1 < line.len and line[i + 1] == '-') {
+            return line[0..i];
+        }
+    }
     return line;
 }
 fn trim(s: []const u8) []const u8 {
