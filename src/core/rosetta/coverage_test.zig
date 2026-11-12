@@ -1,141 +1,69 @@
-//! Rosetta operator-coverage meta-tests (Rosetta.md §9). For each corpus source,
-//! every distinct operator token the corpus contains must be in exactly one of
-//! that source's INCLUDE / EXCLUDE tables (maps.zig):
+//! Rosetta — what this port checks about the shared run set
+//! (RosettaHarnessAlignmentWorkOrder.md R-2).
 //!
-//!   - in NEITHER -> "undecided operator(s)" (corpus drift, e.g. a refreshed
-//!                   readtest.in adds a new bid128_ op)
-//!   - in BOTH    -> "contradictory decision"
-//!   - a table key the corpus no longer contains -> "stale", prune it
+//! The partition itself (every corpus token in exactly one of include / exclude,
+//! no stale keys, every skip matching a case, file lists matching the corpus
+//! directories) is checked once, in resources/rosetta/check_rosetta.py, run by
+//! the resources CI. This port checks the part only it can:
 //!
-//! INCLUDE = what runs; EXCLUDE = what doesn't, with a reason. Mirrors the Swift
-//! TestRosettaCoverage and the Rust coverage.rs. `native` is exempt: its tokens
-//! are canonical names, and an unknown one already panics in the parser.
+//!   - the shared data loads, and every include value has a CANONICAL entry;
+//!   - every dispatch token CANONICAL names has an arm (an arity), standing in
+//!     for Swift's compiler check, since Zig dispatches on strings;
+//!   - the scope rules this port's dectest parser applies itself agree with the
+//!     data.
 
 const std = @import("std");
-const maps = @import("maps.zig");
-const Pair = maps.Pair;
-const TokenSet = maps.TokenSet;
+const shared = @import("shared.zig");
 const parsers = @import("parsers.zig");
 const dispatch = @import("dispatch.zig");
+const Case = @import("case.zig").Case;
 
-const CORPUS_DIR = "resources/rosetta";
-const MAX_FILE: usize = 32 * 1024 * 1024;
-
-fn readFile(a: std.mem.Allocator, io: std.Io, path: []const u8) []const u8 {
-    return std.Io.Dir.cwd().readFileAlloc(io, path, a, .limited(MAX_FILE)) catch |e| std.debug.panic("cannot read corpus file {s}: {s}", .{ path, @errorName(e) });
-}
-
-fn inTable(table: []const Pair, key: []const u8) bool {
-    return maps.lookup(table, key) != null;
-}
-
-/// The partition check. Returns one message per violation (empty = pass).
-fn partitionErrors(a: std.mem.Allocator, source: []const u8, corpus: *const TokenSet, include: []const Pair, exclude: []const Pair) std.ArrayList([]const u8) {
-    var errors = std.ArrayList([]const u8).empty;
-    const add = struct {
-        fn f(al: std.mem.Allocator, list: *std.ArrayList([]const u8), comptime fmt: []const u8, args: anytype) void {
-            list.append(al, std.fmt.allocPrint(al, fmt, args) catch @panic("oom")) catch @panic("oom");
-        }
-    }.f;
-
-    if (corpus.count() == 0) add(a, &errors, "{s}: no operators found in the corpus — path or parser broken?", .{source});
-
-    var both = std.ArrayList(u8).empty;
-    for (include) |p| {
-        if (inTable(exclude, p[0])) both.print(a, " {s}", .{p[0]}) catch @panic("oom");
+test "rosetta shared data loads" {
+    for (shared.errors()) |e| std.debug.print("shared Rosetta data: {s}\n", .{e});
+    try std.testing.expect(shared.errors().len == 0);
+    for (shared.MAPPED_SOURCES) |src| {
+        try std.testing.expect(shared.files(src).len > 0);
+        try std.testing.expect(shared.map(src).?.include.count() > 0);
     }
-    if (both.items.len != 0) add(a, &errors, "{s}: contradictory decision for:{s}", .{ source, both.items });
-
-    var undecided = std.ArrayList(u8).empty;
-    for (corpus.keys()) |t| {
-        if (!inTable(include, t) and !inTable(exclude, t)) undecided.print(a, "\n  {s}", .{t}) catch @panic("oom");
-    }
-    if (undecided.items.len != 0) add(a, &errors, "{s}: undecided operator(s) — add to INCLUDE or EXCLUDE:{s}", .{ source, undecided.items });
-
-    var stale = std.ArrayList(u8).empty;
-    for ([_][]const Pair{ include, exclude }) |table| {
-        for (table) |p| {
-            if (!corpus.contains(p[0])) stale.print(a, "\n  {s}", .{p[0]}) catch @panic("oom");
-        }
-    }
-    if (stale.items.len != 0) add(a, &errors, "{s}: table key(s) not in the corpus — prune from INCLUDE/EXCLUDE:{s}", .{ source, stale.items });
-
-    var no_reason = std.ArrayList(u8).empty;
-    for (exclude) |p| {
-        if (std.mem.trim(u8, p[1], " \t").len == 0) no_reason.print(a, " {s}", .{p[0]}) catch @panic("oom");
-    }
-    if (no_reason.items.len != 0) add(a, &errors, "{s}: exclusion(s) with no reason:{s}", .{ source, no_reason.items });
-
-    return errors;
 }
 
-fn expectNoErrors(errors: std.ArrayList([]const u8)) !void {
-    if (errors.items.len == 0) return;
-    for (errors.items) |e| std.debug.print("{s}\n", .{e});
-    return error.RosettaCoverage;
-}
-
-test "rosetta intel operator coverage" {
-    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
-    defer arena.deinit();
-    const a = arena.allocator();
-    var threaded: std.Io.Threaded = .init(a, .{});
-    const io = threaded.io();
-
-    const path = std.fmt.allocPrint(a, "{s}/intel/{s}", .{ CORPUS_DIR, parsers.INTEL_FILE }) catch @panic("oom");
-    const corpus = maps.intelCorpusTokens(a, readFile(a, io, path));
-    try expectNoErrors(partitionErrors(a, "intel", &corpus, &maps.INTEL_INCLUDE, &maps.INTEL_EXCLUDE));
-}
-
-test "rosetta dectest operator coverage" {
-    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
-    defer arena.deinit();
-    const a = arena.allocator();
-    var threaded: std.Io.Threaded = .init(a, .{});
-    const io = threaded.io();
-
-    var corpus: TokenSet = .empty;
-    for (dispatch.DECTEST_FILES) |file| {
-        const path = std.fmt.allocPrint(a, "{s}/dectest/{s}", .{ CORPUS_DIR, file }) catch @panic("oom");
-        const one = maps.dectestCorpusTokens(a, readFile(a, io, path));
-        for (one.keys()) |k| corpus.put(a, k, {}) catch @panic("oom");
-    }
-    try expectNoErrors(partitionErrors(a, "dectest", &corpus, &maps.DECTEST_INCLUDE, &maps.DECTEST_EXCLUDE));
-}
-
-test "rosetta fptest operator coverage" {
-    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
-    defer arena.deinit();
-    const a = arena.allocator();
-    var threaded: std.Io.Threaded = .init(a, .{});
-    const io = threaded.io();
-
-    var corpus: TokenSet = .empty;
-    for (parsers.FPTEST_FILES) |file| {
-        const path = std.fmt.allocPrint(a, "{s}/fptest/{s}", .{ CORPUS_DIR, file }) catch @panic("oom");
-        const one = maps.fptestCorpusTokens(a, readFile(a, io, path));
-        for (one.keys()) |k| corpus.put(a, k, {}) catch @panic("oom");
-    }
-    try expectNoErrors(partitionErrors(a, "fptest", &corpus, &maps.FPTEST_INCLUDE, &maps.FPTEST_EXCLUDE));
-}
-
-// Every token an INCLUDE table maps to has a dispatch arm with an arity, so an
-// included operator can't reach the runner unrunnable. Zig dispatches on
-// strings, so this stands in for Swift's compile-time exhaustiveness check.
 test "rosetta include targets have arity" {
+    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer arena.deinit();
+    const tokens = shared.includedTokens(arena.allocator());
+    try std.testing.expect(tokens.len > 0);
     var missing: usize = 0;
-    const tables = [_]struct { []const u8, []const Pair }{
-        .{ "intel", &maps.INTEL_INCLUDE },
-        .{ "dectest", &maps.DECTEST_INCLUDE },
-        .{ "fptest", &maps.FPTEST_INCLUDE },
-    };
-    for (tables) |t| {
-        for (t[1]) |p| {
-            if (dispatch.arity(p[1]) == null) {
-                std.debug.print("include target with no arity: {s}: {s} -> {s}\n", .{ t[0], p[0], p[1] });
-                missing += 1;
-            }
+    for (tokens) |t| {
+        if (dispatch.arity(t) == null) {
+            std.debug.print("include target with no arity: {s}\n", .{t});
+            missing += 1;
         }
     }
-    try std.testing.expectEqual(@as(usize, 0), missing);
+    try std.testing.expect(missing == 0);
+}
+
+test "rosetta dectest scope matches parser" {
+    // The parser runs exactly the GDAS rounding modes dectest.map lists.
+    const gdas = [_][]const u8{ "ceiling", "down", "floor", "half_down", "half_even", "half_up", "up", "05up" };
+    const listed = shared.scope("dectest", "rounding") orelse return error.NoRoundingScope;
+    for (gdas) |mode| {
+        var in_list = false;
+        var it = std.mem.splitScalar(u8, listed, ',');
+        while (it.next()) |x| {
+            if (std.mem.eql(u8, x, mode)) in_list = true;
+        }
+        const runs = parsers.roundingFromName(mode) != null;
+        if (in_list != runs) std.debug.print("dectest rounding '{s}': dectest.map and the parser disagree\n", .{mode});
+        try std.testing.expect(in_list == runs);
+    }
+
+    // The parser drops a case with a bare `#` operand.
+    try std.testing.expectEqualStrings("#", shared.scope("dectest", "null-operand") orelse "");
+    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer arena.deinit();
+    var list = std.ArrayList(Case).empty;
+    parsers.parseDectest(arena.allocator(), "rounding: half_even\nt1 add # 1 -> NaN\n", &list);
+    try std.testing.expect(list.items.len == 0);
+
+    try std.testing.expectEqualStrings("34", shared.scope("dectest", "precision") orelse "");
 }

@@ -1,0 +1,152 @@
+//! Rosetta — the shared report and count check (RosettaHarnessAlignmentWorkOrder.md
+//! R-3, R-4), plus reading one corpus file into the cases a runner runs.
+//!
+//! Each runner runs one test per source. Each prints, per file and (except
+//! native) once for the source:
+//!
+//!   ROSETTA <port> <runner> <source> <file> cases=<n> passed=<n> skipped=<n> failed=<n>
+//!   ROSETTA <port> <runner> <source> TOTAL cases=<n> passed=<n> skipped=<n> failed=<n>
+//!   ROSETTA-SKIP <port> <runner> <source> <count> <reason-tag>
+//!
+//! and checks each file against its expected.tsv row: cases and skipped must be
+//! exactly the expected values, and no case may fail. A file run without a row,
+//! or a row of this runner and source never run, is a mismatch too.
+
+const std = @import("std");
+const cse = @import("case.zig");
+const Case = cse.Case;
+const parsers = @import("parsers.zig");
+const shared = @import("shared.zig");
+
+const MAX_FILE: usize = 32 * 1024 * 1024;
+
+/// The cases `runner` runs from one corpus file, minus its runner.exclude tokens.
+pub fn cases(a: std.mem.Allocator, io: std.Io, runner: []const u8, source: []const u8, file: []const u8) []const Case {
+    const path = std.fmt.allocPrint(a, "{s}/{s}/{s}", .{ shared.CORPUS_DIR, source, file }) catch @panic("oom");
+    const text = std.Io.Dir.cwd().readFileAlloc(io, path, a, .limited(MAX_FILE)) catch |e|
+        std.debug.panic("cannot read {s}: {s}", .{ path, @errorName(e) });
+    var all = std.ArrayList(Case).empty;
+    if (std.mem.eql(u8, source, "dectest")) {
+        parsers.parseDectest(a, text, &all);
+    } else if (std.mem.eql(u8, source, "fptest")) {
+        parsers.parseFptest(a, text, &all);
+    } else if (std.mem.eql(u8, source, "intel")) {
+        parsers.parseIntel(a, text, &all);
+    } else {
+        parsers.parseNative(a, text, file, &all);
+    }
+    var out = std.ArrayList(Case).empty;
+    for (all.items) |c| {
+        if (!shared.excludes(runner, source, c.token)) out.append(a, c) catch @panic("oom");
+    }
+    return out.items;
+}
+
+pub const Report = struct {
+    a: std.mem.Allocator,
+    runner: []const u8,
+    source: []const u8,
+    mismatches: std.ArrayList([]const u8) = .empty,
+    reported: std.ArrayList([]const u8) = .empty,
+    reasons: std.StringArrayHashMapUnmanaged(u64) = .empty,
+    failures: std.ArrayList([]const u8) = .empty,
+    cases: u64 = 0,
+    passed: u64 = 0,
+    skipped: u64 = 0,
+    failed: u64 = 0,
+
+    pub fn init(a: std.mem.Allocator, runner: []const u8, source: []const u8) Report {
+        var r = Report{ .a = a, .runner = runner, .source = source };
+        for (shared.errors()) |e| r.mismatch("shared data: {s}", .{e});
+        return r;
+    }
+
+    fn mismatch(self: *Report, comptime fmt: []const u8, args: anytype) void {
+        self.mismatches.append(self.a, std.fmt.allocPrint(self.a, fmt, args) catch "oom") catch {};
+    }
+
+    /// Record and print one file's outcome, and check it against expected.tsv.
+    pub fn file(
+        self: *Report,
+        name: []const u8,
+        passed: u64,
+        skipped: u64,
+        failed: u64,
+        reasons: *const std.StringArrayHashMapUnmanaged(u64),
+        failures: []const []const u8,
+    ) void {
+        const c = passed + skipped + failed;
+        std.debug.print("ROSETTA {s} {s} {s} {s} cases={d} passed={d} skipped={d} failed={d}\n", .{ shared.PORT, self.runner, self.source, name, c, passed, skipped, failed });
+        self.cases += c;
+        self.passed += passed;
+        self.skipped += skipped;
+        self.failed += failed;
+        var it = reasons.iterator();
+        while (it.next()) |e| {
+            if (e.value_ptr.* == 0) continue;
+            const gop = self.reasons.getOrPut(self.a, e.key_ptr.*) catch @panic("oom");
+            if (!gop.found_existing) gop.value_ptr.* = 0;
+            gop.value_ptr.* += e.value_ptr.*;
+        }
+        self.failures.appendSlice(self.a, failures) catch @panic("oom");
+        self.reported.append(self.a, name) catch @panic("oom");
+        if (shared.expected(self.runner, self.source, name)) |want| {
+            if (want.cases != c or want.skipped != skipped) {
+                self.mismatch("{s}: cases={d} skipped={d}, expected cases={d} skipped={d}", .{ name, c, skipped, want.cases, want.skipped });
+            }
+        } else {
+            self.mismatch("{s}: ran, but expected.tsv has no {s} {s} {s} row", .{ name, shared.PORT, self.runner, self.source });
+        }
+    }
+
+    /// Print the source total and its skip reasons; every expected row of this
+    /// runner and source must have been reported.
+    pub fn finish(self: *Report) void {
+        std.debug.print("ROSETTA {s} {s} {s} TOTAL cases={d} passed={d} skipped={d} failed={d}\n", .{ shared.PORT, self.runner, self.source, self.cases, self.passed, self.skipped, self.failed });
+        const Ctx = struct {
+            keys: [][]const u8,
+            pub fn lessThan(ctx: @This(), x: usize, y: usize) bool {
+                return std.mem.lessThan(u8, ctx.keys[x], ctx.keys[y]);
+            }
+        };
+        self.reasons.sort(Ctx{ .keys = self.reasons.keys() });
+        var it = self.reasons.iterator();
+        while (it.next()) |e| {
+            std.debug.print("ROSETTA-SKIP {s} {s} {s} {d} {s}\n", .{ shared.PORT, self.runner, self.source, e.value_ptr.*, e.key_ptr.* });
+        }
+        self.checkRows(self.reported.items);
+    }
+
+    /// Every expected.tsv row of this runner and source is in `files`, and each
+    /// of `files` has a row.
+    pub fn checkRows(self: *Report, files: []const []const u8) void {
+        for (files) |f| {
+            if (shared.expected(self.runner, self.source, f) == null) {
+                self.mismatch("{s}: selected, but expected.tsv has no {s} {s} {s} row", .{ f, shared.PORT, self.runner, self.source });
+            }
+        }
+        const rows = shared.expectedRows(self.runner, self.source, self.a);
+        for (rows) |r| {
+            var found = false;
+            for (files) |f| {
+                if (std.mem.eql(u8, f, r)) found = true;
+            }
+            if (!found) self.mismatch("expected.tsv row never run: {s} {s} {s}", .{ self.runner, self.source, r });
+        }
+        if (rows.len == 0) self.mismatch("expected.tsv has no {s} {s} {s} rows", .{ shared.PORT, self.runner, self.source });
+    }
+
+    /// The test-side verdict: cases ran, no failures, no count mismatches.
+    pub fn check(self: *const Report) !void {
+        for (self.mismatches.items) |m| {
+            std.debug.print("ROSETTA-MISMATCH {s} {s} {s} {s}\n", .{ shared.PORT, self.runner, self.source, m });
+        }
+        if (self.failed != 0) {
+            for (self.failures.items) |f| std.debug.print("----\n{s}\n", .{f});
+            std.debug.print("{s} {s}: {d} Rosetta cases failed\n", .{ self.runner, self.source, self.failed });
+            return error.RosettaFailures;
+        }
+        if (self.cases == 0) return error.RosettaNoCases;
+        if (self.mismatches.items.len != 0) return error.RosettaExpectedMismatch;
+    }
+};

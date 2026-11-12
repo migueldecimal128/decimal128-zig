@@ -36,7 +36,8 @@ const Source = cse.Source;
 const parsers = @import("../../core/rosetta/parsers.zig");
 const native_corpus = @import("../../core/rosetta/native_corpus.zig");
 const coreGate = @import("../../core/rosetta/dispatch.zig");
-const skips = @import("../../core/rosetta/skips.zig");
+const shared = @import("../../core/rosetta/shared.zig");
+const report = @import("../../core/rosetta/report.zig");
 const Round = @import("../../core/round.zig").Round;
 
 // MARK: - Outcome
@@ -810,14 +811,10 @@ fn flagsFromLetters(letters: []const u8) DecimalFlags {
 // MARK: - Run
 
 fn evaluate(case: *const Case, out: *Outcome, a: std.mem.Allocator) void {
-    const t = std.mem.trim(u8, case.text, " \t\r\n");
-    const skiplisted = switch (case.source) {
-        .Dectest => contains(coreGate.SKIP_LINES[0..], t),
-        .Intel => skips.intelSkips(t),
-        else => false,
-    };
-    if (skiplisted) {
-        out.skip(a, if (case.source == .Dectest) "dectest-skiplist" else "intel-skiplist");
+    // The shared per-line skips (resources/rosetta/<source>.skip), the same ones
+    // the core runner applies, counted by reason tag.
+    if (shared.skipTag(case)) |tag| {
+        out.skip(a, tag);
         return;
     }
 
@@ -849,62 +846,26 @@ fn evaluate(case: *const Case, out: *Outcome, a: std.mem.Allocator) void {
     }
 }
 
-fn contains(list: []const []const u8, t: []const u8) bool {
-    for (list) |s| {
-        if (std.mem.eql(u8, s, t)) return true;
-    }
-    return false;
-}
-
-const CORPUS_DIR = "resources/rosetta";
-const MAX_FILE: usize = 32 * 1024 * 1024;
-const Io = std.Io;
-const Dir = std.Io.Dir;
-
-fn readFile(a: std.mem.Allocator, io: Io, path: []const u8) []const u8 {
-    return Dir.cwd().readFileAlloc(io, path, a, .limited(MAX_FILE)) catch |e| std.debug.panic("cannot read {s}: {s}", .{ path, @errorName(e) });
-}
-
-pub fn run_all_wrapper(a: std.mem.Allocator) Outcome {
+/// The wrapper runner over one source: every file the shared data selects,
+/// reported and checked (report.zig). Native has no source total (R-4), and a
+/// native line the wrapper skips is a failure: it exists to be run
+/// (D48ZigWorkOrder.md Z-10).
+fn runSource(source: []const u8) !void {
+    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
     var threaded: std.Io.Threaded = .init(a, .{});
     const io = threaded.io();
 
-    var out = Outcome{};
-    var cases = std.ArrayList(Case).empty;
-
-    for (coreGate.DECTEST_FILES) |file| {
-        const path = std.fmt.allocPrint(a, "{s}/dectest/{s}", .{ CORPUS_DIR, file }) catch @panic("oom");
-        parsers.parseDectest(a, readFile(a, io, path), &cases);
-    }
-    for (parsers.FPTEST_FILES) |file| {
-        const path = std.fmt.allocPrint(a, "{s}/fptest/{s}", .{ CORPUS_DIR, file }) catch @panic("oom");
-        parsers.parseFptest(a, readFile(a, io, path), &cases);
-    }
-    {
-        const path = std.fmt.allocPrint(a, "{s}/intel/{s}", .{ CORPUS_DIR, parsers.INTEL_FILE }) catch @panic("oom");
-        parsers.parseIntel(a, readFile(a, io, path), &cases);
-    }
-    for (cases.items) |*case| {
-        evaluate(case, &out, a);
-    }
-
-    // Native corpus — the sole vectors exercising pow/pown/rootn/compound (no
-    // dectest/Intel op for them), so these drive the newly-surfaced wrapper math
-    // methods through both the `_ctx` and `_rnd` surfaces. The files are
-    // native.index minus this port's `wrapper` exclusions (native_corpus.zig),
-    // run file by file with per-file counts. A native line the wrapper skips is a
-    // failure: it exists to be run (D48ZigWorkOrder.md Z-10).
-    const sel = native_corpus.selection(a, io, CORPUS_DIR, "wrapper");
-    for (sel.run.items) |name| {
-        const path = std.fmt.allocPrint(a, "{s}/native/{s}", .{ CORPUS_DIR, name }) catch @panic("oom");
-        var fileCases = std.ArrayList(Case).empty;
-        parsers.parseNative(a, readFile(a, io, path), name, &fileCases);
-        const passed0 = out.passed;
-        const failed0 = out.failed;
-        for (fileCases.items) |*case| {
+    var rep = report.Report.init(a, "wrapper", source);
+    const is_native = std.mem.eql(u8, source, "native");
+    const files = if (is_native) native_corpus.selection(a, io, shared.CORPUS_DIR, "wrapper").run.items else shared.files(source);
+    for (files) |file| {
+        var out = Outcome{};
+        for (report.cases(a, io, "wrapper", source, file)) |*case| {
             const skipped0 = out.skipped;
             evaluate(case, &out, a);
-            if (out.skipped != skipped0) {
+            if (is_native and out.skipped != skipped0) {
                 out.unskip();
                 out.failed += 1;
                 if (out.failures.items.len < FAILURE_CAP) {
@@ -912,29 +873,24 @@ pub fn run_all_wrapper(a: std.mem.Allocator) Outcome {
                 }
             }
         }
-        std.debug.print("    native wrapper {s}: {d} cases, {d} passed, {d} failed\n", .{ name, fileCases.items.len, out.passed - passed0, out.failed - failed0 });
+        rep.file(file, out.passed, out.skipped, out.failed, &out.reasons, out.failures.items);
     }
-    return out;
+    if (is_native) rep.checkRows(files) else rep.finish();
+    try rep.check();
 }
 
-// MARK: - Test entry
+test "rosetta wrapper dectest" {
+    try runSource("dectest");
+}
 
-test "rosetta wrapper gate (public API: dectest+fptest+intel)" {
-    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
-    defer arena.deinit();
-    const a = arena.allocator();
+test "rosetta wrapper fptest" {
+    try runSource("fptest");
+}
 
-    const out = run_all_wrapper(a);
-    const attempted = out.passed + out.failed;
-    std.debug.print("\nrosetta wrapper: {d} passed, {d} failed, {d} skipped (of {d} attempted)\n", .{ out.passed, out.failed, out.skipped, attempted });
-    var it = out.reasons.iterator();
-    while (it.next()) |e| {
-        if (e.value_ptr.* != 0) std.debug.print("    skip {d}x  {s}\n", .{ e.value_ptr.*, e.key_ptr.* });
-    }
-    if (out.failed != 0) {
-        for (out.failures.items) |f| std.debug.print("----\n{s}\n", .{f});
-        std.debug.print("{d} vectors failed\n", .{out.failed});
-        return error.RosettaWrapperFailures;
-    }
-    try std.testing.expect(out.passed >= 147369);
+test "rosetta wrapper intel" {
+    try runSource("intel");
+}
+
+test "rosetta wrapper native" {
+    try runSource("native");
 }

@@ -781,23 +781,19 @@ pub const Outcome = struct {
     failed: u64 = 0,
     skipped: u64 = 0,
     failures: std.ArrayList([]const u8) = .empty,
+    /// Skipped cases by reason tag (the <source>.skip tag).
+    reasons: std.StringArrayHashMapUnmanaged(u64) = .empty,
 };
 
 const FAILURE_CAP: usize = 40;
 
-fn trimLine(s: []const u8) []const u8 {
-    return std.mem.trim(u8, s, " \t\r\n");
-}
-
-fn runCase(a: std.mem.Allocator, case: *const Case, out: *Outcome) void {
-    const t = trimLine(case.text);
-    const skipped = switch (case.source) {
-        .Dectest => contains(SKIP_LINES[0..], t),
-        .Intel => skips.intelSkips(t),
-        .Fptest, .Native => false,
-    };
-    if (skipped) {
+pub fn runCase(a: std.mem.Allocator, case: *const Case, out: *Outcome) void {
+    // Per-line vector filters, from resources/rosetta/<source>.skip.
+    if (shared.skipTag(case)) |tag| {
         out.skipped += 1;
+        const gop = out.reasons.getOrPut(a, tag) catch @panic("oom");
+        if (!gop.found_existing) gop.value_ptr.* = 0;
+        gop.value_ptr.* += 1;
         return;
     }
 
@@ -841,94 +837,42 @@ fn runCase(a: std.mem.Allocator, case: *const Case, out: *Outcome) void {
     }
 }
 
-fn contains(list: []const []const u8, t: []const u8) bool {
-    for (list) |s| {
-        if (std.mem.eql(u8, s, t)) return true;
-    }
-    return false;
-}
+const shared = @import("shared.zig");
+const report = @import("report.zig");
 
-const CORPUS_DIR = "resources/rosetta";
-const MAX_FILE: usize = 32 * 1024 * 1024;
-const Io = std.Io;
-const Dir = std.Io.Dir;
-
-fn readFile(a: std.mem.Allocator, io: Io, path: []const u8) []const u8 {
-    return Dir.cwd().readFileAlloc(io, path, a, .limited(MAX_FILE)) catch |e| std.debug.panic("cannot read {s}: {s}", .{ path, @errorName(e) });
-}
-
-pub fn run_all(a: std.mem.Allocator) Outcome {
-    var threaded: std.Io.Threaded = .init(a, .{});
-    const io = threaded.io();
-
-    var out = Outcome{};
-    var cases = std.ArrayList(Case).empty;
-
-    // dectest
-    for (DECTEST_FILES) |file| {
-        const path = std.fmt.allocPrint(a, "{s}/dectest/{s}", .{ CORPUS_DIR, file }) catch @panic("oom");
-        parsers.parseDectest(a, readFile(a, io, path), &cases);
-    }
-    // fptest
-    for (parsers.FPTEST_FILES) |file| {
-        const path = std.fmt.allocPrint(a, "{s}/fptest/{s}", .{ CORPUS_DIR, file }) catch @panic("oom");
-        parsers.parseFptest(a, readFile(a, io, path), &cases);
-    }
-    // intel
-    {
-        const path = std.fmt.allocPrint(a, "{s}/intel/{s}", .{ CORPUS_DIR, parsers.INTEL_FILE }) catch @panic("oom");
-        parsers.parseIntel(a, readFile(a, io, path), &cases);
-    }
-    for (cases.items) |*case| {
-        runCase(a, case, &out);
-    }
-
-    // native: native.index minus this port's exclusions (native_corpus.zig), run
-    // file by file with per-file counts (Z-10). Every active line is a case.
-    const sel = native_corpus.selection(a, io, CORPUS_DIR, "core");
-    for (sel.run.items) |name| {
-        const path = std.fmt.allocPrint(a, "{s}/native/{s}", .{ CORPUS_DIR, name }) catch @panic("oom");
-        var fileCases = std.ArrayList(Case).empty;
-        parsers.parseNative(a, readFile(a, io, path), name, &fileCases);
-        const passed0 = out.passed;
-        const failed0 = out.failed;
-        for (fileCases.items) |*case| runCase(a, case, &out);
-        std.debug.print("    native core {s}: {d} cases, {d} passed, {d} failed\n", .{ name, fileCases.items.len, out.passed - passed0, out.failed - failed0 });
-    }
-    return out;
-}
-
-pub const DECTEST_FILES = [_][]const u8{
-    "_754_2019.dectest",       "decQuad.decTest",        "dqAbs.decTest",             "dqAdd.decTest",
-    "dqBase.decTest",          "dqCanonical.decTest",    "dqClass.decTest",           "dqCompare.decTest",
-    "dqCompareSig.decTest",    "dqCompareTotal.decTest", "dqCompareTotalMag.decTest", "dqCopy.decTest",
-    "dqCopyAbs.decTest",       "dqCopyNegate.decTest",   "dqCopySign.decTest",        "dqDivide.decTest",
-    "dqDivideInt.decTest",     "dqEncode.decTest",       "dqFMA.decTest",             "dqLogB.decTest",
-    "dqMax.decTest",           "dqMaxMag.decTest",       "dqMin.decTest",             "dqMinMag.decTest",
-    "dqMinus.decTest",         "dqMultiply.decTest",     "dqNextMinus.decTest",       "dqNextPlus.decTest",
-    "dqPlus.decTest",          "dqQuantize.decTest",     "dqReduce.decTest",          "dqRemainder.decTest",
-    "dqRemainderNear.decTest", "dqSameQuantum.decTest",  "dqScaleB.decTest",          "dqShift.decTest",
-    "dqSubtract.decTest",      "dqToIntegral.decTest",   "exp.decTest",               "ln.decTest",
-    "log10.decTest",
-};
-
-const skips = @import("skips.zig");
-pub const SKIP_LINES = skips.DECTEST_SKIP;
-
-// MARK: - Test entry
-
-test "rosetta core gate (dectest+fptest+intel+native)" {
+/// One runner (`core`) over one source: every file the shared data selects,
+/// reported and checked (report.zig). Native has no source total (R-4).
+fn runSource(source: []const u8) !void {
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const a = arena.allocator();
+    var threaded: std.Io.Threaded = .init(a, .{});
+    const io = threaded.io();
 
-    const out = run_all(a);
-    const attempted = out.passed + out.failed;
-    std.debug.print("\nrosetta core: {d} passed, {d} failed, {d} skipped (of {d} attempted)\n", .{ out.passed, out.failed, out.skipped, attempted });
-    if (out.failed != 0) {
-        for (out.failures.items) |f| std.debug.print("----\n{s}\n", .{f});
-        std.debug.print("{d} vectors failed\n", .{out.failed});
-        return error.RosettaFailures;
+    var rep = report.Report.init(a, "core", source);
+    const is_native = std.mem.eql(u8, source, "native");
+    const files = if (is_native) native_corpus.selection(a, io, shared.CORPUS_DIR, "core").run.items else shared.files(source);
+    for (files) |file| {
+        var out = Outcome{};
+        for (report.cases(a, io, "core", source, file)) |*case| runCase(a, case, &out);
+        rep.file(file, out.passed, out.skipped, out.failed, &out.reasons, out.failures.items);
     }
-    try std.testing.expect(out.passed >= 152256);
+    if (is_native) rep.checkRows(files) else rep.finish();
+    try rep.check();
+}
+
+test "rosetta core dectest" {
+    try runSource("dectest");
+}
+
+test "rosetta core fptest" {
+    try runSource("fptest");
+}
+
+test "rosetta core intel" {
+    try runSource("intel");
+}
+
+test "rosetta core native" {
+    try runSource("native");
 }

@@ -12,6 +12,9 @@ pub const Source = enum { Dectest, Fptest, Intel, Native };
 pub const Case = struct {
     source: Source,
     text: []const u8,
+    /// The corpus operator token (dectest lower-cased; native: the canonical op
+    /// name), the key runner.exclude names.
+    token: []const u8,
     operation: []const u8,
     operands: []const []const u8,
     result: []const u8,

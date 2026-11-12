@@ -7,7 +7,7 @@ const Round = @import("../round.zig").Round;
 const cse = @import("case.zig");
 const Case = cse.Case;
 const Source = cse.Source;
-const maps = @import("maps.zig");
+const shared = @import("shared.zig");
 
 const List = std.ArrayList(Case);
 
@@ -30,7 +30,7 @@ fn eqIgnoreCaseLetters(a: []const u8, comptime b: []const u8) bool {
 
 const Env = struct { precision: i64, rounding: ?Round };
 
-fn roundingFromName(name: []const u8) ?Round {
+pub fn roundingFromName(name: []const u8) ?Round {
     if (std.mem.eql(u8, name, "half_even")) return Round.ROUND_TIES_TO_EVEN;
     if (std.mem.eql(u8, name, "half_up")) return Round.ROUND_TIES_TO_AWAY;
     if (std.mem.eql(u8, name, "ceiling")) return Round.ROUND_TOWARD_POSITIVE;
@@ -180,7 +180,10 @@ pub fn parseDectest(a: std.mem.Allocator, input: []const u8, list: *List) void {
             continue;
         }
         const rounding = env.rounding orelse continue;
-        if (env.precision != 34) continue;
+        // dectest.map's `precision` scope rule (the multi-precision ln/exp/log10
+        // blocks are vector-filtered).
+        const want = std.fmt.parseInt(i64, shared.scope("dectest", "precision") orelse "", 10) catch continue;
+        if (env.precision != want) continue;
         if (!has_arrow) continue;
         parseCase(a, raw, rounding, list);
     }
@@ -210,9 +213,10 @@ fn parseCase(a: std.mem.Allocator, line: []const u8, rounding: Round, list: *Lis
     var lhsTok: [3][]const u8 = undefined;
     const nLhs = splitWhitespaceLimit(lhs, 3, &lhsTok);
     if (nLhs < 3) return;
-    // Every operation maps through the dectest INCLUDE table (Rosetta.md §9);
-    // an excluded or undecided token is dropped here and caught by coverage_test.
-    const operation = maps.lookup(&maps.DECTEST_INCLUDE, lower(a, lhsTok[1])) orelse return;
+    // Every operation maps through dectest.map's include (Rosetta.md §9); an
+    // excluded or undecided token is dropped here and caught by check_rosetta.py.
+    const token = lower(a, lhsTok[1]);
+    const operation = shared.opFor("dectest", token) orelse return;
     var opsBuf: [3][]const u8 = undefined;
     const nOps = extractOperands(a, lhsTok[2], 3, &opsBuf);
     if (nOps == 0) return;
@@ -229,6 +233,7 @@ fn parseCase(a: std.mem.Allocator, line: []const u8, rounding: Round, list: *Lis
     list.append(a, .{
         .source = .Dectest,
         .text = dupe(a, line),
+        .token = token,
         .operation = operation,
         .operands = operands,
         .result = resBuf[0],
@@ -240,21 +245,6 @@ fn parseCase(a: std.mem.Allocator, line: []const u8, rounding: Round, list: *Lis
 
 // MARK: - fptest
 
-pub const FPTEST_FILES = [_][]const u8{
-    "Decimal-Basic-Types-Inputs.fptest",
-    "Decimal-Basic-Types-Intermediate.fptest",
-    "Decimal-Clamping.fptest",
-    "Decimal-Mul-Trailing-Zeros.fptest",
-    "Decimal-Overflow-correctedByMTH.fptest",
-    "Decimal-Rounding.fptest",
-    "Decimal-Trailing-And-Leading-Zeros-Input.fptest",
-    "Decimal-Trailing-And-Leading-Zeros-Result.fptest",
-    "Decimal-Underflow.fptest",
-};
-
-fn fpOperation(symbol: []const u8) ?[]const u8 {
-    return maps.lookup(&maps.FPTEST_INCLUDE, symbol);
-}
 fn fpRounding(r: []const u8) Round {
     if (std.mem.eql(u8, r, "=0")) return Round.ROUND_TIES_TO_EVEN;
     if (std.mem.eql(u8, r, "=^")) return Round.ROUND_TIES_TO_AWAY;
@@ -282,10 +272,11 @@ pub fn parseFptest(a: std.mem.Allocator, input: []const u8, list: *List) void {
             toks[nt] = t;
         }
         if (nt == 0) continue;
-        const head = toks[0];
-        if (!std.mem.startsWith(u8, head, "d128")) continue;
-        const symbol = head[4..];
-        const operation = fpOperation(symbol) orelse continue;
+        // Coarse width pre-filter: only lines of fptest.map's `format` (d128).
+        const format = shared.scope("fptest", "format") orelse continue;
+        if (!std.mem.startsWith(u8, toks[0], format)) continue;
+        const symbol = toks[0][format.len..];
+        const operation = shared.opFor("fptest", symbol) orelse continue;
         const round = toks[1];
 
         var i: usize = 2;
@@ -310,6 +301,7 @@ pub fn parseFptest(a: std.mem.Allocator, input: []const u8, list: *List) void {
         list.append(a, .{
             .source = .Fptest,
             .text = dupe(a, trim(line)),
+            .token = dupe(a, symbol),
             .operation = operation,
             .operands = operands,
             .result = dupe(a, result),
@@ -321,13 +313,6 @@ pub fn parseFptest(a: std.mem.Allocator, input: []const u8, list: *List) void {
 }
 
 // MARK: - intel
-
-pub const INTEL_FILE = "readtest.in";
-
-fn intelOperation(func: []const u8) ?[]const u8 {
-    if (!maps.intelInScope(func)) return null;
-    return maps.lookup(&maps.INTEL_INCLUDE, func);
-}
 
 fn intelRounding(code: i64) Round {
     return switch (code) {
@@ -391,7 +376,7 @@ pub fn parseIntel(a: std.mem.Allocator, input: []const u8, list: *List) void {
             toks[nt] = t;
         }
         if (nt == 0) continue;
-        const operation = intelOperation(toks[0]) orelse continue;
+        const operation = shared.opFor("intel", toks[0]) orelse continue;
 
         var flagIdx: ?usize = null;
         var j = nt;
@@ -413,6 +398,7 @@ pub fn parseIntel(a: std.mem.Allocator, input: []const u8, list: *List) void {
         list.append(a, .{
             .source = .Intel,
             .text = dupe(a, trim(line)),
+            .token = dupe(a, toks[0]),
             .operation = operation,
             .operands = operands,
             .result = dupe(a, result),
@@ -508,6 +494,7 @@ pub fn parseNative(a: std.mem.Allocator, input: []const u8, file: []const u8, li
         list.append(a, .{
             .source = .Native,
             .text = dupe(a, trimmed),
+            .token = dupe(a, toks[0]),
             .operation = operation,
             .operands = operands,
             .result = dupe(a, result),
