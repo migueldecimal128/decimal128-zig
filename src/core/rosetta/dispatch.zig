@@ -468,7 +468,7 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
         return .{ .observed = .{ .Bool = lsm.d128_isSameQuantum(x, y) }, .expected = .{ .Bool = eqStr(case.result, "1") }, .value_only = true };
     }
 
-    if (eq(op, "pow")) return binDecCtxPlain(powm.d128_pow_ctx, case, ctx);
+    if (eq(op, "pow")) return binDec(powm.d128_pow_ctx, case, ctx, true); // Intel bid128_pow too: first-NaN-wins rewrite
     if (eq(op, "pown")) return decIntArg(pownm.d128_pown_ctx, case, ctx);
     if (eq(op, "rootn")) return decIntArg(rootnm.d128_rootn_ctx, case, ctx);
     if (eq(op, "compound")) return decIntArg(compoundm.d128_compound_ctx, case, ctx);

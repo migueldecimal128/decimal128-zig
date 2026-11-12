@@ -89,6 +89,7 @@ pub const CANONICAL = [_]Pair{
     .{ "d128_nextDown_ctxnull", "nextminus" },
     .{ "d128_nextUp_ctxnull", "nextplus" },
     .{ "d128_parse_ctx", "parse_ctx" },
+    .{ "d128_pow_ctx", "pow" },
     .{ "d128_quantexp", "quantexp" },
     .{ "d128_quantize_ctx", "quantize" },
     .{ "d128_remainderNear_ctx", "remaindernear" },

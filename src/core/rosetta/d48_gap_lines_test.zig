@@ -123,7 +123,9 @@ test "d48 gap lines: every recorded D48 answer matches" {
     // where they are active. transcendental_large_n.txt: 21 gap lines, the large-n
     // route's near-1 family (PownLargeNWorkOrder.md LN-6). transcendental_rootn_sweep.txt:
     // 54 gap lines, the general-n rootn route's near-1 family. transcendental_expm1.txt:
-    // 3 gap lines, expm1's third-order residual (LogP1ExpM1WorkOrder.md §3). 482 in all.
+    // 3 gap lines, expm1's third-order residual (LogP1ExpM1WorkOrder.md §3).
+    // transcendental_pow.txt: 16 gap lines, pow's huge-integer-y near-1 family
+    // (PowHugeIntegerExponentWorkOrder.md Phase 0). 498 in all.
     const Expected = struct { file: []const u8, counts: [TAGS.len]usize };
     const expected = [_]Expected{
         .{ .file = "transcendental_sweep.txt", .counts = .{ 49, 0, 0 } },
@@ -132,6 +134,7 @@ test "d48 gap lines: every recorded D48 answer matches" {
         .{ .file = "transcendental_large_n.txt", .counts = .{ 21, 0, 0 } },
         .{ .file = "transcendental_rootn_sweep.txt", .counts = .{ 54, 0, 0 } },
         .{ .file = "transcendental_expm1.txt", .counts = .{ 3, 0, 0 } },
+        .{ .file = "transcendental_pow.txt", .counts = .{ 16, 0, 0 } },
     };
     var total: usize = 0;
     var diffs: usize = 0;
@@ -144,7 +147,7 @@ test "d48 gap lines: every recorded D48 answer matches" {
         }
         diffs += r.diffs;
     }
-    try std.testing.expectEqual(@as(usize, 482), total);
+    try std.testing.expectEqual(@as(usize, 498), total);
     if (diffs != 0) {
         std.debug.print("{d} lines where Zig differs from the recorded D48 answer\n", .{diffs});
         return error.D48GapLineDifferences;

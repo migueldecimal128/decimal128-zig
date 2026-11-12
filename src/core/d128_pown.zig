@@ -59,7 +59,7 @@ fn pownZER(x: D128, n: i64, ctxnull: ?*Context) D128 {
 }
 
 // ±1 carrying quantum exponent qExp (in [−33, 0]); coefficient is 10^(−qExp).
-fn oneWithQExp(sign: bool, qExp: i64) D128 {
+pub fn d128_oneWithQExp(sign: bool, qExp: i64) D128 {
     return D128.from_sign_qexp_coeff(sign, qExp, tables.pow10U128(-qExp));
 }
 
@@ -299,7 +299,7 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     // (the product in i128: n may be minInt(i64)).
     if (compare.cmpMagFnzFnz(x, d.d128_fromInt64(1)) == 0) {
         const prod: i128 = @as(i128, n) * d.d128_qExp(x);
-        return oneWithQExp(negative, @intCast(std.math.clamp(prod, -33, 0)));
+        return d128_oneWithQExp(negative, @intCast(std.math.clamp(prod, -33, 0)));
     }
 
     // |x| == 10: an exact power of ten.
