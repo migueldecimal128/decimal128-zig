@@ -331,9 +331,9 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
     if (eq(op, "round_integral_negative")) return unaryDecCtx(toint.d128_roundToIntegralTowardNegative_ctx, case, ctx, decOp(case), false);
 
     if (eq(op, "quantize")) return binDecCtxPlain(lsm.d128_quantize_ctx, case, ctx);
-    if (eq(op, "divideint")) return binDecCtxPlain(divs.d128_divideInteger_ctx, case, ctx);
-    if (eq(op, "remainder")) return binDecCtxPlain(divs.d128_remainderTrunc_ctx, case, ctx);
-    if (eq(op, "remaindernear")) return binDecCtxPlain(divs.d128_remainderNear_ctx, case, ctx);
+    if (eq(op, "divideint")) return binDec(divs.d128_divideInteger_ctx, case, ctx, true);
+    if (eq(op, "remainder")) return binDec(divs.d128_remainderTrunc_ctx, case, ctx, true);
+    if (eq(op, "remaindernear")) return binDec(divs.d128_remainderNear_ctx, case, ctx, true);
 
     if (eq(op, "max")) return numberOp(mmx.d128_maximumNumber_ctx, case, ctx, true);
     if (eq(op, "min")) return numberOp(mmx.d128_minimumNumber_ctx, case, ctx, false);
