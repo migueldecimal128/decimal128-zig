@@ -1,0 +1,56 @@
+name: ci
+
+# Runs the full test suite -- the in-file unit tests and the Rosetta
+# conformance gates (core and public wrapper, every file checked against
+# resources/rosetta/expected.tsv) -- on the three operating systems, with the
+# internal assertions armed and unarmed, and under every optimize mode. Debug
+# and ReleaseSafe trap on integer overflow; ReleaseFast and ReleaseSmall do
+# not, so running the suite through all four is what shows the wrapping
+# arithmetic is spelled +% / *% exactly where it should be.
+#
+# The conformance corpora come from decimal128-resources, mounted as a
+# submodule at <repo>/resources, so the checkout needs `submodules: recursive`;
+# without it the Rosetta tests fail on the missing shared data.
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: zig on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.16.0
+
+      - name: Format check
+        if: matrix.os == 'ubuntu-latest'
+        run: zig fmt --check build.zig src bench
+
+      - name: Test (Debug)
+        run: zig build test
+
+      - name: Test (Debug, assertions armed)
+        run: zig build test -Dverify
+
+      - name: Test (ReleaseSafe)
+        run: zig build test -Doptimize=ReleaseSafe
+
+      - name: Test (ReleaseSafe, assertions armed)
+        run: zig build test -Doptimize=ReleaseSafe -Dverify
+
+      - name: Test (ReleaseFast)
+        run: zig build test -Doptimize=ReleaseFast
+
+      - name: Test (ReleaseSmall)
+        run: zig build test -Doptimize=ReleaseSmall
