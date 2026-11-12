@@ -1,10 +1,11 @@
 //! IEEE 754-2019 §9.2 pow(x, y): x raised to a decimal power. Integer exponents
-//! delegate to d128_pown; the finite-nonzero transcendental core computes
-//! x^y = exp10(y · log10(x)) entirely in the 48-digit D48 intermediate (a single
-//! final round), with an integer exactness test for results that are exact
-//! decimals, then applies the GDAS preferred exponent ⌊y·Q(x)⌋. Correctly rounded
-//! except in the documented 1-ulp gap for results very close to 1 in directed
-//! modes (CrossPlatformArchitecture.md §12).
+//! delegate to d128_pown; the finite-nonzero transcendental core computes x^y =
+//! exp10(y · log10(x)) entirely in the 48-digit D48 intermediate (a single final
+//! round), with an integer exactness test for results that are exact decimals;
+//! an exact result takes the GDAS preferred exponent ⌊y·Q(x)⌋, an inexact one
+//! keeps all 34 digits (IEEE 754-2019 §5.2). Correctly rounded except in the
+//! documented 1-ulp gap for results very close to 1 in directed modes
+//! (CrossPlatformArchitecture.md §12).
 
 const std = @import("std");
 const d = @import("d128.zig");
@@ -15,11 +16,9 @@ const Round = @import("round.zig").Round;
 const residue = @import("../primitive/residue.zig");
 const compare = @import("d128_arith_compare.zig");
 const pown = @import("d128_pown.zig");
-const strip = @import("d128_strip_trailing_zeros.zig");
 const toint = @import("d128_to_integral.zig");
 const d48round = @import("d48_round_to_integral.zig");
 const div_pow10 = @import("div_pow10.zig");
-const mulPow10_128_128 = @import("../primitive/mul_pow10.zig").mulPow10_128_128;
 const d48mod = @import("d48.zig");
 const logd48 = @import("d128_log_d48.zig");
 const expd48 = @import("d128_exp_d48.zig");
@@ -70,24 +69,6 @@ fn powFnzInf(x: D128, y: D128) D128 {
     const xLessThanOne = d.d128_isFNZ(x) and (d.d128_sciExp(x) < 0);
     const yNeg = d.d128_signFlag(y);
     return if (xLessThanOne != yNeg) d.d128_zero(false, 0) else d.D128_POS_INFINITY;
-}
-
-fn applyPreferredScale(x: D128, preferredQExp: i64) D128 {
-    const xQ = d.d128_qExp(x);
-    const qDelta = xQ - preferredQExp;
-    if (qDelta == 0) return x;
-    if (qDelta > 0) {
-        var headroom = 34 - d.d128_digitLen(x);
-        const hr2 = xQ - Q_TINY;
-        if (hr2 < headroom) headroom = hr2;
-        if (qDelta <= headroom) {
-            const c = d.d128_u128(x);
-            const scaled = mulPow10_128_128(c.dw0(), c.dw1(), qDelta);
-            return d.decimalFNZ_64x64(d.d128_signFlag(x), xQ - qDelta, scaled.dw0(), scaled.dw1());
-        }
-        return x;
-    }
-    return strip.d128_stripTrailingZeros(x, -qDelta);
 }
 
 fn powPreferredQExp(x: D128, y: D128) i64 {
@@ -199,6 +180,12 @@ fn iroot5(v: u128) ?u128 {
 fn powFromD48(x: D128, y: D128, preferred: i64, rounding: Round, ctxnull: ?*Context) D128 {
     const log10X48 = logd48.d48_logMagnitude(logd48.d48_fromD128(x, false), true);
     const u = d48mod.d48_multiply(logd48.d48_fromD128(y, d.d128_signFlag(y)), log10X48);
+    // An integer u in range: x^y = 10^u exactly, at the preferred exponent
+    // (pow(100, 0.5) = 10, not 1E+1). Non-integers read as minInt(i64).
+    const l = d48round.d48_toLongOrMin(u);
+    if ((l >= -6176) and (l <= 6144)) {
+        return decide.d48_exactWithPreferred(false, U128{ .v = 1 }, l, preferred, rounding, ctxnull);
+    }
     if (expd48.exp10Trivial(false, u, rounding, ctxnull)) |t| return t;
     const s = expd48.exp10Scaled_d48(u);
     const uMag = mulm.mulPow10_320(U320.fromDw0(1000), @max(0, d48mod.d48_sciExp(u) + 1));
@@ -215,13 +202,9 @@ fn powFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (d.d128_signFlag(x)) {
         return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .POWER_OF_NEG_BASE_NON_INTEGER_EXPONENT);
     }
-    // GDAS preferred exponent ⌊y·Q(x)⌋ (applied to a finite-nonzero result).
+    // GDAS preferred exponent ⌊y·Q(x)⌋, taken by exact results only.
     const preferred = powPreferredQExp(x, y);
-    const result = powFromD48(x, y, preferred, rounding, ctxnull);
-    if (d.d128_isFNZ(result)) {
-        return applyPreferredScale(result, preferred);
-    }
-    return result;
+    return powFromD48(x, y, preferred, rounding, ctxnull);
 }
 
 pub fn d128_pow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
