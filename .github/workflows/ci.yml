@@ -2,11 +2,14 @@ name: ci
 
 # Runs the full test suite -- the in-file unit tests and the Rosetta
 # conformance gates (core and public wrapper, every file checked against
-# resources/rosetta/expected.tsv) -- on the three operating systems, with the
+# resources/rosetta/expected.tsv) -- on Linux and Windows, with the
 # internal assertions armed and unarmed, and under every optimize mode. Debug
 # and ReleaseSafe trap on integer overflow; ReleaseFast and ReleaseSmall do
 # not, so running the suite through all four is what shows the wrapping
 # arithmetic is spelled +% / *% exactly where it should be.
+#
+# No macOS runner: this repo is private, macOS minutes bill at 10x, and the
+# development host is macOS (arm64), where the suite is run before a push.
 #
 # The conformance corpora come from decimal128-resources, mounted as a
 # submodule at <repo>/resources, so the checkout needs `submodules: recursive`;
@@ -23,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
         with:
