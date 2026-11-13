@@ -124,6 +124,7 @@ pub fn bid128Decode(bidHi: i64, bidLo: i64) D128 {
 
 // MARK: - D128 convenience surface
 
+// Decode a D128 from a 128-bit BID-encoded value.
 pub fn d128_from_bid128(bid: U128) D128 {
     return bid128Decode(bid.dw1(), bid.dw0());
 }
@@ -172,6 +173,9 @@ pub fn bid64Decode(bid64: i64) D128 {
     return d.decimalFNZ_64x64(sign, qExp, coeff, 0);
 }
 
+// Decode a D128 from a 64-bit BID-encoded decimal64 value. The bit pattern is taken
+// as an i64 (the analog of @bitCast from f64), mirroring the i64 dwords of the U128
+// seam of d128_from_bid128.
 pub fn d128_from_bid64(bid64: i64) D128 {
     return bid64Decode(bid64);
 }

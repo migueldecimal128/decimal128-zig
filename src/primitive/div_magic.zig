@@ -8,6 +8,9 @@ const U128 = @import("u128.zig").U128;
 const mul_256_128x128 = @import("u256_mul.zig").mul_256_128x128;
 const residueFromDecimalDigit = @import("residue.zig").residueFromDecimalDigit;
 
+// Divides by 10 via a fixed-reciprocal multiply (the barrettStep pattern with a
+// hardcoded constant), returning quotient and the residue of the single discarded
+// digit.
 pub fn div1e1_q128res_128_magic(xDw0: i64, xDw1: i64) Quot128Residue {
     // magic = 0xCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCD, shift = 3.
     const magicLo: i64 = @bitCast(@as(u64, 0xCCCC_CCCC_CCCC_CCCD));

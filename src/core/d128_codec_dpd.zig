@@ -286,6 +286,7 @@ pub fn dpd128Encode(dd: D128) U128 {
 
 // MARK: - D128 convenience surface
 
+// Decode a D128 from a 128-bit DPD-encoded value.
 pub fn d128_from_dpd128(dpd: U128) D128 {
     return dpd128Decode(dpd.dw1(), dpd.dw0());
 }
@@ -341,6 +342,9 @@ pub fn dpd64Decode(dpd64: i64) D128 {
     return d.decimalFNZ_64x64(sign, qExp, coeff, 0);
 }
 
+// Decode a D128 from a 64-bit DPD-encoded decimal64 value. The bit pattern is taken
+// as an i64 (the analog of @bitCast from f64), mirroring the seam of
+// d128_from_bid64.
 pub fn d128_from_dpd64(dpd64: i64) D128 {
     return dpd64Decode(dpd64);
 }
