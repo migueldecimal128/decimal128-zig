@@ -18,25 +18,14 @@ const u256DivRem128 = @import("../primitive/u256_div.zig").u256DivRem128;
 const u256_sqrt = @import("u256_sqrt.zig");
 const verify = @import("../verify.zig").verify;
 
-// True iff s is divisible by 10^4 (its 38-digit value reduces to <= 34 digits).
-fn isMultipleOfPow10_4(s: U256) bool {
-    const qr = u256DivRem128(s, U128{ .v = 10000 });
-    return arith.isZero_bool_128(qr.remDw0, qr.remDw1);
+pub fn d128_sqrt_tte(x: D128) D128 {
+    return d128_sqrt_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
 }
-
-fn sqrtMagnitudeFnz_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    const f = u256_sqrt.sqrtFloorScaled(d.d128_u128(x), d.d128_qExp(x), d.d128_digitLen(x));
-    const result = finalize.finalize_256_ctxnull(false, f.resultQExp, f.s, f.residue, rounding, ctxnull);
-
-    // GDAS ideal exponent floor(Q/2): reduce toward it ONLY for exact results.
-    const isExact = (f.residue == residue.RESIDUE_EXACT) and isMultipleOfPow10_4(f.s);
-    if (isExact) {
-        const maxToStrip = (d.d128_qExp(x) >> 1) - d.d128_qExp(result);
-        if (maxToStrip > 0) {
-            return stripmod.d128_stripTrailingZeros(result, maxToStrip);
-        }
-    }
-    return result;
+pub fn d128_sqrt_rnd(x: D128, rnd: Round) D128 {
+    return d128_sqrt_rnd_ctxnull(x, rnd, null);
+}
+pub fn d128_sqrt_ctx(x: D128, ctx: *Context) D128 {
+    return d128_sqrt_rnd_ctxnull(x, ctx.round, ctx);
 }
 
 pub fn d128_sqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
@@ -60,14 +49,25 @@ pub fn d128_sqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 
     return d.D128_POS_INFINITY;
 }
 
-pub fn d128_sqrt_tte(x: D128) D128 {
-    return d128_sqrt_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
+fn sqrtMagnitudeFnz_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    const f = u256_sqrt.sqrtFloorScaled(d.d128_u128(x), d.d128_qExp(x), d.d128_digitLen(x));
+    const result = finalize.finalize_256_ctxnull(false, f.resultQExp, f.s, f.residue, rounding, ctxnull);
+
+    // GDAS ideal exponent floor(Q/2): reduce toward it ONLY for exact results.
+    const isExact = (f.residue == residue.RESIDUE_EXACT) and isMultipleOfPow10_4(f.s);
+    if (isExact) {
+        const maxToStrip = (d.d128_qExp(x) >> 1) - d.d128_qExp(result);
+        if (maxToStrip > 0) {
+            return stripmod.d128_stripTrailingZeros(result, maxToStrip);
+        }
+    }
+    return result;
 }
-pub fn d128_sqrt_rnd(x: D128, rnd: Round) D128 {
-    return d128_sqrt_rnd_ctxnull(x, rnd, null);
-}
-pub fn d128_sqrt_ctx(x: D128, ctx: *Context) D128 {
-    return d128_sqrt_rnd_ctxnull(x, ctx.round, ctx);
+
+// True iff s is divisible by 10^4 (its 38-digit value reduces to <= 34 digits).
+fn isMultipleOfPow10_4(s: U256) bool {
+    const qr = u256DivRem128(s, U128{ .v = 10000 });
+    return arith.isZero_bool_128(qr.remDw0, qr.remDw1);
 }
 
 const expect = std.testing.expect;

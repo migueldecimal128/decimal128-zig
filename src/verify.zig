@@ -14,9 +14,14 @@
 
 const build_options = @import("build_options");
 
-/// Unconditional abort marking unreachable code (§9.3).
-pub fn impossible(msg: []const u8) noreturn {
-    @panic(msg);
+/// Compile-gated state assertion (§9.1). The condition is only evaluated when
+/// the `verify` build option is set; otherwise this is a no-op.
+pub inline fn verify(cond: bool, msg: []const u8) void {
+    if (build_options.verify) {
+        if (!cond) {
+            impossible(if (msg.len == 0) "verify failed" else msg);
+        }
+    }
 }
 
 /// Production runtime guard (§9.2). Aborts via `impossible` when `cond` is
@@ -27,14 +32,9 @@ pub inline fn demand(cond: bool, msg: []const u8) void {
     }
 }
 
-/// Compile-gated state assertion (§9.1). The condition is only evaluated when
-/// the `verify` build option is set; otherwise this is a no-op.
-pub inline fn verify(cond: bool, msg: []const u8) void {
-    if (build_options.verify) {
-        if (!cond) {
-            impossible(if (msg.len == 0) "verify failed" else msg);
-        }
-    }
+/// Unconditional abort marking unreachable code (§9.3).
+pub fn impossible(msg: []const u8) noreturn {
+    @panic(msg);
 }
 
 test "demand passes when condition holds" {

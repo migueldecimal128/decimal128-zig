@@ -26,24 +26,26 @@ pub const SqrtFloor = struct {
 
 // MARK: - U256 spellings (keep the iteration readable)
 
-inline fn sqrU(x: U256) U256 {
-    return u256mul.mul_256_256x256(x.dw0(), x.dw1(), x.dw2(), x.dw3(), x.dw0(), x.dw1(), x.dw2(), x.dw3());
-}
-inline fn addU(x: U256, y: U256) U256 {
-    return addsub.add_256_256x256(x.dw0(), x.dw1(), x.dw2(), x.dw3(), y.dw0(), y.dw1(), y.dw2(), y.dw3());
-}
-inline fn subU(x: U256, y: U256) U256 {
-    return addsub.sub_256_256x256(x.dw0(), x.dw1(), x.dw2(), x.dw3(), y.dw0(), y.dw1(), y.dw2(), y.dw3());
-}
-inline fn shr1U(x: U256) U256 {
-    return u256mod.shr1_256_256(x.dw0(), x.dw1(), x.dw2(), x.dw3());
-}
+pub fn sqrtFloorScaled(coeff: U128, qExp: i64, digitLen: i64) SqrtFloor {
+    var scaleUp = 76 - digitLen;
+    if (((scaleUp - qExp) & 1) != 0) {
+        scaleUp -= 1; // keep (scaleUp - qExp) even
+    }
+    const r = mulPow10_256_128(coeff.dw0(), coeff.dw1(), scaleUp);
 
-/// R / x where x = floor(sqrt(R)) always fits U128, so this takes the 256/128 path.
-inline fn divU(r: U256, x: U256) U256 {
-    verify(arith.isZero_bool_128(x.dw2(), x.dw3()), "");
-    const qr = u256DivRem128(r, U128{ .v = x.lo() });
-    return U256.new(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3);
+    const s = isqrtFloor(r); // exact: s^2 <= R < (s+1)^2
+    const rem = subU(r, sqrU(s)); // exact remainder, 0 <= rem <= 2s
+
+    // rem==0 → exact; rem<=s → below half; else above. A HALF tie is impossible.
+    const res: Residue = if (rem.v == 0)
+        residue.RESIDUE_EXACT
+    else if (rem.v <= s.v)
+        residue.RESIDUE_LT_HALF
+    else
+        residue.RESIDUE_GT_HALF;
+
+    const resultQExp = (qExp - scaleUp) >> 1; // (qExp - scaleUp) even → exact
+    return SqrtFloor{ .resultQExp = resultQExp, .s = s, .residue = res };
 }
 
 /// The unique s with s^2 <= R < (s+1)^2.
@@ -69,26 +71,24 @@ fn isqrtFloor(r: U256) U256 {
     return x;
 }
 
-pub fn sqrtFloorScaled(coeff: U128, qExp: i64, digitLen: i64) SqrtFloor {
-    var scaleUp = 76 - digitLen;
-    if (((scaleUp - qExp) & 1) != 0) {
-        scaleUp -= 1; // keep (scaleUp - qExp) even
-    }
-    const r = mulPow10_256_128(coeff.dw0(), coeff.dw1(), scaleUp);
+inline fn sqrU(x: U256) U256 {
+    return u256mul.mul_256_256x256(x.dw0(), x.dw1(), x.dw2(), x.dw3(), x.dw0(), x.dw1(), x.dw2(), x.dw3());
+}
+inline fn addU(x: U256, y: U256) U256 {
+    return addsub.add_256_256x256(x.dw0(), x.dw1(), x.dw2(), x.dw3(), y.dw0(), y.dw1(), y.dw2(), y.dw3());
+}
+inline fn subU(x: U256, y: U256) U256 {
+    return addsub.sub_256_256x256(x.dw0(), x.dw1(), x.dw2(), x.dw3(), y.dw0(), y.dw1(), y.dw2(), y.dw3());
+}
+inline fn shr1U(x: U256) U256 {
+    return u256mod.shr1_256_256(x.dw0(), x.dw1(), x.dw2(), x.dw3());
+}
 
-    const s = isqrtFloor(r); // exact: s^2 <= R < (s+1)^2
-    const rem = subU(r, sqrU(s)); // exact remainder, 0 <= rem <= 2s
-
-    // rem==0 → exact; rem<=s → below half; else above. A HALF tie is impossible.
-    const res: Residue = if (rem.v == 0)
-        residue.RESIDUE_EXACT
-    else if (rem.v <= s.v)
-        residue.RESIDUE_LT_HALF
-    else
-        residue.RESIDUE_GT_HALF;
-
-    const resultQExp = (qExp - scaleUp) >> 1; // (qExp - scaleUp) even → exact
-    return SqrtFloor{ .resultQExp = resultQExp, .s = s, .residue = res };
+/// R / x where x = floor(sqrt(R)) always fits U128, so this takes the 256/128 path.
+inline fn divU(r: U256, x: U256) U256 {
+    verify(arith.isZero_bool_128(x.dw2(), x.dw3()), "");
+    const qr = u256DivRem128(r, U128{ .v = x.lo() });
+    return U256.new(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3);
 }
 
 // MARK: - Tests

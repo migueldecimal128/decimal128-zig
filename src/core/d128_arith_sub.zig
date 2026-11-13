@@ -31,6 +31,16 @@ inline fn imin(a: i64, b: i64) i64 {
 
 // MARK: - Subtract
 
+pub inline fn d128_subtract_tte(x: D128, y: D128) D128 {
+    return d128_subtract_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
+}
+pub inline fn d128_subtract_rnd(x: D128, y: D128, rnd: Round) D128 {
+    return d128_subtract_rnd_ctxnull(x, y, rnd, null);
+}
+pub inline fn d128_subtract_ctx(x: D128, y: D128, ctx: *Context) D128 {
+    return d128_subtract_rnd_ctxnull(x, y, ctx.round, ctx);
+}
+
 // Fast path: same exponent. Opposite signs -> magnitude add; same signs ->
 // magnitude subtract. A zero magnitude-subtract result falls through to the
 // noinline d128_subtract_slow_rnd_ctxnull, as does any non-fast case, so this
@@ -69,16 +79,6 @@ pub noinline fn d128_subtract_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round
         return add.d128_add_rnd_ctxnull(x, yNeg, rounding, ctxnull);
     }
     return add.addFnzFnz_rnd_ctxnull(x, yNeg, rounding, ctxnull);
-}
-
-pub inline fn d128_subtract_tte(x: D128, y: D128) D128 {
-    return d128_subtract_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
-}
-pub inline fn d128_subtract_rnd(x: D128, y: D128, rnd: Round) D128 {
-    return d128_subtract_rnd_ctxnull(x, y, rnd, null);
-}
-pub inline fn d128_subtract_ctx(x: D128, y: D128, ctx: *Context) D128 {
-    return d128_subtract_rnd_ctxnull(x, y, ctx.round, ctx);
 }
 
 // MARK: - Magnitude-subtract kernel (module-visible: add's unlike-sign path calls it)

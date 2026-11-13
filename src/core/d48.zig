@@ -28,14 +28,14 @@ inline fn packQExpSign(qExp: i64, sign: bool) i32 {
     return @bitCast((@as(u32, @bitCast(q)) << 1) | @as(u32, @intFromBool(sign)));
 }
 
-/// From an explicit sign, qExp, and raw coefficient dwords (lo first).
-pub inline fn d48_fromSignQExp_64x64x64(sign: bool, qExp: i64, dw0: i64, dw1: i64, dw2: i64) D48 {
-    return D48{ .coeffDw0 = dw0, .coeffDw1 = dw1, .coeffDw2 = dw2, .qExpAndSignBit = packQExpSign(qExp, sign) };
-}
-
 /// From an explicit sign, qExp, and a coefficient below 10^48 (held as a U192).
 pub inline fn d48_fromSignQExp_160(sign: bool, qExp: i64, coeff: U192) D48 {
     return d48_fromSignQExp_64x64x64(sign, qExp, coeff.dw0(), coeff.dw1(), coeff.dw2());
+}
+
+/// From an explicit sign, qExp, and raw coefficient dwords (lo first).
+pub inline fn d48_fromSignQExp_64x64x64(sign: bool, qExp: i64, dw0: i64, dw1: i64, dw2: i64) D48 {
+    return D48{ .coeffDw0 = dw0, .coeffDw1 = dw1, .coeffDw2 = dw2, .qExpAndSignBit = packQExpSign(qExp, sign) };
 }
 
 /// From a packed qExpAndSignBit field and a coefficient below 10^48.
@@ -52,6 +52,16 @@ pub inline fn d48_signBit(x: D48) i64 {
 pub inline fn d48_signFlag(x: D48) bool {
     return d48_signBit(x) != 0;
 }
+
+pub inline fn d48_isZero(x: D48) bool {
+    return (x.coeffDw0 | x.coeffDw1 | x.coeffDw2) == 0;
+}
+
+pub inline fn d48_negated(x: D48) D48 {
+    var r = x;
+    r.qExpAndSignBit = x.qExpAndSignBit ^ 1;
+    return r;
+}
 /// The coefficient as a U192 / U320 value (the limb fields are the uniform surface).
 pub inline fn d48_u160(x: D48) U192 {
     return U192.new(x.coeffDw0, x.coeffDw1, x.coeffDw2);
@@ -59,16 +69,8 @@ pub inline fn d48_u160(x: D48) U192 {
 pub inline fn d48_u320(x: D48) U320 {
     return U320.fromU192(d48_u160(x));
 }
-pub inline fn d48_isZero(x: D48) bool {
-    return (x.coeffDw0 | x.coeffDw1 | x.coeffDw2) == 0;
-}
 pub inline fn d48_digitLen(x: D48) i64 {
     return pow10m.digitLen_320(d48_u320(x));
-}
-pub inline fn d48_negated(x: D48) D48 {
-    var r = x;
-    r.qExpAndSignBit = x.qExpAndSignBit ^ 1;
-    return r;
 }
 pub inline fn d48_sciExp(x: D48) i64 {
     return d48_qExp(x) + d48_digitLen(x) - 1;

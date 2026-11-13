@@ -23,6 +23,75 @@ const MM_maxNumOp: i64 = MM_MAX | MM_NUM;
 const MM_minMagNumOp: i64 = MM_MAG | MM_NUM;
 const MM_maxMagNumOp: i64 = MM_MAX | MM_MAG | MM_NUM;
 
+pub fn d128_minimum(x: D128, y: D128) D128 {
+    return minMaxImpl(x, y, MM_minOp);
+}
+pub fn d128_maximum(x: D128, y: D128) D128 {
+    return minMaxImpl(x, y, MM_maxOp);
+}
+pub fn d128_minimumNumber(x: D128, y: D128) D128 {
+    return minMaxImpl(x, y, MM_minNumOp);
+}
+pub fn d128_maximumNumber(x: D128, y: D128) D128 {
+    return minMaxImpl(x, y, MM_maxNumOp);
+}
+pub fn d128_minimumMagnitude(x: D128, y: D128) D128 {
+    return minMaxImpl(x, y, MM_minMagOp);
+}
+pub fn d128_maximumMagnitude(x: D128, y: D128) D128 {
+    return minMaxImpl(x, y, MM_maxMagOp);
+}
+pub fn d128_minimumMagnitudeNumber(x: D128, y: D128) D128 {
+    return minMaxImpl(x, y, MM_minMagNumOp);
+}
+pub fn d128_maximumMagnitudeNumber(x: D128, y: D128) D128 {
+    return minMaxImpl(x, y, MM_maxMagNumOp);
+}
+
+fn minMaxImpl(x: D128, y: D128, op: i64) D128 {
+    if (!d.d128_isNAN(x) and !d.d128_isNAN(y)) {
+        return minMaxNonNaN(x, y, op);
+    }
+    return minMaxNaN(x, y, op);
+}
+
+fn minMaxNonNaN(x: D128, y: D128, op: i64) D128 {
+    var cmp: i64 = undefined;
+    if ((op & MM_MAG) != 0) {
+        cmp = compareNumericMagnitude(x, y);
+    } else {
+        cmp = compareNumericSigned(x, y);
+    }
+    if (cmp == 0) {
+        cmp = d128_compareTotal(x, y);
+    }
+    const pickX = (cmp >= 0) == ((op & MM_MAX) != 0);
+    return if (pickX) x else y;
+}
+
+fn minMaxNaN(x: D128, y: D128, op: i64) D128 {
+    verify(d.d128_isNAN(x) or d.d128_isNAN(y), "");
+    if ((op & MM_NUM) != 0) {
+        if (!d.d128_isNAN(x)) {
+            if (d.d128_isSNAN(y)) ctx_mod.signalInvalidCompare_quiet();
+            return x;
+        }
+        if (!d.d128_isNAN(y)) {
+            if (d.d128_isSNAN(x)) ctx_mod.signalInvalidCompare_quiet();
+            return y;
+        }
+    }
+    return propagateNAN(x, y);
+}
+
+fn propagateNAN(x: D128, y: D128) D128 {
+    verify(d.d128_isNAN(x) or d.d128_isNAN(y), "");
+    if (d.d128_isSNAN(x)) return d.d128_quieted(x);
+    if (d.d128_isSNAN(y)) return d.d128_quieted(y);
+    if (d.d128_isNAN(x)) return d.d128_quieted(x);
+    return d.d128_quieted(y);
+}
+
 fn compareNumericSigned(x: D128, y: D128) i64 {
     verify(!d.d128_isNAN(x) and !d.d128_isNAN(y), "");
     if (d.bothFinite(x, y)) {
@@ -52,75 +121,6 @@ fn compareNumericMagnitude(x: D128, y: D128) i64 {
     const xZer: i64 = if (d.d128_isZER(x)) 1 else 0;
     const yZer: i64 = if (d.d128_isZER(y)) 1 else 0;
     return (xInf - yInf) | (yZer - xZer);
-}
-
-fn propagateNAN(x: D128, y: D128) D128 {
-    verify(d.d128_isNAN(x) or d.d128_isNAN(y), "");
-    if (d.d128_isSNAN(x)) return d.d128_quieted(x);
-    if (d.d128_isSNAN(y)) return d.d128_quieted(y);
-    if (d.d128_isNAN(x)) return d.d128_quieted(x);
-    return d.d128_quieted(y);
-}
-
-fn minMaxNaN(x: D128, y: D128, op: i64) D128 {
-    verify(d.d128_isNAN(x) or d.d128_isNAN(y), "");
-    if ((op & MM_NUM) != 0) {
-        if (!d.d128_isNAN(x)) {
-            if (d.d128_isSNAN(y)) ctx_mod.signalInvalidCompare_quiet();
-            return x;
-        }
-        if (!d.d128_isNAN(y)) {
-            if (d.d128_isSNAN(x)) ctx_mod.signalInvalidCompare_quiet();
-            return y;
-        }
-    }
-    return propagateNAN(x, y);
-}
-
-fn minMaxNonNaN(x: D128, y: D128, op: i64) D128 {
-    var cmp: i64 = undefined;
-    if ((op & MM_MAG) != 0) {
-        cmp = compareNumericMagnitude(x, y);
-    } else {
-        cmp = compareNumericSigned(x, y);
-    }
-    if (cmp == 0) {
-        cmp = d128_compareTotal(x, y);
-    }
-    const pickX = (cmp >= 0) == ((op & MM_MAX) != 0);
-    return if (pickX) x else y;
-}
-
-fn minMaxImpl(x: D128, y: D128, op: i64) D128 {
-    if (!d.d128_isNAN(x) and !d.d128_isNAN(y)) {
-        return minMaxNonNaN(x, y, op);
-    }
-    return minMaxNaN(x, y, op);
-}
-
-pub fn d128_minimum(x: D128, y: D128) D128 {
-    return minMaxImpl(x, y, MM_minOp);
-}
-pub fn d128_maximum(x: D128, y: D128) D128 {
-    return minMaxImpl(x, y, MM_maxOp);
-}
-pub fn d128_minimumNumber(x: D128, y: D128) D128 {
-    return minMaxImpl(x, y, MM_minNumOp);
-}
-pub fn d128_maximumNumber(x: D128, y: D128) D128 {
-    return minMaxImpl(x, y, MM_maxNumOp);
-}
-pub fn d128_minimumMagnitude(x: D128, y: D128) D128 {
-    return minMaxImpl(x, y, MM_minMagOp);
-}
-pub fn d128_maximumMagnitude(x: D128, y: D128) D128 {
-    return minMaxImpl(x, y, MM_maxMagOp);
-}
-pub fn d128_minimumMagnitudeNumber(x: D128, y: D128) D128 {
-    return minMaxImpl(x, y, MM_minMagNumOp);
-}
-pub fn d128_maximumMagnitudeNumber(x: D128, y: D128) D128 {
-    return minMaxImpl(x, y, MM_maxMagNumOp);
 }
 
 // MARK: - ctx variants: record invalidOperation on a signaling-NaN input.

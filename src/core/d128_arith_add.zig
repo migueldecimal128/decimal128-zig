@@ -37,6 +37,16 @@ inline fn isTowardNeg(rounding: Round) bool {
 
 // MARK: - Add
 
+pub inline fn d128_add_tte(x: D128, y: D128) D128 {
+    return d128_add_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
+}
+pub inline fn d128_add_rnd(x: D128, y: D128, rnd: Round) D128 {
+    return d128_add_rnd_ctxnull(x, y, rnd, null);
+}
+pub inline fn d128_add_ctx(x: D128, y: D128, ctx: *Context) D128 {
+    return d128_add_rnd_ctxnull(x, y, ctx.round, ctx);
+}
+
 // Fast path: same sign and exponent, coefficient sum fits. Everything else
 // tail-calls the noinline d128_add_slow_rnd_ctxnull, so this body stays tiny and
 // (being `inline fn`) inlines via _tte/_rnd/_ctx into the + operator.
@@ -93,16 +103,6 @@ pub noinline fn d128_add_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctx
         return preferMinimumQExp_exact(x, d.d128_qExp(y));
     }
     return addFnzFnz_rnd_ctxnull(x, y, rounding, ctxnull);
-}
-
-pub inline fn d128_add_tte(x: D128, y: D128) D128 {
-    return d128_add_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
-}
-pub inline fn d128_add_rnd(x: D128, y: D128, rnd: Round) D128 {
-    return d128_add_rnd_ctxnull(x, y, rnd, null);
-}
-pub inline fn d128_add_ctx(x: D128, y: D128, ctx: *Context) D128 {
-    return d128_add_rnd_ctxnull(x, y, ctx.round, ctx);
 }
 
 // Module-visible: subtract's aligned magnitude-add subcase delegates here.

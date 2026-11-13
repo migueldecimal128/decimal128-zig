@@ -21,6 +21,26 @@ inline fn imin(a: i64, b: i64) i64 {
     return if (a < b) a else b;
 }
 
+pub fn d48_add(x: D48, y: D48) D48 {
+    // A zero operand short-circuits (the alignment paths would shred precision).
+    if (d48mod.d48_isZero(y)) return x;
+    if (d48mod.d48_isZero(x)) return y;
+    if (x.qExpAndSignBit == y.qExpAndSignBit) {
+        return d48_addAlignedLikeSign(x, y);
+    }
+    if (d48mod.d48_qExp(x) == d48mod.d48_qExp(y)) {
+        return d48_addAlignedUnlikeSign(x, y);
+    }
+    if (d48mod.d48_signFlag(x) == d48mod.d48_signFlag(y)) {
+        return d48_addUnalignedLikeSign(x, y);
+    }
+    return d48_addUnalignedUnlikeSign(x, y);
+}
+
+pub fn d48_subtract(x: D48, y: D48) D48 {
+    return d48_add(x, d48mod.d48_negated(y));
+}
+
 fn d48_addAlignedLikeSign(x: D48, y: D48) D48 {
     const sum = u320m.add_320_320x320(d48mod.d48_u320(x), d48mod.d48_u320(y));
     if (pow10m.cmp_int_320_pow10(sum, 48) < 0) {
@@ -86,6 +106,18 @@ fn d48_addUnalignedLikeSign(x: D48, y: D48) D48 {
     return d48fin.d48_finalize_320(d48mod.d48_signFlag(m), qAlign, z, res);
 }
 
+fn d48_addUnalignedUnlikeSign(x: D48, y: D48) D48 {
+    verify(d48mod.d48_qExp(x) != d48mod.d48_qExp(y), "");
+    verify(d48mod.d48_signFlag(x) != d48mod.d48_signFlag(y), "");
+    const cmp = d48_cmpMag(x, y);
+    if (cmp > 0) {
+        return d48_subMagUnalignedFnzFnz(d48mod.d48_signFlag(x), x, y);
+    } else if (cmp < 0) {
+        return d48_subMagUnalignedFnzFnz(d48mod.d48_signFlag(y), y, x);
+    }
+    return d48mod.D48_ZERO;
+}
+
 pub fn d48_subMagUnalignedFnzFnz(zSign: bool, m: D48, s: D48) D48 {
     verify(d48mod.d48_qExp(m) != d48mod.d48_qExp(s), "");
     verify(d48_cmpMag(m, s) > 0, "");
@@ -136,38 +168,6 @@ pub fn d48_subMagUnalignedFnzFnz(zSign: bool, m: D48, s: D48) D48 {
         }
     }
     return d48fin.d48_finalize_320(zSign, qAlign, z, res);
-}
-
-fn d48_addUnalignedUnlikeSign(x: D48, y: D48) D48 {
-    verify(d48mod.d48_qExp(x) != d48mod.d48_qExp(y), "");
-    verify(d48mod.d48_signFlag(x) != d48mod.d48_signFlag(y), "");
-    const cmp = d48_cmpMag(x, y);
-    if (cmp > 0) {
-        return d48_subMagUnalignedFnzFnz(d48mod.d48_signFlag(x), x, y);
-    } else if (cmp < 0) {
-        return d48_subMagUnalignedFnzFnz(d48mod.d48_signFlag(y), y, x);
-    }
-    return d48mod.D48_ZERO;
-}
-
-pub fn d48_add(x: D48, y: D48) D48 {
-    // A zero operand short-circuits (the alignment paths would shred precision).
-    if (d48mod.d48_isZero(y)) return x;
-    if (d48mod.d48_isZero(x)) return y;
-    if (x.qExpAndSignBit == y.qExpAndSignBit) {
-        return d48_addAlignedLikeSign(x, y);
-    }
-    if (d48mod.d48_qExp(x) == d48mod.d48_qExp(y)) {
-        return d48_addAlignedUnlikeSign(x, y);
-    }
-    if (d48mod.d48_signFlag(x) == d48mod.d48_signFlag(y)) {
-        return d48_addUnalignedLikeSign(x, y);
-    }
-    return d48_addUnalignedUnlikeSign(x, y);
-}
-
-pub fn d48_subtract(x: D48, y: D48) D48 {
-    return d48_add(x, d48mod.d48_negated(y));
 }
 
 // MARK: - Tests

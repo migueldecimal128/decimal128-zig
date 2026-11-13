@@ -19,6 +19,37 @@ inline fn ctz64(v: u64) i64 {
 
 const StripTail = struct { t: u64, ntzd: i64 };
 
+pub fn strip_s128sc_128(cDw0: i64, cDw1: i64, maxToStrip: i64) Stripped128StripCount {
+    verify((cDw0 | cDw1) != 0, "");
+    var s0 = cDw0;
+    var s1 = cDw1;
+    var remaining = maxToStrip;
+    var stripCount128: i64 = 0;
+
+    while (true) {
+        const ntzBits = ctz64(@bitCast(s0));
+        if ((ntzBits == 0) or (remaining == 0)) {
+            return Stripped128StripCount.new(s0, s1, stripCount128);
+        }
+        var chunk = if (ntzBits < remaining) ntzBits else remaining;
+        if (chunk > tables.BARRETT_POW10_MAX) {
+            chunk = tables.BARRETT_POW10_MAX;
+        }
+        const qr = barrett.divPow10_q128r64_128_barrett(s0, s1, chunk);
+        const rem: u64 = @bitCast(qr.remDw0);
+        if (rem != 0) {
+            const tail = u64StripTrailingZeroDigits(rem, remaining);
+            const scaled = mulPow10_128_128(qr.quotDw0, qr.quotDw1, chunk - tail.ntzd);
+            const stripped = add_128_128x128(scaled.dw0(), scaled.dw1(), @bitCast(tail.t), 0);
+            return Stripped128StripCount.new(stripped.dw0(), stripped.dw1(), stripCount128 + tail.ntzd);
+        }
+        s0 = qr.quotDw0;
+        s1 = qr.quotDw1;
+        stripCount128 += chunk;
+        remaining -= chunk;
+    }
+}
+
 // Strips trailing zero digits from a single dword (< 10^14), descending by powers
 // of two.
 fn u64StripTrailingZeroDigits(dw: u64, maxToStrip: i64) StripTail {
@@ -52,37 +83,6 @@ fn u64StripTrailingZeroDigits(dw: u64, maxToStrip: i64) StripTail {
         ntzd += 1;
     }
     return StripTail{ .t = t, .ntzd = ntzd };
-}
-
-pub fn strip_s128sc_128(cDw0: i64, cDw1: i64, maxToStrip: i64) Stripped128StripCount {
-    verify((cDw0 | cDw1) != 0, "");
-    var s0 = cDw0;
-    var s1 = cDw1;
-    var remaining = maxToStrip;
-    var stripCount128: i64 = 0;
-
-    while (true) {
-        const ntzBits = ctz64(@bitCast(s0));
-        if ((ntzBits == 0) or (remaining == 0)) {
-            return Stripped128StripCount.new(s0, s1, stripCount128);
-        }
-        var chunk = if (ntzBits < remaining) ntzBits else remaining;
-        if (chunk > tables.BARRETT_POW10_MAX) {
-            chunk = tables.BARRETT_POW10_MAX;
-        }
-        const qr = barrett.divPow10_q128r64_128_barrett(s0, s1, chunk);
-        const rem: u64 = @bitCast(qr.remDw0);
-        if (rem != 0) {
-            const tail = u64StripTrailingZeroDigits(rem, remaining);
-            const scaled = mulPow10_128_128(qr.quotDw0, qr.quotDw1, chunk - tail.ntzd);
-            const stripped = add_128_128x128(scaled.dw0(), scaled.dw1(), @bitCast(tail.t), 0);
-            return Stripped128StripCount.new(stripped.dw0(), stripped.dw1(), stripCount128 + tail.ntzd);
-        }
-        s0 = qr.quotDw0;
-        s1 = qr.quotDw1;
-        stripCount128 += chunk;
-        remaining -= chunk;
-    }
 }
 
 const expectEqual = std.testing.expectEqual;

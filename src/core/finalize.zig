@@ -45,21 +45,6 @@ pub fn finalize_128_ctxnull(sign: bool, qExpIn: i64, coeffIn: U128, residueIn: R
     return finalize_128_nonTrivial_ctxnull(sign, qExpIn, coeffIn, residueIn, rounding, ctxnull);
 }
 
-pub fn finalize_128_quiet(sign: bool, qExpIn: i64, coeffIn: U128, residueIn: Residue) D128 {
-    if (residueIn == residue.RESIDUE_EXACT) {
-        if (isCanonical34_128(qExpIn, coeffIn)) {
-            return D128.from_sign_qexp_coeff(sign, qExpIn, coeffIn);
-        }
-        if (arith.isZero_bool_128(coeffIn.dw0(), coeffIn.dw1())) {
-            return d128mod.d128_zero(sign, qExpIn);
-        }
-    }
-    if (arith.isZero_bool_128(coeffIn.dw0(), coeffIn.dw1())) {
-        return finalizeZero_quiet(sign, qExpIn, residueIn);
-    }
-    return finalize_128_nonTrivial_ctxnull(sign, qExpIn, coeffIn, residueIn, Round.ROUND_TIES_TO_EVEN, null);
-}
-
 pub fn finalizeAddSubFnz_128_ctxnull(sign: bool, qExpIn: i64, coeff: U128, residueIn: Residue, rounding: Round, ctxnull: ?*Context) D128 {
     // Contract: qExp >= -6176 and coeff < 10^35. coeff may be zero (cancellation).
     verify(qExpIn >= -6176, "");
@@ -109,6 +94,21 @@ pub fn finalizeSwampedFnz_128_ctxnull(sign: bool, qExpIn: i64, coeff: U128, resi
     // The residue is never exact, so the result is always inexact.
     if (ctxnull) |c| return ctx_mod.ctxSignalInexact_ctxnull(c, z);
     return z;
+}
+
+pub fn finalize_128_quiet(sign: bool, qExpIn: i64, coeffIn: U128, residueIn: Residue) D128 {
+    if (residueIn == residue.RESIDUE_EXACT) {
+        if (isCanonical34_128(qExpIn, coeffIn)) {
+            return D128.from_sign_qexp_coeff(sign, qExpIn, coeffIn);
+        }
+        if (arith.isZero_bool_128(coeffIn.dw0(), coeffIn.dw1())) {
+            return d128mod.d128_zero(sign, qExpIn);
+        }
+    }
+    if (arith.isZero_bool_128(coeffIn.dw0(), coeffIn.dw1())) {
+        return finalizeZero_quiet(sign, qExpIn, residueIn);
+    }
+    return finalize_128_nonTrivial_ctxnull(sign, qExpIn, coeffIn, residueIn, Round.ROUND_TIES_TO_EVEN, null);
 }
 
 fn finalize_128_nonTrivial_ctxnull(sign: bool, qExpIn: i64, coeffIn: U128, residueIn: Residue, rounding: Round, ctxnull: ?*Context) D128 {
@@ -180,6 +180,24 @@ fn finalizeUnderflowRegion_128_ctxnull(sign: bool, qExp: i64, coeff: U128, res: 
     }
     verify((truncationNeeded > 0) and (truncationNeeded < digitLen), "");
     const qr = div_pow10.div_128_pow10_q128res(coeff, truncationNeeded);
+    const totalResidue = residue.residueMerge(qr.residue, res);
+    return finalizeSubnormal_ctxnull(sign, qr.quotDw0, qr.quotDw1, totalResidue, rounding, ctxnull);
+}
+
+fn finalizeUnderflowRegion_256_ctxnull(sign: bool, qExp: i64, u256v: U256, res: Residue, rounding: Round, ctxnull: ?*Context) D128 {
+    verify(qExp < -6176, "");
+    const truncationNeeded = -6176 - qExp;
+    const digitLen = calc.digitLen_int_256(u256v.dw0(), u256v.dw1(), u256v.dw2(), u256v.dw3());
+    if (truncationNeeded > digitLen) {
+        return finalizeUnderflowFullySwamped(sign, rounding, ctxnull);
+    }
+    if (truncationNeeded == digitLen) {
+        const scaleResidue = residue.residueFromDecadeWithDigitLen_256(u256v, digitLen);
+        const totalResidue = residue.residueMerge(scaleResidue, res);
+        return finalizeUnderflowExactBoundary_ctxnull(sign, totalResidue, rounding, ctxnull);
+    }
+    verify((truncationNeeded > 0) and (truncationNeeded < digitLen), "");
+    const qr = div_pow10.div_256_pow10_q128res(u256v, truncationNeeded);
     const totalResidue = residue.residueMerge(qr.residue, res);
     return finalizeSubnormal_ctxnull(sign, qr.quotDw0, qr.quotDw1, totalResidue, rounding, ctxnull);
 }
@@ -284,17 +302,6 @@ fn finalizeClamping_128(sign: bool, coeffDw0: i64, coeffDw1: i64, qExp: i64) D12
     return d128mod.decimalFNZ_64x64(sign, 6111, coeffScaled.dw0(), coeffScaled.dw1());
 }
 
-fn finalizeZero_quiet(sign: bool, qExp: i64, res: Residue) D128 {
-    verify(qExp <= 6111, "");
-    if (res != residue.RESIDUE_GT_HALF) {
-        return d128mod.d128_zero(sign, qExp);
-    }
-    if (qExp >= -6176) {
-        return D128.from_sign_qexp_coeff(sign, qExp, u128_one());
-    }
-    return finalizeUnderflowRegion_128_ctxnull(sign, qExp, u128_one(), res, Round.ROUND_TIES_TO_EVEN, null);
-}
-
 pub fn maxFiniteMagnitude(sign: bool) D128 {
     const coeff = arith.sub_128_128x128(tables.pow10_128_dw0(34), tables.pow10_128_dw1(34), 1, 0);
     return d128mod.decimalFNZ_128(sign, 6111, coeff);
@@ -335,22 +342,15 @@ fn finalizeFullWidth_256_ctxnull(sign: bool, qExpIn: i64, u256In: U256, residueI
     return roundAndPack_128_ctxnull(sign, qExp, qr.quotDw0, qr.quotDw1, totalResidue, rounding, ctxnull);
 }
 
-fn finalizeUnderflowRegion_256_ctxnull(sign: bool, qExp: i64, u256v: U256, res: Residue, rounding: Round, ctxnull: ?*Context) D128 {
-    verify(qExp < -6176, "");
-    const truncationNeeded = -6176 - qExp;
-    const digitLen = calc.digitLen_int_256(u256v.dw0(), u256v.dw1(), u256v.dw2(), u256v.dw3());
-    if (truncationNeeded > digitLen) {
-        return finalizeUnderflowFullySwamped(sign, rounding, ctxnull);
+fn finalizeZero_quiet(sign: bool, qExp: i64, res: Residue) D128 {
+    verify(qExp <= 6111, "");
+    if (res != residue.RESIDUE_GT_HALF) {
+        return d128mod.d128_zero(sign, qExp);
     }
-    if (truncationNeeded == digitLen) {
-        const scaleResidue = residue.residueFromDecadeWithDigitLen_256(u256v, digitLen);
-        const totalResidue = residue.residueMerge(scaleResidue, res);
-        return finalizeUnderflowExactBoundary_ctxnull(sign, totalResidue, rounding, ctxnull);
+    if (qExp >= -6176) {
+        return D128.from_sign_qexp_coeff(sign, qExp, u128_one());
     }
-    verify((truncationNeeded > 0) and (truncationNeeded < digitLen), "");
-    const qr = div_pow10.div_256_pow10_q128res(u256v, truncationNeeded);
-    const totalResidue = residue.residueMerge(qr.residue, res);
-    return finalizeSubnormal_ctxnull(sign, qr.quotDw0, qr.quotDw1, totalResidue, rounding, ctxnull);
+    return finalizeUnderflowRegion_128_ctxnull(sign, qExp, u128_one(), res, Round.ROUND_TIES_TO_EVEN, null);
 }
 
 // MARK: - Tests

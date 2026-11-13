@@ -21,26 +21,30 @@ const EQ = c754.CMP754_EQ;
 const GT = c754.CMP754_GT;
 const UNORDERED = c754.CMP754_UNORDERED;
 
-// MARK: - Magnitude compare (FNZ vs FNZ)
+// MARK: - Tri-state cores
 
-inline fn eExpFnz(qExp: i64, digitLen: i64) i64 {
-    verify(digitLen > 0, "");
-    return qExp + digitLen - 1;
+pub fn comparePartialQuiet754(x: D128, y: D128) Comparison754 {
+    if (d.bothFinite(x, y)) return compareFinFin(x, y);
+    if (d.d128_isNAN(x) or d.d128_isNAN(y)) return UNORDERED;
+    return compareNonFinite(x, y);
 }
 
-fn compareBExpMagnitudeFnzFnz(xQExp: i64, xBitLen: i64, xDigitLen: i64, yQExp: i64, yBitLen: i64, yDigitLen: i64) i64 {
-    const xE = eExpFnz(xQExp, xDigitLen);
-    const yE = eExpFnz(yQExp, yDigitLen);
-    if (xE != yE) {
-        return ((xE - yE) >> 63) | 1; // -1 or 1
+pub fn comparePartialSignaling754(x: D128, y: D128) Comparison754 {
+    if (d.bothFinite(x, y)) return compareFinFin(x, y);
+    if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
+        ctx_mod.signalInvalidCompare_quiet();
+        return UNORDERED;
     }
-    if (bexp.calcBExpMin(xBitLen, xQExp) > bexp.calcBExpMax(yBitLen, yQExp)) {
-        return 1;
-    }
-    if (bexp.calcBExpMax(xBitLen, xQExp) < bexp.calcBExpMin(yBitLen, yQExp)) {
-        return -1;
-    }
-    return 0;
+    return compareNonFinite(x, y);
+}
+
+// MARK: - Public Int boundary (CMP754_* codes)
+
+pub fn d128_comparePartial(x: D128, y: D128) i64 {
+    return comparePartialQuiet754(x, y);
+}
+pub fn d128_comparePartialSignaling(x: D128, y: D128) i64 {
+    return comparePartialSignaling754(x, y);
 }
 
 pub fn cmpMagFnzFnz(x: D128, y: D128) i64 {
@@ -69,91 +73,25 @@ pub fn cmpMagFnzFnz(x: D128, y: D128) i64 {
     return cmp_int_128x128(xAligned.dw0(), xAligned.dw1(), yAligned.dw0(), yAligned.dw1());
 }
 
-// MARK: - Result-returning helpers
-
-fn compareFinFin(x: D128, y: D128) Comparison754 {
-    verify(d.bothFinite(x, y), "");
-    if (d.d128_isZER(x)) {
-        if (d.d128_isZER(y)) return EQ;
-        return if (d.d128_signFlag(y)) GT else LT;
+fn compareBExpMagnitudeFnzFnz(xQExp: i64, xBitLen: i64, xDigitLen: i64, yQExp: i64, yBitLen: i64, yDigitLen: i64) i64 {
+    const xE = eExpFnz(xQExp, xDigitLen);
+    const yE = eExpFnz(yQExp, yDigitLen);
+    if (xE != yE) {
+        return ((xE - yE) >> 63) | 1; // -1 or 1
     }
-    if (d.d128_isZER(y)) {
-        return if (d.d128_signFlag(x)) LT else GT;
+    if (bexp.calcBExpMin(xBitLen, xQExp) > bexp.calcBExpMax(yBitLen, yQExp)) {
+        return 1;
     }
-    const xSignFlag = d.d128_signFlag(x);
-    if (xSignFlag != d.d128_signFlag(y)) {
-        return if (xSignFlag) LT else GT;
+    if (bexp.calcBExpMax(xBitLen, xQExp) < bexp.calcBExpMin(yBitLen, yQExp)) {
+        return -1;
     }
-    const cmpMag = cmpMagFnzFnz(x, y);
-    if (cmpMag == 0) return EQ;
-    const signed_ = if (xSignFlag) -cmpMag else cmpMag;
-    return c754.comparison754_fromSignum(signed_);
+    return 0;
 }
 
-fn compareNonFinite(x: D128, y: D128) Comparison754 {
-    verify(!d.d128_isNAN(x) and !d.d128_isNAN(y), "");
-    verify(d.d128_isINF(x) or d.d128_isINF(y), "");
-    if (d.d128_isINF(x) and d.d128_isINF(y)) {
-        if (d.d128_signFlag(x) == d.d128_signFlag(y)) return EQ;
-        return if (d.d128_signFlag(x)) LT else GT;
-    }
-    if (d.d128_isINF(x)) return if (d.d128_signFlag(x)) LT else GT;
-    return if (d.d128_signFlag(y)) GT else LT;
+inline fn eExpFnz(qExp: i64, digitLen: i64) i64 {
+    verify(digitLen > 0, "");
+    return qExp + digitLen - 1;
 }
-
-// MARK: - Tri-state cores
-
-pub fn comparePartialQuiet754(x: D128, y: D128) Comparison754 {
-    if (d.bothFinite(x, y)) return compareFinFin(x, y);
-    if (d.d128_isNAN(x) or d.d128_isNAN(y)) return UNORDERED;
-    return compareNonFinite(x, y);
-}
-
-pub fn comparePartialSignaling754(x: D128, y: D128) Comparison754 {
-    if (d.bothFinite(x, y)) return compareFinFin(x, y);
-    if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
-        ctx_mod.signalInvalidCompare_quiet();
-        return UNORDERED;
-    }
-    return compareNonFinite(x, y);
-}
-
-pub fn comparePartialQuiet754_ctx(x: D128, y: D128, ctx: *Context) Comparison754 {
-    if (d.bothFinite(x, y)) return compareFinFin(x, y);
-    if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
-        if (d.d128_isSNAN(x) or d.d128_isSNAN(y)) {
-            _ = ctx_mod.ctxSignalInvalidOperation_ctxnull(ctx, .SNAN_OPERAND, d.D128_QNAN0);
-        }
-        return UNORDERED;
-    }
-    return compareNonFinite(x, y);
-}
-
-pub fn comparePartialSignaling754_ctx(x: D128, y: D128, ctx: *Context) Comparison754 {
-    if (d.bothFinite(x, y)) return compareFinFin(x, y);
-    if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
-        const cause: InvalidCause = if (d.d128_isSNAN(x) or d.d128_isSNAN(y)) .SNAN_OPERAND else .NAN_OPERAND;
-        _ = ctx_mod.ctxSignalInvalidOperation_ctxnull(ctx, cause, d.D128_QNAN0);
-        return UNORDERED;
-    }
-    return compareNonFinite(x, y);
-}
-
-// MARK: - Public Int boundary (CMP754_* codes)
-
-pub fn d128_comparePartial(x: D128, y: D128) i64 {
-    return comparePartialQuiet754(x, y);
-}
-pub fn d128_comparePartialSignaling(x: D128, y: D128) i64 {
-    return comparePartialSignaling754(x, y);
-}
-pub fn d128_comparePartial_ctx(x: D128, y: D128, ctx: *Context) i64 {
-    return comparePartialQuiet754_ctx(x, y, ctx);
-}
-pub fn d128_comparePartialSignaling_ctx(x: D128, y: D128, ctx: *Context) i64 {
-    return comparePartialSignaling754_ctx(x, y, ctx);
-}
-
 // MARK: - Predicate families (generated over the tri-state cores)
 
 // Each predicate maps a Comparison754 to a bool. The four cores (quiet/signaling
@@ -235,6 +173,114 @@ pub fn d128_isLessUnordered(x: D128, y: D128) bool {
     return isLu(comparePartialQuiet754(x, y));
 }
 
+// Signaling, no-ctx
+pub fn d128_isEqualSignaling(x: D128, y: D128) bool {
+    return isEq(comparePartialSignaling754(x, y));
+}
+
+pub fn d128_isNotEqualSignaling(x: D128, y: D128) bool {
+    return isNe(comparePartialSignaling754(x, y));
+}
+
+pub fn d128_isLessSignaling(x: D128, y: D128) bool {
+    return isLt(comparePartialSignaling754(x, y));
+}
+
+pub fn d128_isLessEqualSignaling(x: D128, y: D128) bool {
+    return isLe(comparePartialSignaling754(x, y));
+}
+
+pub fn d128_isGreaterSignaling(x: D128, y: D128) bool {
+    return isGt(comparePartialSignaling754(x, y));
+}
+
+pub fn d128_isGreaterEqualSignaling(x: D128, y: D128) bool {
+    return isGe(comparePartialSignaling754(x, y));
+}
+
+pub fn d128_isUnorderedSignaling(x: D128, y: D128) bool {
+    return isUnord(comparePartialSignaling754(x, y));
+}
+
+pub fn d128_isOrderedSignaling(x: D128, y: D128) bool {
+    return isOrd(comparePartialSignaling754(x, y));
+}
+
+pub fn d128_isNotGreaterSignaling(x: D128, y: D128) bool {
+    return isNg(comparePartialSignaling754(x, y));
+}
+
+pub fn d128_isNotLessSignaling(x: D128, y: D128) bool {
+    return isNl(comparePartialSignaling754(x, y));
+}
+
+pub fn d128_isGreaterUnorderedSignaling(x: D128, y: D128) bool {
+    return isGu(comparePartialSignaling754(x, y));
+}
+
+pub fn d128_isLessUnorderedSignaling(x: D128, y: D128) bool {
+    return isLu(comparePartialSignaling754(x, y));
+}
+
+fn compareFinFin(x: D128, y: D128) Comparison754 {
+    verify(d.bothFinite(x, y), "");
+    if (d.d128_isZER(x)) {
+        if (d.d128_isZER(y)) return EQ;
+        return if (d.d128_signFlag(y)) GT else LT;
+    }
+    if (d.d128_isZER(y)) {
+        return if (d.d128_signFlag(x)) LT else GT;
+    }
+    const xSignFlag = d.d128_signFlag(x);
+    if (xSignFlag != d.d128_signFlag(y)) {
+        return if (xSignFlag) LT else GT;
+    }
+    const cmpMag = cmpMagFnzFnz(x, y);
+    if (cmpMag == 0) return EQ;
+    const signed_ = if (xSignFlag) -cmpMag else cmpMag;
+    return c754.comparison754_fromSignum(signed_);
+}
+
+fn compareNonFinite(x: D128, y: D128) Comparison754 {
+    verify(!d.d128_isNAN(x) and !d.d128_isNAN(y), "");
+    verify(d.d128_isINF(x) or d.d128_isINF(y), "");
+    if (d.d128_isINF(x) and d.d128_isINF(y)) {
+        if (d.d128_signFlag(x) == d.d128_signFlag(y)) return EQ;
+        return if (d.d128_signFlag(x)) LT else GT;
+    }
+    if (d.d128_isINF(x)) return if (d.d128_signFlag(x)) LT else GT;
+    return if (d.d128_signFlag(y)) GT else LT;
+}
+
+pub fn comparePartialQuiet754_ctx(x: D128, y: D128, ctx: *Context) Comparison754 {
+    if (d.bothFinite(x, y)) return compareFinFin(x, y);
+    if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
+        if (d.d128_isSNAN(x) or d.d128_isSNAN(y)) {
+            _ = ctx_mod.ctxSignalInvalidOperation_ctxnull(ctx, .SNAN_OPERAND, d.D128_QNAN0);
+        }
+        return UNORDERED;
+    }
+    return compareNonFinite(x, y);
+}
+
+pub fn comparePartialSignaling754_ctx(x: D128, y: D128, ctx: *Context) Comparison754 {
+    if (d.bothFinite(x, y)) return compareFinFin(x, y);
+    if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
+        const cause: InvalidCause = if (d.d128_isSNAN(x) or d.d128_isSNAN(y)) .SNAN_OPERAND else .NAN_OPERAND;
+        _ = ctx_mod.ctxSignalInvalidOperation_ctxnull(ctx, cause, d.D128_QNAN0);
+        return UNORDERED;
+    }
+    return compareNonFinite(x, y);
+}
+
+pub fn d128_comparePartial_ctx(x: D128, y: D128, ctx: *Context) i64 {
+    return comparePartialQuiet754_ctx(x, y, ctx);
+}
+
+pub fn d128_comparePartialSignaling_ctx(x: D128, y: D128, ctx: *Context) i64 {
+    return comparePartialSignaling754_ctx(x, y, ctx);
+}
+
 // Quiet, ctx
 pub fn d128_isEqual_ctx(x: D128, y: D128, ctx: *Context) bool {
     return isEq(comparePartialQuiet754_ctx(x, y, ctx));
@@ -272,45 +318,6 @@ pub fn d128_isGreaterUnordered_ctx(x: D128, y: D128, ctx: *Context) bool {
 pub fn d128_isLessUnordered_ctx(x: D128, y: D128, ctx: *Context) bool {
     return isLu(comparePartialQuiet754_ctx(x, y, ctx));
 }
-
-// Signaling, no-ctx
-pub fn d128_isEqualSignaling(x: D128, y: D128) bool {
-    return isEq(comparePartialSignaling754(x, y));
-}
-pub fn d128_isNotEqualSignaling(x: D128, y: D128) bool {
-    return isNe(comparePartialSignaling754(x, y));
-}
-pub fn d128_isLessSignaling(x: D128, y: D128) bool {
-    return isLt(comparePartialSignaling754(x, y));
-}
-pub fn d128_isLessEqualSignaling(x: D128, y: D128) bool {
-    return isLe(comparePartialSignaling754(x, y));
-}
-pub fn d128_isGreaterSignaling(x: D128, y: D128) bool {
-    return isGt(comparePartialSignaling754(x, y));
-}
-pub fn d128_isGreaterEqualSignaling(x: D128, y: D128) bool {
-    return isGe(comparePartialSignaling754(x, y));
-}
-pub fn d128_isUnorderedSignaling(x: D128, y: D128) bool {
-    return isUnord(comparePartialSignaling754(x, y));
-}
-pub fn d128_isOrderedSignaling(x: D128, y: D128) bool {
-    return isOrd(comparePartialSignaling754(x, y));
-}
-pub fn d128_isNotGreaterSignaling(x: D128, y: D128) bool {
-    return isNg(comparePartialSignaling754(x, y));
-}
-pub fn d128_isNotLessSignaling(x: D128, y: D128) bool {
-    return isNl(comparePartialSignaling754(x, y));
-}
-pub fn d128_isGreaterUnorderedSignaling(x: D128, y: D128) bool {
-    return isGu(comparePartialSignaling754(x, y));
-}
-pub fn d128_isLessUnorderedSignaling(x: D128, y: D128) bool {
-    return isLu(comparePartialSignaling754(x, y));
-}
-
 // Signaling, ctx
 pub fn d128_isEqualSignaling_ctx(x: D128, y: D128, ctx: *Context) bool {
     return isEq(comparePartialSignaling754_ctx(x, y, ctx));

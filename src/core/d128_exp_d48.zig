@@ -38,16 +38,6 @@ fn transcendentalUnderflow(rounding: Round, ctxnull: ?*Context) D128 {
     return finalize.finalizeUnderflowFullySwamped(false, rounding, ctxnull);
 }
 
-/// ±exp(z)^8 scaled by 10^n, rounded once into decimal128; a non-special exp /
-/// exp10 / pow / large-n pown result is irrational, hence Inexact. `sign` is the
-/// result's sign: false except for pown of a negative base to an odd large n
-/// (PownLargeNWorkOrder.md LN-5).
-pub fn finalizeScaled(sign: bool, e: D48, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
-    const c = d48mod.d48_u320(e);
-    const result = finalize.finalize_256_ctxnull(sign, d48mod.d48_qExp(e) + n, U256.new(c.dw0(), c.dw1(), c.dw2(), 0), residue.RESIDUE_EXACT, rounding, ctxnull);
-    return forceInexact(result, ctxnull);
-}
-
 /// A D48 value z scaled by 10^n (exp/exp10 results before the final rounding).
 pub const Scaled = struct { z: D48, n: i64 };
 
@@ -88,6 +78,20 @@ pub fn exp10Scaled_d48(xd: D48) Scaled {
     return .{ .z = z, .n = nLong };
 }
 
+/// ±exp(z)^8 scaled by 10^n, rounded once into decimal128; a non-special exp /
+/// exp10 / pow / large-n pown result is irrational, hence Inexact. `sign` is the
+/// result's sign: false except for pown of a negative base to an odd large n
+/// (PownLargeNWorkOrder.md LN-5).
+pub fn finalizeScaled(sign: bool, e: D48, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
+    const c = d48mod.d48_u320(e);
+    const result = finalize.finalize_256_ctxnull(sign, d48mod.d48_qExp(e) + n, U256.new(c.dw0(), c.dw1(), c.dw2(), 0), residue.RESIDUE_EXACT, rounding, ctxnull);
+    return forceInexact(result, ctxnull);
+}
+
+pub fn ambiguousScaled(s: Scaled, e: U320) bool {
+    return decide.d48_ambiguous(d48mod.d48_u320(s.z), d48mod.d48_qExp(s.z) + s.n, e);
+}
+
 /// ±10^xd when it needs no kernel: an exact integer power, or certain overflow /
 /// underflow. Null otherwise. `sign` as for finalizeScaled.
 pub fn exp10Trivial(sign: bool, xd: D48, rounding: Round, ctxnull: ?*Context) ?D128 {
@@ -112,10 +116,6 @@ pub fn exp10Trivial(sign: bool, xd: D48, rounding: Round, ctxnull: ?*Context) ?D
 /// Error bound of the D48 exp / exp10 kernels in units of the last digit: the
 /// measured maximum on transc_truth.txt is 42 (d48_bounds_test.zig); ×250 slack.
 pub const E_EXP_D48 = U320.fromDw0(10_000);
-
-pub fn ambiguousScaled(s: Scaled, e: U320) bool {
-    return decide.d48_ambiguous(d48mod.d48_u320(s.z), d48mod.d48_qExp(s.z) + s.n, e);
-}
 
 /// exp(x) for a finite non-zero x. Results within 10^4 units of a rounding
 /// boundary go to the tiny-argument rule; one it doesn't decide is rounded as

@@ -29,26 +29,6 @@ const PAYLOAD64_MAX: i64 = 999999999999999; // 10^15 - 1
 
 // MARK: - Encode
 
-fn encodeSignAndGCombinationFieldBid128(dd: D128, mostSigBits3: i64) i64 {
-    const signBitLong = shl(d.d128_signBit(dd), 63);
-    var gCombinationField: i64 = undefined;
-
-    if (d.d128_isFIN(dd)) {
-        const qExp = d.d128_qExp(dd);
-        verify((qExp >= QTINY_NEG_6176) and (qExp <= QMAX_6111), "");
-        const biasedQExp = qExp - QTINY_NEG_6176; // bias 6176
-        verify((biasedQExp & 0x3000) != 0x3000, "");
-        gCombinationField = shl(biasedQExp, 3) | mostSigBits3;
-    } else if (d.d128_isINF(dd)) {
-        gCombinationField = 0x1E << 12; // G[0:4] = 11110
-    } else {
-        verify(d.d128_isNAN(dd), "");
-        gCombinationField = if (d.d128_isSNAN(dd)) 0x3F << 11 else 0x3E << 11;
-    }
-
-    return signBitLong | shl(gCombinationField, 46);
-}
-
 pub fn bid128Encode(dd: D128) U128 {
     var coeff: U128 = undefined;
     if (d.d128_isFIN(dd)) {
@@ -70,6 +50,26 @@ pub fn bid128Encode(dd: D128) U128 {
     const bidLo = coeff.dw0();
 
     return arith.fromLoHi_128_64x64(bidLo, bidHi);
+}
+
+fn encodeSignAndGCombinationFieldBid128(dd: D128, mostSigBits3: i64) i64 {
+    const signBitLong = shl(d.d128_signBit(dd), 63);
+    var gCombinationField: i64 = undefined;
+
+    if (d.d128_isFIN(dd)) {
+        const qExp = d.d128_qExp(dd);
+        verify((qExp >= QTINY_NEG_6176) and (qExp <= QMAX_6111), "");
+        const biasedQExp = qExp - QTINY_NEG_6176; // bias 6176
+        verify((biasedQExp & 0x3000) != 0x3000, "");
+        gCombinationField = shl(biasedQExp, 3) | mostSigBits3;
+    } else if (d.d128_isINF(dd)) {
+        gCombinationField = 0x1E << 12; // G[0:4] = 11110
+    } else {
+        verify(d.d128_isNAN(dd), "");
+        gCombinationField = if (d.d128_isSNAN(dd)) 0x3F << 11 else 0x3E << 11;
+    }
+
+    return signBitLong | shl(gCombinationField, 46);
 }
 
 // MARK: - Decode

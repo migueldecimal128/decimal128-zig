@@ -13,6 +13,32 @@ const Context = ctx_mod.Context;
 const Round = @import("round.zig").Round;
 const verify = @import("../verify.zig").verify;
 const expd48 = @import("d128_exp_d48.zig");
+pub fn d128_exp_tte(x: D128) D128 {
+    return d128_exp_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
+}
+pub fn d128_exp_rnd(x: D128, rnd: Round) D128 {
+    return d128_exp_rnd_ctxnull(x, rnd, null);
+}
+pub fn d128_exp_ctx(x: D128, ctx: *Context) D128 {
+    return d128_exp_rnd_ctxnull(x, ctx.round, ctx);
+}
+
+pub fn d128_exp_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    return expDispatch(x, false, rounding, ctxnull);
+}
+pub fn d128_exp10_tte(x: D128) D128 {
+    return d128_exp10_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
+}
+pub fn d128_exp10_rnd(x: D128, rnd: Round) D128 {
+    return d128_exp10_rnd_ctxnull(x, rnd, null);
+}
+pub fn d128_exp10_ctx(x: D128, ctx: *Context) D128 {
+    return d128_exp10_rnd_ctxnull(x, ctx.round, ctx);
+}
+
+pub fn d128_exp10_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    return expDispatch(x, true, rounding, ctxnull);
+}
 
 fn expDispatch(x: D128, isExp10: bool, rounding: Round, ctxnull: ?*Context) D128 {
     if (d.d128_isFIN(x)) {
@@ -29,32 +55,6 @@ fn expDispatch(x: D128, isExp10: bool, rounding: Round, ctxnull: ?*Context) D128
         return d.d128_zero(false, 0); // exp(−inf) = +0
     }
     return d.D128_POS_INFINITY; // exp(+inf) = +inf
-}
-
-pub fn d128_exp_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    return expDispatch(x, false, rounding, ctxnull);
-}
-pub fn d128_exp_tte(x: D128) D128 {
-    return d128_exp_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
-}
-pub fn d128_exp_rnd(x: D128, rnd: Round) D128 {
-    return d128_exp_rnd_ctxnull(x, rnd, null);
-}
-pub fn d128_exp_ctx(x: D128, ctx: *Context) D128 {
-    return d128_exp_rnd_ctxnull(x, ctx.round, ctx);
-}
-
-pub fn d128_exp10_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    return expDispatch(x, true, rounding, ctxnull);
-}
-pub fn d128_exp10_tte(x: D128) D128 {
-    return d128_exp10_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
-}
-pub fn d128_exp10_rnd(x: D128, rnd: Round) D128 {
-    return d128_exp10_rnd_ctxnull(x, rnd, null);
-}
-pub fn d128_exp10_ctx(x: D128, ctx: *Context) D128 {
-    return d128_exp10_rnd_ctxnull(x, ctx.round, ctx);
 }
 
 // MARK: - Tests

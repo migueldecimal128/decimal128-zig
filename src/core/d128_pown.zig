@@ -39,6 +39,35 @@ const expd48 = @import("d128_exp_d48.zig");
 const POWN_QEXP_OVER: i64 = 6200;
 const POWN_QEXP_UNDER: i64 = -6250;
 
+pub fn d128_pown_tte(x: D128, n: i64) D128 {
+    return d128_pown_rnd_ctxnull(x, n, Round.ROUND_TIES_TO_EVEN, null);
+}
+
+pub fn d128_pown_rnd(x: D128, n: i64, rnd: Round) D128 {
+    return d128_pown_rnd_ctxnull(x, n, rnd, null);
+}
+
+pub fn d128_pown_ctx(x: D128, n: i64, ctx: *Context) D128 {
+    return d128_pown_rnd_ctxnull(x, n, ctx.round, ctx);
+}
+
+pub fn d128_pown_rnd_ctxnull(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
+    if (d.d128_isFIN(x)) {
+        if (d.d128_isZER(x)) {
+            return pownZER(x, n, ctxnull);
+        }
+        return pownFNZ(x, n, rounding, ctxnull);
+    }
+    if (d.d128_isNAN(x)) {
+        if (n == 0 and d.d128_isQNAN(x)) {
+            return d.d128_fromInt64(1);
+        }
+        return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
+    }
+    verify(d.d128_isINF(x), "");
+    return pownINF(x, n);
+}
+
 fn pownINF(x: D128, n: i64) D128 {
     const resultSign = d.d128_signFlag(x) and ((n & 1) != 0);
     if (n > 0) return d.d128_infinity(resultSign);
@@ -58,17 +87,49 @@ fn pownZER(x: D128, n: i64, ctxnull: ?*Context) D128 {
     return d.d128_fromInt64(1);
 }
 
-// ±1 carrying quantum exponent qExp (in [−33, 0]); coefficient is 10^(−qExp).
-pub fn d128_oneWithQExp(sign: bool, qExp: i64) D128 {
-    return D128.from_sign_qexp_coeff(sign, qExp, tables.pow10U128(-qExp));
-}
+fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
+    if (n == 0) return d.d128_fromInt64(1);
+    if (n == 1) return x;
+    if (n == 2) return mul.d128_square_rnd_ctxnull(x, rounding, ctxnull);
 
-fn tenPowN(sign: bool, n: i64, preferredQExp: i64, rounding: Round, ctxnull: ?*Context) D128 {
-    const coeffExp = n - preferredQExp;
-    if ((coeffExp <= 0) or (coeffExp > 33)) {
-        return finalize.finalize_128_ctxnull(sign, n, tables.pow10U128(0), residue.RESIDUE_EXACT, rounding, ctxnull);
+    const negative = d.d128_signFlag(x) and ((n & 1) != 0);
+
+    // |x| == 1: ±1 carrying the preferred exponent n·Q(x), clamped to [−33, 0]
+    // (the product in i128: n may be minInt(i64)).
+    if (compare.cmpMagFnzFnz(x, d.d128_fromInt64(1)) == 0) {
+        const prod: i128 = @as(i128, n) * d.d128_qExp(x);
+        return d128_oneWithQExp(negative, @intCast(std.math.clamp(prod, -33, 0)));
     }
-    return finalize.finalize_128_ctxnull(sign, preferredQExp, tables.pow10U128(coeffExp), residue.RESIDUE_EXACT, rounding, ctxnull);
+
+    // |x| == 10: an exact power of ten.
+    if (compare.cmpMagFnzFnz(x, d.d128_fromInt64(10)) == 0) {
+        if (n > 6144) return finalize.finalizeOverflow_ctxnull(negative, rounding, ctxnull);
+        if (n < -6176) return finalize.finalizeUnderflowFullySwamped(negative, rounding, ctxnull);
+        const preferredQExpLong = n * d.d128_qExp(x); // |n| <= 6176 here
+        var minPreferredQExp = n - 33;
+        if (minPreferredQExp < -32) minPreferredQExp = -32;
+        if (minPreferredQExp > 0) minPreferredQExp = 0;
+        const preferredQExp = if (preferredQExpLong > minPreferredQExp) preferredQExpLong else minPreferredQExp;
+        return tenPowN(negative, n, preferredQExp, rounding, ctxnull);
+    }
+
+    // |n| > 2^31: 10^(n·log1p(ε)/ln10) with ε = |x| − 1, whose error does not grow
+    // with n (pown_largeN).
+    if (@abs(n) > POWN_LARGE_N) {
+        const eps = addsub48.d48_subtract(logd48.d48_fromD128(x, false), d48mod.d48_fromInt32(1));
+        return pown_largeN(eps, n, negative, false, rounding, ctxnull);
+    }
+
+    // n <= -2: |x|^|n| and the reciprocal in D48, rounded once
+    // (pownFNZ_negative_d48). n = -1 is a single correctly rounded divide, so it
+    // keeps the D128 path below.
+    if (n < -1) {
+        return pownFNZ_negative_d48(x, @abs(n), rounding, ctxnull);
+    }
+    if (n < 0) {
+        return divmod.d128_divide_rnd_ctxnull(d.d128_fromInt64(1), x, rounding, ctxnull);
+    }
+    return pownFNZ_powGE3(x, @intCast(n), rounding, ctxnull);
 }
 
 /// The ladder's first bit below |n|'s top bit (|n| >= 2), as u64.
@@ -95,48 +156,6 @@ fn pownFNZ_powGE3(x: D128, n: u64, rounding: Round, ctxnull: ?*Context) D128 {
 /// ladder's error, about |n|·5·10^-48, stays below 10^-38; past about 10^12 it
 /// exceeds an ulp.
 pub const POWN_LARGE_N: u64 = 1 << 31;
-
-/// log1p(ε) for |ε| < 10^-5: ε·Σ (−1)^(k+1)·ε^(k−1)/k, Horner in D48. Ten terms
-/// reach 48 digits relative to ε however small ε is; the general
-/// d48_logMagnitude is only absolutely accurate near 1.
-pub fn d48_log1pSeries(eps: D48) D48 {
-    const w = &lc.D48_LOG1P_WEIGHTS;
-    var acc = w[w.len - 1];
-    var k: usize = w.len - 1;
-    while (k > 0) {
-        k -= 1;
-        acc = d48fma.d48_fma(acc, eps, w[k]);
-    }
-    return d48mod.d48_multiply(acc, eps);
-}
-
-/// ±(1 + ε)^n for |n| > 2^31, rounded once: ε = |x| − 1 (pown) or x (compound),
-/// exact in D48. |ε| >= 10^-5 certainly overflows or fully underflows; below it
-/// z = n·log1p(ε)/ln10 has absolute error about 10^-43 for any finite result, so
-/// 10^z keeps about 8 guard digits whatever n is. No exact rule applies (x^n is
-/// exact here only for |x| ∈ {1, 10}, handled before), so a result too close to
-/// a rounding boundary is rounded as is: the documented 1-ulp gap, which here
-/// includes bases a few ulps from 1 in every mode (PownLargeNWorkOrder.md LN-6).
-/// `tinyRule` (compound only, whose ε can be far below 10^-34): |z| < 10^-35
-/// makes 10^z 1 ± tiny, decided by z's sign.
-pub fn pown_largeN(eps: D48, n: i64, resultSign: bool, tinyRule: bool, rounding: Round, ctxnull: ?*Context) D128 {
-    verify((@abs(n) > POWN_LARGE_N) and !d48mod.d48_isZero(eps), "");
-    // |n·ln(1 + ε)| > 2·10^4: the magnitude exceeds 1 iff ε and n share a sign (LN-3).
-    if (d48mod.d48_sciExp(eps) >= -5) {
-        return if (d48mod.d48_signFlag(eps) == (n < 0))
-            finalize.finalizeOverflow_ctxnull(resultSign, rounding, ctxnull)
-        else
-            finalize.finalizeUnderflowFullySwamped(resultSign, rounding, ctxnull);
-    }
-    const z = d48div.d48_divide(d48mod.d48_multiply(d48_log1pSeries(eps), d48mod.d48_fromInt32(n)), lc.D48_LN10);
-    if (tinyRule and (d48mod.d48_sciExp(z) < decide.TINY_SCI_EXP)) {
-        return decide.d48_forceInexact(decide.d48_onePlusTiny(!d48mod.d48_signFlag(z), rounding, ctxnull), ctxnull);
-    }
-    // z on an integer is a D48 accident (the true z is irrational): still Inexact.
-    if (expd48.exp10Trivial(resultSign, z, rounding, ctxnull)) |t| return decide.d48_forceInexact(t, ctxnull);
-    const s = expd48.exp10Scaled_d48(z);
-    return expd48.finalizeScaled(resultSign, s.z, s.n, rounding, ctxnull);
-}
 
 // MARK: - D48-base bodies (shared with compound, CompoundD48OnePlusXWorkOrder.md CX-2)
 
@@ -193,6 +212,48 @@ pub fn pown_d48Negative(m: D48, absPow: u64, rounding: Round, ctxnull: ?*Context
         return finalize.finalizeOverflow_ctxnull(resultSign, rounding, ctxnull);
     }
     return decide.d48_forceInexact(decide.finalizeD48_ctxnull(d48div.d48_divide(d48mod.d48_fromInt32(1), z), rounding, ctxnull), ctxnull);
+}
+
+/// log1p(ε) for |ε| < 10^-5: ε·Σ (−1)^(k+1)·ε^(k−1)/k, Horner in D48. Ten terms
+/// reach 48 digits relative to ε however small ε is; the general
+/// d48_logMagnitude is only absolutely accurate near 1.
+pub fn d48_log1pSeries(eps: D48) D48 {
+    const w = &lc.D48_LOG1P_WEIGHTS;
+    var acc = w[w.len - 1];
+    var k: usize = w.len - 1;
+    while (k > 0) {
+        k -= 1;
+        acc = d48fma.d48_fma(acc, eps, w[k]);
+    }
+    return d48mod.d48_multiply(acc, eps);
+}
+
+/// ±(1 + ε)^n for |n| > 2^31, rounded once: ε = |x| − 1 (pown) or x (compound),
+/// exact in D48. |ε| >= 10^-5 certainly overflows or fully underflows; below it
+/// z = n·log1p(ε)/ln10 has absolute error about 10^-43 for any finite result, so
+/// 10^z keeps about 8 guard digits whatever n is. No exact rule applies (x^n is
+/// exact here only for |x| ∈ {1, 10}, handled before), so a result too close to
+/// a rounding boundary is rounded as is: the documented 1-ulp gap, which here
+/// includes bases a few ulps from 1 in every mode (PownLargeNWorkOrder.md LN-6).
+/// `tinyRule` (compound only, whose ε can be far below 10^-34): |z| < 10^-35
+/// makes 10^z 1 ± tiny, decided by z's sign.
+pub fn pown_largeN(eps: D48, n: i64, resultSign: bool, tinyRule: bool, rounding: Round, ctxnull: ?*Context) D128 {
+    verify((@abs(n) > POWN_LARGE_N) and !d48mod.d48_isZero(eps), "");
+    // |n·ln(1 + ε)| > 2·10^4: the magnitude exceeds 1 iff ε and n share a sign (LN-3).
+    if (d48mod.d48_sciExp(eps) >= -5) {
+        return if (d48mod.d48_signFlag(eps) == (n < 0))
+            finalize.finalizeOverflow_ctxnull(resultSign, rounding, ctxnull)
+        else
+            finalize.finalizeUnderflowFullySwamped(resultSign, rounding, ctxnull);
+    }
+    const z = d48div.d48_divide(d48mod.d48_multiply(d48_log1pSeries(eps), d48mod.d48_fromInt32(n)), lc.D48_LN10);
+    if (tinyRule and (d48mod.d48_sciExp(z) < decide.TINY_SCI_EXP)) {
+        return decide.d48_forceInexact(decide.d48_onePlusTiny(!d48mod.d48_signFlag(z), rounding, ctxnull), ctxnull);
+    }
+    // z on an integer is a D48 accident (the true z is irrational): still Inexact.
+    if (expd48.exp10Trivial(resultSign, z, rounding, ctxnull)) |t| return decide.d48_forceInexact(t, ctxnull);
+    const s = expd48.exp10Scaled_d48(z);
+    return expd48.finalizeScaled(resultSign, s.z, s.n, rounding, ctxnull);
 }
 
 const POW10_34: u128 = 10_000_000_000_000_000_000_000_000_000_000_000;
@@ -288,78 +349,18 @@ fn pownFNZ_negative_d48(x: D128, absPow: u64, rounding: Round, ctxnull: ?*Contex
     return pown_d48Negative(logd48.d48_fromD128(x, d.d128_signFlag(x)), absPow, rounding, ctxnull);
 }
 
-fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
-    if (n == 0) return d.d128_fromInt64(1);
-    if (n == 1) return x;
-    if (n == 2) return mul.d128_square_rnd_ctxnull(x, rounding, ctxnull);
-
-    const negative = d.d128_signFlag(x) and ((n & 1) != 0);
-
-    // |x| == 1: ±1 carrying the preferred exponent n·Q(x), clamped to [−33, 0]
-    // (the product in i128: n may be minInt(i64)).
-    if (compare.cmpMagFnzFnz(x, d.d128_fromInt64(1)) == 0) {
-        const prod: i128 = @as(i128, n) * d.d128_qExp(x);
-        return d128_oneWithQExp(negative, @intCast(std.math.clamp(prod, -33, 0)));
-    }
-
-    // |x| == 10: an exact power of ten.
-    if (compare.cmpMagFnzFnz(x, d.d128_fromInt64(10)) == 0) {
-        if (n > 6144) return finalize.finalizeOverflow_ctxnull(negative, rounding, ctxnull);
-        if (n < -6176) return finalize.finalizeUnderflowFullySwamped(negative, rounding, ctxnull);
-        const preferredQExpLong = n * d.d128_qExp(x); // |n| <= 6176 here
-        var minPreferredQExp = n - 33;
-        if (minPreferredQExp < -32) minPreferredQExp = -32;
-        if (minPreferredQExp > 0) minPreferredQExp = 0;
-        const preferredQExp = if (preferredQExpLong > minPreferredQExp) preferredQExpLong else minPreferredQExp;
-        return tenPowN(negative, n, preferredQExp, rounding, ctxnull);
-    }
-
-    // |n| > 2^31: 10^(n·log1p(ε)/ln10) with ε = |x| − 1, whose error does not grow
-    // with n (pown_largeN).
-    if (@abs(n) > POWN_LARGE_N) {
-        const eps = addsub48.d48_subtract(logd48.d48_fromD128(x, false), d48mod.d48_fromInt32(1));
-        return pown_largeN(eps, n, negative, false, rounding, ctxnull);
-    }
-
-    // n <= -2: |x|^|n| and the reciprocal in D48, rounded once
-    // (pownFNZ_negative_d48). n = -1 is a single correctly rounded divide, so it
-    // keeps the D128 path below.
-    if (n < -1) {
-        return pownFNZ_negative_d48(x, @abs(n), rounding, ctxnull);
-    }
-    if (n < 0) {
-        return divmod.d128_divide_rnd_ctxnull(d.d128_fromInt64(1), x, rounding, ctxnull);
-    }
-    return pownFNZ_powGE3(x, @intCast(n), rounding, ctxnull);
+// ±1 carrying quantum exponent qExp (in [−33, 0]); coefficient is 10^(−qExp).
+pub fn d128_oneWithQExp(sign: bool, qExp: i64) D128 {
+    return D128.from_sign_qexp_coeff(sign, qExp, tables.pow10U128(-qExp));
 }
 
-pub fn d128_pown_rnd_ctxnull(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
-    if (d.d128_isFIN(x)) {
-        if (d.d128_isZER(x)) {
-            return pownZER(x, n, ctxnull);
-        }
-        return pownFNZ(x, n, rounding, ctxnull);
+fn tenPowN(sign: bool, n: i64, preferredQExp: i64, rounding: Round, ctxnull: ?*Context) D128 {
+    const coeffExp = n - preferredQExp;
+    if ((coeffExp <= 0) or (coeffExp > 33)) {
+        return finalize.finalize_128_ctxnull(sign, n, tables.pow10U128(0), residue.RESIDUE_EXACT, rounding, ctxnull);
     }
-    if (d.d128_isNAN(x)) {
-        if (n == 0 and d.d128_isQNAN(x)) {
-            return d.d128_fromInt64(1);
-        }
-        return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
-    }
-    verify(d.d128_isINF(x), "");
-    return pownINF(x, n);
+    return finalize.finalize_128_ctxnull(sign, preferredQExp, tables.pow10U128(coeffExp), residue.RESIDUE_EXACT, rounding, ctxnull);
 }
-
-pub fn d128_pown_tte(x: D128, n: i64) D128 {
-    return d128_pown_rnd_ctxnull(x, n, Round.ROUND_TIES_TO_EVEN, null);
-}
-pub fn d128_pown_rnd(x: D128, n: i64, rnd: Round) D128 {
-    return d128_pown_rnd_ctxnull(x, n, rnd, null);
-}
-pub fn d128_pown_ctx(x: D128, n: i64, ctx: *Context) D128 {
-    return d128_pown_rnd_ctxnull(x, n, ctx.round, ctx);
-}
-
 // MARK: - Tests
 
 const expect = std.testing.expect;

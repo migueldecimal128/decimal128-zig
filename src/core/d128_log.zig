@@ -16,29 +16,31 @@ const verify = @import("../verify.zig").verify;
 const d48mod = @import("d48.zig");
 const logd48 = @import("d128_log_d48.zig");
 const decide = @import("d48_decide.zig");
-
-// True iff x is exactly an integer power of ten (1·10^n) — the log10 fast path.
-pub fn isExactPowerOf10(x: D128) bool {
-    const digitLen = d.d128_digitLen(x);
-    const c = d.d128_u128(x);
-    return tables.cmp_int_128x128_pow10(c.dw0(), c.dw1(), digitLen - 1) == 0;
+pub fn d128_ln_tte(x: D128) D128 {
+    return d128_ln_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
+}
+pub fn d128_ln_rnd(x: D128, rnd: Round) D128 {
+    return d128_ln_rnd_ctxnull(x, rnd, null);
+}
+pub fn d128_ln_ctx(x: D128, ctx: *Context) D128 {
+    return d128_ln_rnd_ctxnull(x, ctx.round, ctx);
 }
 
-fn logImplFNZ(x: D128, isLog10: bool, rounding: Round, ctxnull: ?*Context) D128 {
-    const r = logd48.d48_logMagnitude(logd48.d48_fromD128(x, false), isLog10);
-    const result = decide.finalizeD48_ctxnull(r, rounding, ctxnull);
+pub fn d128_ln_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    return logDispatch(x, false, rounding, ctxnull);
+}
+pub fn d128_log10_tte(x: D128) D128 {
+    return d128_log10_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
+}
+pub fn d128_log10_rnd(x: D128, rnd: Round) D128 {
+    return d128_log10_rnd_ctxnull(x, rnd, null);
+}
+pub fn d128_log10_ctx(x: D128, ctx: *Context) D128 {
+    return d128_log10_rnd_ctxnull(x, ctx.round, ctx);
+}
 
-    // A non-zero ln/log10 of a finite value is irrational -- always INEXACT. The
-    // final round usually sets it, but when the 48-digit value lands on an
-    // exact-looking value the round sees no residue, so force the flag. (r == 0
-    // is the lone exact case, ln(1) = 0; log10 exacts are power-of-10
-    // fast-pathed in logDispatch.) ln / log10 have no exact rule beyond those,
-    // so they don't run the boundary test: a result near a rounding boundary is
-    // rounded as is (the documented 1-ulp gap near 1, CrossPlatformArchitecture.md §12).
-    if (d48mod.d48_isZero(r)) {
-        return result;
-    }
-    return decide.d48_forceInexact(result, ctxnull);
+pub fn d128_log10_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    return logDispatch(x, true, rounding, ctxnull);
 }
 
 fn logDispatch(x: D128, isLog10: bool, rounding: Round, ctxnull: ?*Context) D128 {
@@ -64,30 +66,28 @@ fn logDispatch(x: D128, isLog10: bool, rounding: Round, ctxnull: ?*Context) D128
     return d.D128_POS_INFINITY; // log(+inf) = +inf
 }
 
-pub fn d128_ln_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    return logDispatch(x, false, rounding, ctxnull);
-}
-pub fn d128_ln_tte(x: D128) D128 {
-    return d128_ln_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
-}
-pub fn d128_ln_rnd(x: D128, rnd: Round) D128 {
-    return d128_ln_rnd_ctxnull(x, rnd, null);
-}
-pub fn d128_ln_ctx(x: D128, ctx: *Context) D128 {
-    return d128_ln_rnd_ctxnull(x, ctx.round, ctx);
+fn logImplFNZ(x: D128, isLog10: bool, rounding: Round, ctxnull: ?*Context) D128 {
+    const r = logd48.d48_logMagnitude(logd48.d48_fromD128(x, false), isLog10);
+    const result = decide.finalizeD48_ctxnull(r, rounding, ctxnull);
+
+    // A non-zero ln/log10 of a finite value is irrational -- always INEXACT. The
+    // final round usually sets it, but when the 48-digit value lands on an
+    // exact-looking value the round sees no residue, so force the flag. (r == 0
+    // is the lone exact case, ln(1) = 0; log10 exacts are power-of-10
+    // fast-pathed in logDispatch.) ln / log10 have no exact rule beyond those,
+    // so they don't run the boundary test: a result near a rounding boundary is
+    // rounded as is (the documented 1-ulp gap near 1, CrossPlatformArchitecture.md §12).
+    if (d48mod.d48_isZero(r)) {
+        return result;
+    }
+    return decide.d48_forceInexact(result, ctxnull);
 }
 
-pub fn d128_log10_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    return logDispatch(x, true, rounding, ctxnull);
-}
-pub fn d128_log10_tte(x: D128) D128 {
-    return d128_log10_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
-}
-pub fn d128_log10_rnd(x: D128, rnd: Round) D128 {
-    return d128_log10_rnd_ctxnull(x, rnd, null);
-}
-pub fn d128_log10_ctx(x: D128, ctx: *Context) D128 {
-    return d128_log10_rnd_ctxnull(x, ctx.round, ctx);
+// True iff x is exactly an integer power of ten (1·10^n) — the log10 fast path.
+pub fn isExactPowerOf10(x: D128) bool {
+    const digitLen = d.d128_digitLen(x);
+    const c = d.d128_u128(x);
+    return tables.cmp_int_128x128_pow10(c.dw0(), c.dw1(), digitLen - 1) == 0;
 }
 
 // MARK: - Tests

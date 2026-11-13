@@ -16,12 +16,6 @@ inline fn packv(dw0: i64, dw1: i64) u128 {
     return (@as(u128, @as(u64, @bitCast(dw1))) << 64) | @as(u128, @as(u64, @bitCast(dw0)));
 }
 
-/// Compose a `U128` from signed lo/hi dwords. Widening goes through `u64` so the
-/// sign bit is never extended into the high half.
-pub inline fn fromLoHi_128_64x64(dw0: i64, dw1: i64) U128 {
-    return U128{ .v = packv(dw0, dw1) };
-}
-
 pub inline fn add_128_128x128(xDw0: i64, xDw1: i64, yDw0: i64, yDw1: i64) U128 {
     return U128{ .v = packv(xDw0, xDw1) +% packv(yDw0, yDw1) };
 }
@@ -65,6 +59,12 @@ pub inline fn cmp_int_128x128(xDw0: i64, xDw1: i64, yDw0: i64, yDw1: i64) i64 {
 
 pub inline fn isZero_bool_128(xDw0: i64, xDw1: i64) bool {
     return (xDw0 | xDw1) == 0;
+}
+
+/// Compose a `U128` from signed lo/hi dwords. Widening goes through `u64` so the
+/// sign bit is never extended into the high half.
+pub inline fn fromLoHi_128_64x64(dw0: i64, dw1: i64) U128 {
+    return U128{ .v = packv(dw0, dw1) };
 }
 
 /// Full-width 64×64→128 product (PrimitiveLayer.md §4.2).

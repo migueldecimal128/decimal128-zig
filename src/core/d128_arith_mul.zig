@@ -18,6 +18,18 @@ const mul_128_64x64 = @import("../primitive/u128_arith.zig").mul_128_64x64;
 const ushr_64_64 = @import("../primitive/tier0.zig").ushr_64_64;
 const verify = @import("../verify.zig").verify;
 
+pub inline fn d128_multiply_tte(x: D128, y: D128) D128 {
+    return d128_multiply_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
+}
+
+pub inline fn d128_multiply_rnd(x: D128, y: D128, rnd: Round) D128 {
+    return d128_multiply_rnd_ctxnull(x, y, rnd, null);
+}
+
+pub inline fn d128_multiply_ctx(x: D128, y: D128, ctx: *Context) D128 {
+    return d128_multiply_rnd_ctxnull(x, y, ctx.round, ctx);
+}
+
 // Fast path: both coefficients fit in 64 bits (compact product), exponent sum in
 // range, and the 64×64 product fits in 112 bits (canonical significand) -> return
 // directly, no rounding, no flags. Otherwise tail-call the noinline slow entry;
@@ -67,16 +79,16 @@ pub noinline fn d128_multiply_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round
     return d.d128_infinity(prodSignFlag);
 }
 
-pub inline fn d128_multiply_tte(x: D128, y: D128) D128 {
-    return d128_multiply_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
+pub inline fn d128_square_tte(x: D128) D128 {
+    return d128_square_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
 }
 
-pub inline fn d128_multiply_rnd(x: D128, y: D128, rnd: Round) D128 {
-    return d128_multiply_rnd_ctxnull(x, y, rnd, null);
+pub inline fn d128_square_rnd(x: D128, rnd: Round) D128 {
+    return d128_square_rnd_ctxnull(x, rnd, null);
 }
 
-pub inline fn d128_multiply_ctx(x: D128, y: D128, ctx: *Context) D128 {
-    return d128_multiply_rnd_ctxnull(x, y, ctx.round, ctx);
+pub inline fn d128_square_ctx(x: D128, ctx: *Context) D128 {
+    return d128_square_rnd_ctxnull(x, ctx.round, ctx);
 }
 
 // Square: x*x. The fast entry carries an x^2-specialized compact guard (single
@@ -95,18 +107,6 @@ pub inline fn d128_square_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Conte
         }
     }
     return d128_multiply_slow_rnd_ctxnull(x, x, rounding, ctxnull);
-}
-
-pub inline fn d128_square_tte(x: D128) D128 {
-    return d128_square_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
-}
-
-pub inline fn d128_square_rnd(x: D128, rnd: Round) D128 {
-    return d128_square_rnd_ctxnull(x, rnd, null);
-}
-
-pub inline fn d128_square_ctx(x: D128, ctx: *Context) D128 {
-    return d128_square_rnd_ctxnull(x, ctx.round, ctx);
 }
 
 // MARK: - Tests

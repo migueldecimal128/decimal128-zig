@@ -27,17 +27,6 @@ inline fn imin(a: i64, b: i64) i64 {
     return if (a < b) a else b;
 }
 
-/// Requires 1 <= pow10 < digitLen(x).
-pub fn div_128_pow10_q128res(x: U128, pow10: i64) Quot128Residue {
-    verify((pow10 >= 1) and (pow10 < calc.digitLen_int_128(x.dw0(), x.dw1())), "");
-    // pow10 == 1 keeps the divide-by-10 magic (single-digit residue lookup); the
-    // reciprocal-multiply kernel covers 2..38 uniformly.
-    if (pow10 == 1) {
-        return div1e1_q128res_128_magic(x.dw0(), x.dw1());
-    }
-    return divPow10_q128res_128_recipmul(x.dw0(), x.dw1(), pow10);
-}
-
 /// Tolerant entry point: pow10 in 0..13000, any relation to digitLen.
 pub fn div_128_pow10_checked_q128res(x: U128, pow10: i64) Quot128Residue {
     verify((pow10 >= 0) and (pow10 <= 13000), "");
@@ -55,6 +44,41 @@ pub fn div_128_pow10_checked_q128res(x: U128, pow10: i64) Quot128Residue {
         res = residue.residueFromDecadeWithDigitLen_128(x.dw0(), x.dw1(), digitLen);
     }
     return Quot128Residue.new(0, 0, res);
+}
+
+/// Requires 1 <= pow10 < digitLen(x).
+pub fn div_128_pow10_q128res(x: U128, pow10: i64) Quot128Residue {
+    verify((pow10 >= 1) and (pow10 < calc.digitLen_int_128(x.dw0(), x.dw1())), "");
+    // pow10 == 1 keeps the divide-by-10 magic (single-digit residue lookup); the
+    // reciprocal-multiply kernel covers 2..38 uniformly.
+    if (pow10 == 1) {
+        return div1e1_q128res_128_magic(x.dw0(), x.dw1());
+    }
+    return divPow10_q128res_128_recipmul(x.dw0(), x.dw1(), pow10);
+}
+
+pub fn div_256_pow10_checked_q256res(x: U256, pow10: i64) Quot256Residue {
+    verify((pow10 >= 0) and (pow10 <= 19000), "");
+    if (pow10 == 0) {
+        return Quot256Residue.new(x.dw0(), x.dw1(), x.dw2(), x.dw3(), residue.RESIDUE_EXACT);
+    }
+    const digitLen = calc.digitLen_int_256(x.dw0(), x.dw1(), x.dw2(), x.dw3());
+    if (pow10 < digitLen) {
+        // Fast path: when the quotient fits 128 bits, use the single-shot
+        // recipmul kernel and widen to Quot256Residue with a zero high half.
+        if (digitLen - pow10 <= 34) {
+            const qr = div_256_pow10_q128res(x, pow10);
+            return Quot256Residue.new(qr.quotDw0, qr.quotDw1, 0, 0, qr.residue);
+        }
+        return div_256_pow10_q256res(x, pow10);
+    }
+    var res: Residue = undefined;
+    if (pow10 > digitLen) {
+        res = if (digitLen > 0) residue.RESIDUE_LT_HALF else residue.RESIDUE_EXACT;
+    } else {
+        res = residue.residueFromDecadeWithDigitLen_256(x, digitLen);
+    }
+    return Quot256Residue.new(0, 0, 0, 0, res);
 }
 
 // MARK: - 256-bit dispatch
@@ -101,30 +125,6 @@ pub fn div_256_pow10_q128res(x: U256, pow10: i64) Quot128Residue {
     // A single reciprocal-multiply kernel (D47) covers the whole 256-bit-dividend
     // q128res range pow10 1..77.
     return divPow10_q128res_256_recipmul(x.dw0(), x.dw1(), x.dw2(), x.dw3(), pow10);
-}
-
-pub fn div_256_pow10_checked_q256res(x: U256, pow10: i64) Quot256Residue {
-    verify((pow10 >= 0) and (pow10 <= 19000), "");
-    if (pow10 == 0) {
-        return Quot256Residue.new(x.dw0(), x.dw1(), x.dw2(), x.dw3(), residue.RESIDUE_EXACT);
-    }
-    const digitLen = calc.digitLen_int_256(x.dw0(), x.dw1(), x.dw2(), x.dw3());
-    if (pow10 < digitLen) {
-        // Fast path: when the quotient fits 128 bits, use the single-shot
-        // recipmul kernel and widen to Quot256Residue with a zero high half.
-        if (digitLen - pow10 <= 34) {
-            const qr = div_256_pow10_q128res(x, pow10);
-            return Quot256Residue.new(qr.quotDw0, qr.quotDw1, 0, 0, qr.residue);
-        }
-        return div_256_pow10_q256res(x, pow10);
-    }
-    var res: Residue = undefined;
-    if (pow10 > digitLen) {
-        res = if (digitLen > 0) residue.RESIDUE_LT_HALF else residue.RESIDUE_EXACT;
-    } else {
-        res = residue.residueFromDecadeWithDigitLen_256(x, digitLen);
-    }
-    return Quot256Residue.new(0, 0, 0, 0, res);
 }
 
 // MARK: - Tests

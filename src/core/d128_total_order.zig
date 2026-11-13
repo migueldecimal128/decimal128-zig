@@ -9,13 +9,47 @@ const cmpMagFnzFnz = @import("d128_arith_compare.zig").cmpMagFnzFnz;
 const cmp_int_128x128 = @import("../primitive/u128_arith.zig").cmp_int_128x128;
 const verify = @import("../verify.zig").verify;
 
-inline fn cmpInt(a: i64, b: i64) i64 {
-    return if (a < b) -1 else if (a > b) 1 else 0;
+pub fn d128_isTotallyOrdered(x: D128, other: D128) bool {
+    return d128_compareTotal(x, other) <= 0;
 }
 
-// (cmp ^ signMask) − signMask: cmp when signMask==0, −cmp when signMask==−1.
-inline fn negateForSign(cmp: i64, signMask: i64) i64 {
-    return if (signMask == 0) cmp else -cmp;
+pub fn d128_isTotallyOrderedMag(x: D128, other: D128) bool {
+    return d128_compareTotalMag(x, other) <= 0;
+}
+
+pub fn d128_compareTotal(x: D128, y: D128) i64 {
+    const xSignMask = d.d128_signMask(x); // 0 or −1
+    const ySignMask = d.d128_signMask(y);
+    if (xSignMask != ySignMask) {
+        return if (xSignMask == 0) 1 else -1;
+    }
+    const cmpMag = d128_compareTotalMag(x, y);
+    return negateForSign(cmpMag, xSignMask);
+}
+
+pub fn d128_compareTotalMag(x: D128, y: D128) i64 {
+    const xNaN = d.d128_isNAN(x);
+    const yNaN = d.d128_isNAN(y);
+    if (!xNaN and !yNaN) {
+        return compareTotalMagNonNaN(x, y);
+    }
+    return compareTotalMagNaN(x, y, xNaN, yNaN);
+}
+
+fn compareTotalMagNonNaN(x: D128, y: D128) i64 {
+    if (d.d128_isFNZ(x) and d.d128_isFNZ(y)) {
+        return compareTotalMagFnzFnz(x, y);
+    }
+    if (d.d128_isINF(x)) {
+        return if (d.d128_isINF(y)) 0 else 1;
+    }
+    if (d.d128_isINF(y)) {
+        return -1;
+    }
+    if (d.d128_isFNZ(x)) return 1; // FNZ > ZER in magnitude
+    if (d.d128_isFNZ(y)) return -1;
+    verify(d.d128_isZER(x) and d.d128_isZER(y), "");
+    return cmpInt(d.d128_qExp(x), d.d128_qExp(y));
 }
 
 fn compareTotalMagFnzFnz(x: D128, y: D128) i64 {
@@ -41,48 +75,14 @@ fn compareTotalMagNaN(x: D128, y: D128, xNaN: bool, yNaN: bool) i64 {
     return cmp_int_128x128(xPayload.dw0(), xPayload.dw1(), yPayload.dw0(), yPayload.dw1());
 }
 
-fn compareTotalMagNonNaN(x: D128, y: D128) i64 {
-    if (d.d128_isFNZ(x) and d.d128_isFNZ(y)) {
-        return compareTotalMagFnzFnz(x, y);
-    }
-    if (d.d128_isINF(x)) {
-        return if (d.d128_isINF(y)) 0 else 1;
-    }
-    if (d.d128_isINF(y)) {
-        return -1;
-    }
-    if (d.d128_isFNZ(x)) return 1; // FNZ > ZER in magnitude
-    if (d.d128_isFNZ(y)) return -1;
-    verify(d.d128_isZER(x) and d.d128_isZER(y), "");
-    return cmpInt(d.d128_qExp(x), d.d128_qExp(y));
+inline fn cmpInt(a: i64, b: i64) i64 {
+    return if (a < b) -1 else if (a > b) 1 else 0;
 }
 
-pub fn d128_compareTotalMag(x: D128, y: D128) i64 {
-    const xNaN = d.d128_isNAN(x);
-    const yNaN = d.d128_isNAN(y);
-    if (!xNaN and !yNaN) {
-        return compareTotalMagNonNaN(x, y);
-    }
-    return compareTotalMagNaN(x, y, xNaN, yNaN);
+// (cmp ^ signMask) − signMask: cmp when signMask==0, −cmp when signMask==−1.
+inline fn negateForSign(cmp: i64, signMask: i64) i64 {
+    return if (signMask == 0) cmp else -cmp;
 }
-
-pub fn d128_compareTotal(x: D128, y: D128) i64 {
-    const xSignMask = d.d128_signMask(x); // 0 or −1
-    const ySignMask = d.d128_signMask(y);
-    if (xSignMask != ySignMask) {
-        return if (xSignMask == 0) 1 else -1;
-    }
-    const cmpMag = d128_compareTotalMag(x, y);
-    return negateForSign(cmpMag, xSignMask);
-}
-
-pub fn d128_isTotallyOrdered(x: D128, other: D128) bool {
-    return d128_compareTotal(x, other) <= 0;
-}
-pub fn d128_isTotallyOrderedMag(x: D128, other: D128) bool {
-    return d128_compareTotalMag(x, other) <= 0;
-}
-
 // MARK: - Tests
 
 // compareTotal cohort/zero/infinity/NaN ranking, reflexivity, and the derived

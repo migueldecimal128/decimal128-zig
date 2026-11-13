@@ -17,6 +17,12 @@ inline fn u64x(y: i64) u256 {
     return @as(u256, @as(u64, @bitCast(y)));
 }
 
+/// Interior helper (§3.4, D25): 128×64 → 192, fits by construction. Consumed
+/// only by mulPow10_256_256.
+pub fn mul_256_128x64(xDw0: i64, xDw1: i64, y: i64) U256 {
+    return U256{ .v = p128(xDw0, xDw1) *% u64x(y) };
+}
+
 /// Full-width 128×128 → 256 (fits by construction).
 pub fn mul_256_128x128(xDw0: i64, xDw1: i64, yDw0: i64, yDw1: i64) U256 {
     return U256{ .v = p128(xDw0, xDw1) *% p128(yDw0, yDw1) };
@@ -47,12 +53,6 @@ pub fn mul_256_256x256(
     const r = @mulWithOverflow(p256(xDw0, xDw1, xDw2, xDw3), p256(yDw0, yDw1, yDw2, yDw3));
     if (r[1] != 0) impossible("mul_256_256x256 overflow");
     return U256{ .v = r[0] };
-}
-
-/// Interior helper (§3.4, D25): 128×64 → 192, fits by construction. Consumed
-/// only by mulPow10_256_256.
-pub fn mul_256_128x64(xDw0: i64, xDw1: i64, y: i64) U256 {
-    return U256{ .v = p128(xDw0, xDw1) *% u64x(y) };
 }
 
 const expectEqual = std.testing.expectEqual;

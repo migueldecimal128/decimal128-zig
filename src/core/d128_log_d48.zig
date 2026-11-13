@@ -26,6 +26,11 @@ const d48fma = @import("d48_fma.zig");
 const d48sqrt = @import("d48_sqrt.zig");
 const lc = @import("d48_log_constants.zig");
 
+/// D128 → D48, exact (a 34-digit coefficient fits).
+pub inline fn d48_fromD128(x: D128, sign: bool) D48 {
+    return d48mod.d48_fromSignQExp_160(sign, d.d128_qExp(x), U192{ .v = d.d128_u128(x).v });
+}
+
 /// P(z)/Q(z) by Horner's method with fused multiply-adds. Shared by the
 /// ln/log10 and exp/exp10 kernels.
 pub fn d48_padeEval(zArg: D48, P: []const D48, Q: []const D48) D48 {
@@ -98,11 +103,6 @@ pub fn d48_logMagnitude(xd: D48, isLog10: bool) D48 {
         r = d48fma.d48_fma(eVal, lc.D48_LN10, r);
     }
     return r;
-}
-
-/// D128 → D48, exact (a 34-digit coefficient fits).
-pub inline fn d48_fromD128(x: D128, sign: bool) D48 {
-    return d48mod.d48_fromSignQExp_160(sign, d.d128_qExp(x), U192{ .v = d.d128_u128(x).v });
 }
 
 /// Error bound of the D48 ln / log10 kernel in units of the last digit (relative:

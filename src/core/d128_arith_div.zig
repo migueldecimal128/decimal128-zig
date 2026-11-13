@@ -32,16 +32,132 @@ inline fn imin(a: i64, b: i64) i64 {
     return if (a < b) a else b;
 }
 
-// PT fast path: divide by a power of ten. Exact, coefficient-preserving.
-fn divPow10Divisor_rnd_ctx(x: D128, resultSign: bool, qPreferred: i64, m: i64, rounding: Round, ctxnull: ?*Context) D128 {
-    var qZ = qPreferred - m;
-    var coefficient = d.d128_u128(x);
-    if (m > 0) { // trailing zeros in Cx can move us back toward preferred
-        const ss = strip_s128sc_128(coefficient.dw0(), coefficient.dw1(), m);
-        coefficient = arith.fromLoHi_128_64x64(ss.strippedDw0, ss.strippedDw1);
-        qZ += ss.stripCount;
+pub fn d128_divide_tte(x: D128, y: D128) D128 {
+    return d128_divide_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
+}
+pub fn d128_divide_rnd(x: D128, y: D128, rnd: Round) D128 {
+    return d128_divide_rnd_ctxnull(x, y, rnd, null);
+}
+pub fn d128_divide_ctx(x: D128, y: D128, ctx: *Context) D128 {
+    return d128_divide_rnd_ctxnull(x, y, ctx.round, ctx);
+}
+
+// MARK: - divideInteger
+
+pub fn d128_divideInteger(x: D128, y: D128) D128 {
+    return d128_divideInteger_ctxnull(x, y, null);
+}
+pub fn d128_divideInteger_ctx(x: D128, y: D128, ctx: *Context) D128 {
+    return d128_divideInteger_ctxnull(x, y, ctx);
+}
+
+pub fn d128_divide_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    const resultSign = d.d128_signFlag(x) != d.d128_signFlag(y);
+    if (d.bothFinite(x, y)) {
+        if (d.d128_isNotZER(x) and d.d128_isNotZER(y)) {
+            return divFnzFnz_rnd_ctx(x, y, resultSign, rounding, ctxnull);
+        }
+        if (d.d128_isZER(x) and d.d128_isZER(y)) {
+            return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .DIV_ZERO_BY_ZERO);
+        }
+        if (d.d128_isZER(x)) {
+            return d.d128_zero(resultSign, d.d128_qExp(x) - d.d128_qExp(y));
+        }
+        return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, resultSign);
     }
-    return finalize.finalize_128_ctxnull(resultSign, qZ, coefficient, residue.RESIDUE_EXACT, rounding, ctxnull);
+    if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
+        return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
+    }
+    verify(d.d128_isINF(x) or d.d128_isINF(y), "");
+    if (d.d128_isINF(x) and d.d128_isINF(y)) {
+        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .DIV_INF_BY_INF);
+    }
+    if (d.d128_isINF(y)) {
+        return d.d128_zero(resultSign, -6176);
+    }
+    return d.d128_infinity(resultSign);
+}
+
+pub fn d128_remainderTrunc(x: D128, y: D128) D128 {
+    return d128_remainderTrunc_ctxnull(x, y, null);
+}
+
+pub fn d128_remainderTrunc_ctx(x: D128, y: D128, ctx: *Context) D128 {
+    return d128_remainderTrunc_ctxnull(x, y, ctx);
+}
+
+pub fn d128_remainderTrunc_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
+    if (d.bothFinite(x, y)) {
+        if (d.d128_isNotZER(x) and d.d128_isNotZER(y)) {
+            return remainderTruncFnzFnz(x, y);
+        }
+        if (d.d128_isZER(x) and d.d128_isNotZER(y)) {
+            return d.d128_zero(d.d128_signFlag(x), imin(d.d128_qExp(x), d.d128_qExp(y)));
+        }
+        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .DIV_BY_ZERO_IN_REMAINDER_OP);
+    }
+    if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
+        return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
+    }
+    if (d.d128_isINF(x)) {
+        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .INF_NUMERATOR_IN_REMAINDER_OP);
+    }
+    return x;
+}
+
+pub fn d128_remainderNear(x: D128, y: D128) D128 {
+    return d128_remainderNear_ctxnull(x, y, null);
+}
+
+pub fn d128_remainderNear_ctx(x: D128, y: D128, ctx: *Context) D128 {
+    return d128_remainderNear_ctxnull(x, y, ctx);
+}
+
+pub fn d128_remainderNear_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
+    if (d.bothFinite(x, y)) {
+        if (d.d128_isNotZER(x) and d.d128_isNotZER(y)) {
+            return remainderNearFnzFnz(x, y);
+        }
+        if (d.d128_isZER(x) and d.d128_isNotZER(y)) {
+            return d.d128_zero(d.d128_signFlag(x), imin(d.d128_qExp(x), d.d128_qExp(y)));
+        }
+        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .DIV_BY_ZERO_IN_REMAINDER_OP);
+    }
+    if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
+        return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
+    }
+    if (d.d128_isINF(x)) {
+        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .INF_NUMERATOR_IN_REMAINDER_OP);
+    }
+    return x;
+}
+
+pub fn d128_divideInteger_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
+    if (d.bothFinite(x, y)) {
+        if (d.d128_isNotZER(x) and d.d128_isNotZER(y)) {
+            return divIntFnzFnz_rnd_ctx(x, y, ctxnull);
+        }
+        const resultSign = d.d128_signFlag(x) != d.d128_signFlag(y);
+        if (d.d128_isZER(x) and d.d128_isZER(y)) {
+            return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .DIV_ZERO_BY_ZERO);
+        }
+        if (d.d128_isZER(x)) {
+            return d.d128_zero(resultSign, 0);
+        }
+        return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, resultSign);
+    }
+    if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
+        return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
+    }
+    const resultSign = d.d128_signFlag(x) != d.d128_signFlag(y);
+    verify(d.d128_isINF(x) or d.d128_isINF(y), "");
+    if (d.d128_isINF(x) and d.d128_isINF(y)) {
+        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .DIV_INF_BY_INF);
+    }
+    if (d.d128_isINF(x)) {
+        return d.d128_infinity(resultSign);
+    }
+    return d.d128_zero(resultSign, 0);
 }
 
 fn divFnzFnz_rnd_ctx(x: D128, y: D128, resultSign: bool, rounding: Round, ctxnull: ?*Context) D128 {
@@ -101,44 +217,17 @@ fn divFnzFnz_rnd_ctx(x: D128, y: D128, resultSign: bool, rounding: Round, ctxnul
     return finalize.finalize_128_ctxnull(resultSign, qZ, coefficient, qr.residue, rounding, ctxnull);
 }
 
-pub fn d128_divide_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    const resultSign = d.d128_signFlag(x) != d.d128_signFlag(y);
-    if (d.bothFinite(x, y)) {
-        if (d.d128_isNotZER(x) and d.d128_isNotZER(y)) {
-            return divFnzFnz_rnd_ctx(x, y, resultSign, rounding, ctxnull);
-        }
-        if (d.d128_isZER(x) and d.d128_isZER(y)) {
-            return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .DIV_ZERO_BY_ZERO);
-        }
-        if (d.d128_isZER(x)) {
-            return d.d128_zero(resultSign, d.d128_qExp(x) - d.d128_qExp(y));
-        }
-        return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, resultSign);
+// PT fast path: divide by a power of ten. Exact, coefficient-preserving.
+fn divPow10Divisor_rnd_ctx(x: D128, resultSign: bool, qPreferred: i64, m: i64, rounding: Round, ctxnull: ?*Context) D128 {
+    var qZ = qPreferred - m;
+    var coefficient = d.d128_u128(x);
+    if (m > 0) { // trailing zeros in Cx can move us back toward preferred
+        const ss = strip_s128sc_128(coefficient.dw0(), coefficient.dw1(), m);
+        coefficient = arith.fromLoHi_128_64x64(ss.strippedDw0, ss.strippedDw1);
+        qZ += ss.stripCount;
     }
-    if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
-        return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
-    }
-    verify(d.d128_isINF(x) or d.d128_isINF(y), "");
-    if (d.d128_isINF(x) and d.d128_isINF(y)) {
-        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .DIV_INF_BY_INF);
-    }
-    if (d.d128_isINF(y)) {
-        return d.d128_zero(resultSign, -6176);
-    }
-    return d.d128_infinity(resultSign);
+    return finalize.finalize_128_ctxnull(resultSign, qZ, coefficient, residue.RESIDUE_EXACT, rounding, ctxnull);
 }
-
-pub fn d128_divide_tte(x: D128, y: D128) D128 {
-    return d128_divide_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
-}
-pub fn d128_divide_rnd(x: D128, y: D128, rnd: Round) D128 {
-    return d128_divide_rnd_ctxnull(x, y, rnd, null);
-}
-pub fn d128_divide_ctx(x: D128, y: D128, ctx: *Context) D128 {
-    return d128_divide_rnd_ctxnull(x, y, ctx.round, ctx);
-}
-
-// MARK: - divideInteger
 
 fn divIntFnzFnz_rnd_ctx(x: D128, y: D128, ctxnull: ?*Context) D128 {
     const q1 = d128_divide_rnd_ctxnull(x, y, Round.ROUND_TOWARD_ZERO, null); // quiet
@@ -161,41 +250,6 @@ fn divIntFnzFnz_rnd_ctx(x: D128, y: D128, ctxnull: ?*Context) D128 {
         return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .DIV_INT_OVERFLOWS_COEFFICIENT);
     }
     return d.decimalFNZ_128(d.d128_signFlag(q2), 0, mulPow10_128_128(q2.ubdLo64, d.d128_hi49(q2), zQ));
-}
-
-pub fn d128_divideInteger_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
-    if (d.bothFinite(x, y)) {
-        if (d.d128_isNotZER(x) and d.d128_isNotZER(y)) {
-            return divIntFnzFnz_rnd_ctx(x, y, ctxnull);
-        }
-        const resultSign = d.d128_signFlag(x) != d.d128_signFlag(y);
-        if (d.d128_isZER(x) and d.d128_isZER(y)) {
-            return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .DIV_ZERO_BY_ZERO);
-        }
-        if (d.d128_isZER(x)) {
-            return d.d128_zero(resultSign, 0);
-        }
-        return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, resultSign);
-    }
-    if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
-        return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
-    }
-    const resultSign = d.d128_signFlag(x) != d.d128_signFlag(y);
-    verify(d.d128_isINF(x) or d.d128_isINF(y), "");
-    if (d.d128_isINF(x) and d.d128_isINF(y)) {
-        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .DIV_INF_BY_INF);
-    }
-    if (d.d128_isINF(x)) {
-        return d.d128_infinity(resultSign);
-    }
-    return d.d128_zero(resultSign, 0);
-}
-
-pub fn d128_divideInteger(x: D128, y: D128) D128 {
-    return d128_divideInteger_ctxnull(x, y, null);
-}
-pub fn d128_divideInteger_ctx(x: D128, y: D128, ctx: *Context) D128 {
-    return d128_divideInteger_ctxnull(x, y, ctx);
 }
 
 // MARK: - remainder
@@ -326,59 +380,6 @@ fn remainderNearFnzFnz(x: D128, y: D128) D128 {
     }
     return remResult(d.d128_signFlag(x), e, r);
 }
-
-pub fn d128_remainderTrunc_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
-    if (d.bothFinite(x, y)) {
-        if (d.d128_isNotZER(x) and d.d128_isNotZER(y)) {
-            return remainderTruncFnzFnz(x, y);
-        }
-        if (d.d128_isZER(x) and d.d128_isNotZER(y)) {
-            return d.d128_zero(d.d128_signFlag(x), imin(d.d128_qExp(x), d.d128_qExp(y)));
-        }
-        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .DIV_BY_ZERO_IN_REMAINDER_OP);
-    }
-    if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
-        return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
-    }
-    if (d.d128_isINF(x)) {
-        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .INF_NUMERATOR_IN_REMAINDER_OP);
-    }
-    return x;
-}
-
-pub fn d128_remainderTrunc(x: D128, y: D128) D128 {
-    return d128_remainderTrunc_ctxnull(x, y, null);
-}
-pub fn d128_remainderTrunc_ctx(x: D128, y: D128, ctx: *Context) D128 {
-    return d128_remainderTrunc_ctxnull(x, y, ctx);
-}
-
-pub fn d128_remainderNear_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
-    if (d.bothFinite(x, y)) {
-        if (d.d128_isNotZER(x) and d.d128_isNotZER(y)) {
-            return remainderNearFnzFnz(x, y);
-        }
-        if (d.d128_isZER(x) and d.d128_isNotZER(y)) {
-            return d.d128_zero(d.d128_signFlag(x), imin(d.d128_qExp(x), d.d128_qExp(y)));
-        }
-        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .DIV_BY_ZERO_IN_REMAINDER_OP);
-    }
-    if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
-        return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
-    }
-    if (d.d128_isINF(x)) {
-        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .INF_NUMERATOR_IN_REMAINDER_OP);
-    }
-    return x;
-}
-
-pub fn d128_remainderNear(x: D128, y: D128) D128 {
-    return d128_remainderNear_ctxnull(x, y, null);
-}
-pub fn d128_remainderNear_ctx(x: D128, y: D128, ctx: *Context) D128 {
-    return d128_remainderNear_ctxnull(x, y, ctx);
-}
-
 // Divide value/flags coverage — exact, power-of-ten divisor, non-terminating
 // round-to-34, the inf/NaN/divByZero dispatch, and divideInteger / remainderTrunc
 // / remainderNear — is exhaustively reconciled by the shared Rosetta corpus

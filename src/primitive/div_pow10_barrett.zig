@@ -33,6 +33,25 @@ inline fn q256r64(q0: i64, q1: i64, q2: i64, q3: i64, r: i64) Quot256Rem64 {
     return Quot256Rem64.new(q0, q1, q2, q3, r);
 }
 
+/// Computes x / 10^pow10 with the exact remainder. The 2^k factor is peeled off
+/// as a shift (its discarded low bits fold back into the final remainder); the
+/// 5^k factor goes through the Barrett kernel.
+pub fn divPow10_q128r64_128_barrett(xDw0: i64, xDw1: i64, pow10: i64) Quot128Rem64 {
+    const dw0: u64 = @bitCast(xDw0);
+    verify(pow10 >= 1, "");
+    verify(pow10 <= tables.BARRETT_POW10_MAX, "");
+    const loBits = dw0 & ((@as(u64, 1) << @intCast(pow10)) - 1);
+    const xShifted = arith.shr_128_128(xDw0, xDw1, pow10);
+
+    const denom = tables.pow5_64(pow10);
+    const mu = tables.BARRETT_POW5_MU[@intCast(pow10)];
+    const qr = barrett_128_32_mu_q128r64(xShifted.dw0(), xShifted.dw1(), denom, mu);
+
+    const remainder5: u64 = @bitCast(qr.remDw0);
+    const remainder10 = (remainder5 << @intCast(pow10)) + loBits;
+    return Quot128Rem64.new(qr.quotDw0, qr.quotDw1, @bitCast(remainder10));
+}
+
 // Divides a 128-bit dividend by 5^pow5 over 32-bit chunks: three Barrett steps
 // fold the high dword and the two 32-bit halves of the low dword, high to low.
 fn barrett_128_32_mu_q128r64(xDw0: i64, xDw1: i64, denom: i64, mu: i64) Quot128Rem64 {
@@ -55,23 +74,61 @@ fn barrett_128_32_mu_q128r64(xDw0: i64, xDw1: i64, denom: i64, mu: i64) Quot128R
     return Quot128Rem64.new(q0, q1, rA);
 }
 
-/// Computes x / 10^pow10 with the exact remainder. The 2^k factor is peeled off
-/// as a shift (its discarded low bits fold back into the final remainder); the
-/// 5^k factor goes through the Barrett kernel.
-pub fn divPow10_q128r64_128_barrett(xDw0: i64, xDw1: i64, pow10: i64) Quot128Rem64 {
-    const dw0: u64 = @bitCast(xDw0);
-    verify(pow10 >= 1, "");
-    verify(pow10 <= tables.BARRETT_POW10_MAX, "");
-    const loBits = dw0 & ((@as(u64, 1) << @intCast(pow10)) - 1);
-    const xShifted = arith.shr_128_128(xDw0, xDw1, pow10);
+pub fn divPow10_q128res_128_barrett(xDw0: i64, xDw1: i64, pow10: i64) Quot128Residue {
+    verify((pow10 >= 1) and (pow10 <= tables.BARRETT_POW10_MAX), "");
+    const qr = divPow10_q128r64_128_barrett(xDw0, xDw1, pow10);
+    const res = residue.residueFromRemainderPow10_64(qr.remDw0, pow10);
+    return Quot128Residue.new(qr.quotDw0, qr.quotDw1, res);
+}
 
-    const denom = tables.pow5_64(pow10);
-    const mu = tables.BARRETT_POW5_MU[@intCast(pow10)];
-    const qr = barrett_128_32_mu_q128r64(xShifted.dw0(), xShifted.dw1(), denom, mu);
+pub fn divPow10_q256res_256_barrett(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, pow10: i64) Quot256Residue {
+    verify((pow10 >= 1) and (pow10 <= tables.BARRETT_POW10_MAX), "");
+    const qr = divPow10_q256r64_256_barrett(xDw0, xDw1, xDw2, xDw3, pow10);
+    const res = residue.residueFromRemainderPow10_64(qr.remDw0, pow10);
+    return Quot256Residue.new(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3, res);
+}
 
-    const remainder5: u64 = @bitCast(qr.remDw0);
-    const remainder10 = (remainder5 << @intCast(pow10)) + loBits;
-    return Quot128Rem64.new(qr.quotDw0, qr.quotDw1, @bitCast(remainder10));
+/// Computes x / 10^pow10 (256-bit dividend) and the exact remainder: 10^k =
+/// 2^k · 5^k, so divide by 2^k (a shift) then by 5^k (Barrett).
+pub fn divPow10_q256r64_256_barrett(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, pow10: i64) Quot256Rem64 {
+    verify((pow10 >= 1) and (pow10 <= tables.BARRETT_POW10_MAX), "");
+    const loBits = xDw0 & ((@as(i64, 1) << @intCast(pow10)) - 1);
+    const xShifted = u256mod.shr_256_256(xDw0, xDw1, xDw2, xDw3, pow10);
+    const qr = barrett_256_pow5_q256r64(xShifted, pow10);
+    const remainder5 = qr.remDw0;
+    const remainder10 = shl(remainder5, pow10) | loBits;
+    return q256r64(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3, remainder10);
+}
+
+// Computes x / 5^pow5 by Barrett reduction, specialized by pow5 and bit length.
+fn barrett_256_pow5_q256r64(x: U256, pow5: i64) Quot256Rem64 {
+    verify((pow5 >= 1) and (pow5 <= tables.BARRETT_POW10_MAX), "");
+    const denom = tables.pow5_64(pow5);
+    const mu = tables.BARRETT_POW5_MU[@intCast(pow5)];
+    const xBitLen = calc.bitLen_int_256(x.dw0(), x.dw1(), x.dw2(), x.dw3());
+
+    if (xBitLen <= 64) {
+        return barrett_64_64_mu_q256r64(x.dw0(), denom, mu);
+    }
+    if (pow5 <= 4) {
+        // Small powers of 5: 54-bit chunks fit (5^4 = 625 leaves headroom).
+        if (xBitLen <= 118) return barrett_118_54_mu_q256r64(x, denom, mu);
+        if (xBitLen <= 172) return barrett_172_54_mu_q256r64(x, denom, mu);
+        if (xBitLen <= 226) return barrett_226_54_mu_q256r64(x, denom, mu);
+        return barrett_256_54_mu_q256r64(x, denom, mu);
+    }
+    // Larger pow5 (>= 5): shrink to 32-bit chunks.
+    if (xBitLen <= 128) {
+        const lo = arith.fromLoHi_128_64x64(x.dw0(), x.dw1());
+        return barrett_128_32_mu_q256r64(lo, denom, mu);
+    }
+    if (xBitLen <= 192) return barrett_192_32_mu_q256r64(x, denom, mu);
+    return barrett_256_32_mu_q256r64(x, denom, mu);
+}
+
+fn barrett_64_64_mu_q256r64(dw0: i64, denom: i64, mu: i64) Quot256Rem64 {
+    const qr0 = barrettStep(dw0, denom, mu);
+    return q256r64(qr0.quotDw0, 0, 0, 0, qr0.remDw0);
 }
 
 // MARK: - 256-bit Barrett chunk kernels (D20)
@@ -243,64 +300,7 @@ fn barrett_256_54_mu_q256r64(x: U256, denom: i64, mu: i64) Quot256Rem64 {
     return q256r64(q0, q1, q2, q3, rA);
 }
 
-fn barrett_64_64_mu_q256r64(dw0: i64, denom: i64, mu: i64) Quot256Rem64 {
-    const qr0 = barrettStep(dw0, denom, mu);
-    return q256r64(qr0.quotDw0, 0, 0, 0, qr0.remDw0);
-}
-
-// Computes x / 5^pow5 by Barrett reduction, specialized by pow5 and bit length.
-fn barrett_256_pow5_q256r64(x: U256, pow5: i64) Quot256Rem64 {
-    verify((pow5 >= 1) and (pow5 <= tables.BARRETT_POW10_MAX), "");
-    const denom = tables.pow5_64(pow5);
-    const mu = tables.BARRETT_POW5_MU[@intCast(pow5)];
-    const xBitLen = calc.bitLen_int_256(x.dw0(), x.dw1(), x.dw2(), x.dw3());
-
-    if (xBitLen <= 64) {
-        return barrett_64_64_mu_q256r64(x.dw0(), denom, mu);
-    }
-    if (pow5 <= 4) {
-        // Small powers of 5: 54-bit chunks fit (5^4 = 625 leaves headroom).
-        if (xBitLen <= 118) return barrett_118_54_mu_q256r64(x, denom, mu);
-        if (xBitLen <= 172) return barrett_172_54_mu_q256r64(x, denom, mu);
-        if (xBitLen <= 226) return barrett_226_54_mu_q256r64(x, denom, mu);
-        return barrett_256_54_mu_q256r64(x, denom, mu);
-    }
-    // Larger pow5 (>= 5): shrink to 32-bit chunks.
-    if (xBitLen <= 128) {
-        const lo = arith.fromLoHi_128_64x64(x.dw0(), x.dw1());
-        return barrett_128_32_mu_q256r64(lo, denom, mu);
-    }
-    if (xBitLen <= 192) return barrett_192_32_mu_q256r64(x, denom, mu);
-    return barrett_256_32_mu_q256r64(x, denom, mu);
-}
-
-/// Computes x / 10^pow10 (256-bit dividend) and the exact remainder: 10^k =
-/// 2^k · 5^k, so divide by 2^k (a shift) then by 5^k (Barrett).
-pub fn divPow10_q256r64_256_barrett(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, pow10: i64) Quot256Rem64 {
-    verify((pow10 >= 1) and (pow10 <= tables.BARRETT_POW10_MAX), "");
-    const loBits = xDw0 & ((@as(i64, 1) << @intCast(pow10)) - 1);
-    const xShifted = u256mod.shr_256_256(xDw0, xDw1, xDw2, xDw3, pow10);
-    const qr = barrett_256_pow5_q256r64(xShifted, pow10);
-    const remainder5 = qr.remDw0;
-    const remainder10 = shl(remainder5, pow10) | loBits;
-    return q256r64(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3, remainder10);
-}
-
 // MARK: - Residue-classifying entries (D42)
-
-pub fn divPow10_q128res_128_barrett(xDw0: i64, xDw1: i64, pow10: i64) Quot128Residue {
-    verify((pow10 >= 1) and (pow10 <= tables.BARRETT_POW10_MAX), "");
-    const qr = divPow10_q128r64_128_barrett(xDw0, xDw1, pow10);
-    const res = residue.residueFromRemainderPow10_64(qr.remDw0, pow10);
-    return Quot128Residue.new(qr.quotDw0, qr.quotDw1, res);
-}
-
-pub fn divPow10_q256res_256_barrett(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, pow10: i64) Quot256Residue {
-    verify((pow10 >= 1) and (pow10 <= tables.BARRETT_POW10_MAX), "");
-    const qr = divPow10_q256r64_256_barrett(xDw0, xDw1, xDw2, xDw3, pow10);
-    const res = residue.residueFromRemainderPow10_64(qr.remDw0, pow10);
-    return Quot256Residue.new(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3, res);
-}
 
 const expectEqual = std.testing.expectEqual;
 

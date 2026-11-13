@@ -15,6 +15,41 @@ inline fn imin(a: i64, b: i64) i64 {
     return if (a < b) a else b;
 }
 
+pub fn d128_nextUp_ctxnull(x: D128, ctxnull: ?*Context) D128 {
+    return nextUpOrDown_ctxnull(x, true, ctxnull);
+}
+
+pub fn d128_nextDown_ctxnull(x: D128, ctxnull: ?*Context) D128 {
+    return nextUpOrDown_ctxnull(x, false, ctxnull);
+}
+
+fn nextUpOrDown_ctxnull(x: D128, isUp: bool, ctxnull: ?*Context) D128 {
+    const signX = d.d128_signFlag(x);
+    if (d.d128_isFIN(x)) {
+        if (d.d128_isZER(x)) {
+            return finalize.minFiniteMagnitude(!isUp);
+        }
+        if (signX == isUp) {
+            return nextFnzTowardZero(x);
+        }
+        return nextFnzAwayFromZero(x);
+    }
+    if (d.d128_isINF(x)) {
+        if (signX == isUp) {
+            return finalize.maxFiniteMagnitude(signX);
+        }
+        return x;
+    }
+    verify(d.d128_isNAN(x), "");
+    if (d.d128_isQNAN(x)) {
+        return x;
+    }
+    if (ctxnull) |c| {
+        return ctx_mod.ctxSignalSNanOperandFound_ctxnull(c, x);
+    }
+    return ctx_mod.signalSNanOperandFound_quiet(x);
+}
+
 fn nextFnzAwayFromZero(x: D128) D128 {
     verify(d.d128_isFNZ(x), "");
     const signX = d.d128_signFlag(x);
@@ -61,41 +96,6 @@ fn nextFnzTowardZero(x: D128) D128 {
     }
     return d.decimalFNZ_128(signX, qExp, coeff);
 }
-
-fn nextUpOrDown_ctxnull(x: D128, isUp: bool, ctxnull: ?*Context) D128 {
-    const signX = d.d128_signFlag(x);
-    if (d.d128_isFIN(x)) {
-        if (d.d128_isZER(x)) {
-            return finalize.minFiniteMagnitude(!isUp);
-        }
-        if (signX == isUp) {
-            return nextFnzTowardZero(x);
-        }
-        return nextFnzAwayFromZero(x);
-    }
-    if (d.d128_isINF(x)) {
-        if (signX == isUp) {
-            return finalize.maxFiniteMagnitude(signX);
-        }
-        return x;
-    }
-    verify(d.d128_isNAN(x), "");
-    if (d.d128_isQNAN(x)) {
-        return x;
-    }
-    if (ctxnull) |c| {
-        return ctx_mod.ctxSignalSNanOperandFound_ctxnull(c, x);
-    }
-    return ctx_mod.signalSNanOperandFound_quiet(x);
-}
-
-pub fn d128_nextUp_ctxnull(x: D128, ctxnull: ?*Context) D128 {
-    return nextUpOrDown_ctxnull(x, true, ctxnull);
-}
-pub fn d128_nextDown_ctxnull(x: D128, ctxnull: ?*Context) D128 {
-    return nextUpOrDown_ctxnull(x, false, ctxnull);
-}
-
 // MARK: - Tests
 
 // nextUp / nextDown one-ulp stepping, the round-trip, the +0 → smallest

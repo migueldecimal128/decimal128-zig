@@ -29,6 +29,168 @@ const TEN_POW_18_U64: i64 = 1000000000000000000;
 
 // MARK: - Declet codec (Cowlishaw's tables, branchless)
 
+pub fn dpd128Decode(dpdHi: i64, dpdLo: i64) D128 {
+    const bias: i64 = 6176;
+    const w: i64 = 12;
+    const w5: i64 = 17;
+    const t: i64 = 110;
+
+    const sign = ushr(dpdHi, 63) != 0;
+    const combination = ushr(dpdHi, t - 64) & 0x1FFFF;
+    const expContinuation = combination & 0x0FFF;
+
+    var d0: i64 = undefined;
+    var qExp: i64 = undefined;
+    var isNaN = false;
+
+    const top2 = combination >> (w5 - 2);
+    const top4 = combination >> (w5 - 4);
+    const top5 = combination >> (w5 - 5);
+
+    if (top2 != 0x3) {
+        qExp = ((top2 << w) | expContinuation) - bias;
+        d0 = (combination >> w) & 0x7;
+    } else if (top4 != 0xF) {
+        qExp = ((((combination >> (w5 - 4)) & 0x3) << w) | expContinuation) - bias;
+        d0 = 8 + ((combination >> w) & 0x1);
+    } else if (top5 == 0x1E) {
+        return d.d128_infinity(sign);
+    } else {
+        verify(top5 == 0x1F, "");
+        isNaN = true;
+        d0 = 0;
+        qExp = 0;
+    }
+
+    const decletsHi6 = shl(d0, 50) | shl(dpdHi & 0x3FFFFFFFFFFF, 4) | ushr(dpdLo, 60);
+    const decletsLo6 = dpdLo & 0x0FFFFFFFFFFFFFFF; // 60 bits
+
+    const binHi = binFromDecletsUpTo7(decletsHi6);
+    const binLo = binFromDecletsUpTo7(decletsLo6);
+
+    var coeffLo: i64 = undefined;
+    var coeffHi: i64 = undefined;
+    if (binHi == 0) {
+        coeffLo = binLo;
+        coeffHi = 0;
+    } else {
+        const prodHi = arith.mul_128_64x64(binHi, TEN_POW_18_U64);
+        const sum = arith.add_128_128x128(prodHi.dw0(), prodHi.dw1(), binLo, 0);
+        coeffLo = sum.dw0();
+        coeffHi = sum.dw1();
+    }
+
+    if (isNaN) {
+        const isSignaling = ((combination >> (w5 - 6)) & 1) != 0;
+        return d.d128_nan_64x64(sign, isSignaling, coeffLo, coeffHi);
+    }
+    if (arith.isZero_bool_128(coeffLo, coeffHi)) {
+        return d.d128_zero(sign, qExp);
+    }
+    return d.decimalFNZ_64x64(sign, qExp, coeffLo, coeffHi);
+}
+
+pub fn dpd128Encode(dd: D128) U128 {
+    var coeff: U128 = undefined;
+    if (d.d128_isFIN(dd)) {
+        coeff = d.d128_u128(dd);
+    } else if (d.d128_isNAN(dd)) {
+        coeff = d.d128_nanPayload(dd);
+    } else {
+        verify(d.d128_isINF(dd), "");
+        coeff = U128{ .v = 0 };
+    }
+    verify(tables.isLt_pow10_34_bool_128(coeff.dw0(), coeff.dw1()), "");
+
+    const dlen = calc.digitLen_int_128(coeff.dw0(), coeff.dw1());
+    verify(dlen <= 34, "");
+
+    var mostSigBcd4: i64 = 0;
+    var declets5Hi: i64 = 0;
+    var binLo: i64 = undefined;
+
+    if (dlen > 18) {
+        const qr = divRem_q128r64_128x64(coeff.dw0(), coeff.dw1(), TEN_POW_18_U64);
+        binLo = qr.remDw0;
+        verify(qr.quotDw1 == 0, "");
+        var binHi = qr.quotDw0;
+        if (ucmp(binHi, TEN_POW_15_U64) >= 0) {
+            const tq = udiv(binHi, TEN_POW_15_U64);
+            binHi = binHi - (tq * TEN_POW_15_U64);
+            mostSigBcd4 = tq;
+            verify((mostSigBcd4 >= 0) and (mostSigBcd4 <= 9), "");
+        }
+        verify(ucmp(binHi, TEN_POW_15_U64) < 0, "");
+        declets5Hi = declets6FromBin(binHi);
+    } else {
+        verify(coeff.dw1() == 0, "");
+        binLo = coeff.dw0();
+    }
+
+    const declets6Lo = declets6FromBin(binLo);
+    const signCombo = encodeSignAndGCombinationFieldDpd128(dd, mostSigBcd4);
+    const dpdLo = shl(declets5Hi, 60) | declets6Lo;
+    const dpdHi = shl(signCombo, 46) | ushr(declets5Hi, 4);
+    return arith.fromLoHi_128_64x64(dpdLo, dpdHi);
+}
+
+fn encodeSignAndGCombinationFieldDpd128(dd: D128, mostSigBcd4: i64) i64 {
+    const sBit = d.d128_signBit(dd);
+    var gField: i64 = undefined;
+
+    if (d.d128_isFIN(dd)) {
+        verify((mostSigBcd4 >= 0) and (mostSigBcd4 <= 9), "");
+        const biasedQExp = d.d128_qExp(dd) + 6176;
+        const expMSB = (biasedQExp >> 12) & 0x3;
+        const expLSB = biasedQExp & 0x0FFF;
+
+        var gPrefix: i64 = undefined;
+        if (mostSigBcd4 <= 7) {
+            gPrefix = (expMSB << 3) | (mostSigBcd4 & 0x7); // Case A
+        } else {
+            gPrefix = 0x18 | (expMSB << 1) | (mostSigBcd4 & 0x1); // Case B
+        }
+        gField = shl(gPrefix, 12) | expLSB;
+    } else if (d.d128_isINF(dd)) {
+        gField = 0x1E << 12;
+    } else {
+        verify(d.d128_isNAN(dd), "");
+        const isSignaling: i64 = if (d.d128_isSNAN(dd)) 1 else 0;
+        gField = (0x1F << 12) | (isSignaling << 11);
+    }
+    return shl(sBit, 17) | gField;
+}
+
+fn binFromDecletsUpTo7(declets7: i64) i64 {
+    var bin: i64 = 0;
+    var decletsT = declets7;
+    var multiplier: i64 = 1;
+    while (decletsT != 0) {
+        const declet = decletsT & 0x3FF;
+        const bin1 = dpdDecodeDeclet(declet);
+        bin = bin + (bin1 * multiplier);
+        multiplier = multiplier * 1000;
+        decletsT = ushr(decletsT, 10);
+    }
+    return bin;
+}
+
+fn declets6FromBin(bin: i64) i64 {
+    verify(ucmp(bin, EIGHTEEN_NINES) <= 0, "");
+    var t = bin;
+    var declets6: i64 = 0;
+    var shift: i64 = 0;
+    while (t != 0) {
+        const q = ushr(umulHi(t, 0x020C49BA5E353F7D), 3); // t / 1000
+        const r = t - (q * 1000);
+        const declet = dpdEncodeDeclet(r);
+        declets6 |= shl(declet, shift);
+        shift += 10;
+        t = q;
+    }
+    return declets6;
+}
+
 pub fn dpdDecodeDeclet(declet: i64) i64 {
     verify(ucmp(declet, 1023) <= 0, "");
     if (declet == 0) return 0;
@@ -114,174 +276,6 @@ pub fn dpdEncodeDeclet(n: i64) i64 {
     const y = m;
 
     return (p << 9) | (q << 8) | (r << 7) | (s << 6) | (t << 5) | (u << 4) | (v << 3) | (w << 2) | (x << 1) | y;
-}
-
-// MARK: - Declet packing helpers
-
-fn binFromDecletsUpTo7(declets7: i64) i64 {
-    var bin: i64 = 0;
-    var decletsT = declets7;
-    var multiplier: i64 = 1;
-    while (decletsT != 0) {
-        const declet = decletsT & 0x3FF;
-        const bin1 = dpdDecodeDeclet(declet);
-        bin = bin + (bin1 * multiplier);
-        multiplier = multiplier * 1000;
-        decletsT = ushr(decletsT, 10);
-    }
-    return bin;
-}
-
-fn declets6FromBin(bin: i64) i64 {
-    verify(ucmp(bin, EIGHTEEN_NINES) <= 0, "");
-    var t = bin;
-    var declets6: i64 = 0;
-    var shift: i64 = 0;
-    while (t != 0) {
-        const q = ushr(umulHi(t, 0x020C49BA5E353F7D), 3); // t / 1000
-        const r = t - (q * 1000);
-        const declet = dpdEncodeDeclet(r);
-        declets6 |= shl(declet, shift);
-        shift += 10;
-        t = q;
-    }
-    return declets6;
-}
-
-// MARK: - Decode
-
-pub fn dpd128Decode(dpdHi: i64, dpdLo: i64) D128 {
-    const bias: i64 = 6176;
-    const w: i64 = 12;
-    const w5: i64 = 17;
-    const t: i64 = 110;
-
-    const sign = ushr(dpdHi, 63) != 0;
-    const combination = ushr(dpdHi, t - 64) & 0x1FFFF;
-    const expContinuation = combination & 0x0FFF;
-
-    var d0: i64 = undefined;
-    var qExp: i64 = undefined;
-    var isNaN = false;
-
-    const top2 = combination >> (w5 - 2);
-    const top4 = combination >> (w5 - 4);
-    const top5 = combination >> (w5 - 5);
-
-    if (top2 != 0x3) {
-        qExp = ((top2 << w) | expContinuation) - bias;
-        d0 = (combination >> w) & 0x7;
-    } else if (top4 != 0xF) {
-        qExp = ((((combination >> (w5 - 4)) & 0x3) << w) | expContinuation) - bias;
-        d0 = 8 + ((combination >> w) & 0x1);
-    } else if (top5 == 0x1E) {
-        return d.d128_infinity(sign);
-    } else {
-        verify(top5 == 0x1F, "");
-        isNaN = true;
-        d0 = 0;
-        qExp = 0;
-    }
-
-    const decletsHi6 = shl(d0, 50) | shl(dpdHi & 0x3FFFFFFFFFFF, 4) | ushr(dpdLo, 60);
-    const decletsLo6 = dpdLo & 0x0FFFFFFFFFFFFFFF; // 60 bits
-
-    const binHi = binFromDecletsUpTo7(decletsHi6);
-    const binLo = binFromDecletsUpTo7(decletsLo6);
-
-    var coeffLo: i64 = undefined;
-    var coeffHi: i64 = undefined;
-    if (binHi == 0) {
-        coeffLo = binLo;
-        coeffHi = 0;
-    } else {
-        const prodHi = arith.mul_128_64x64(binHi, TEN_POW_18_U64);
-        const sum = arith.add_128_128x128(prodHi.dw0(), prodHi.dw1(), binLo, 0);
-        coeffLo = sum.dw0();
-        coeffHi = sum.dw1();
-    }
-
-    if (isNaN) {
-        const isSignaling = ((combination >> (w5 - 6)) & 1) != 0;
-        return d.d128_nan_64x64(sign, isSignaling, coeffLo, coeffHi);
-    }
-    if (arith.isZero_bool_128(coeffLo, coeffHi)) {
-        return d.d128_zero(sign, qExp);
-    }
-    return d.decimalFNZ_64x64(sign, qExp, coeffLo, coeffHi);
-}
-
-// MARK: - Encode
-
-fn encodeSignAndGCombinationFieldDpd128(dd: D128, mostSigBcd4: i64) i64 {
-    const sBit = d.d128_signBit(dd);
-    var gField: i64 = undefined;
-
-    if (d.d128_isFIN(dd)) {
-        verify((mostSigBcd4 >= 0) and (mostSigBcd4 <= 9), "");
-        const biasedQExp = d.d128_qExp(dd) + 6176;
-        const expMSB = (biasedQExp >> 12) & 0x3;
-        const expLSB = biasedQExp & 0x0FFF;
-
-        var gPrefix: i64 = undefined;
-        if (mostSigBcd4 <= 7) {
-            gPrefix = (expMSB << 3) | (mostSigBcd4 & 0x7); // Case A
-        } else {
-            gPrefix = 0x18 | (expMSB << 1) | (mostSigBcd4 & 0x1); // Case B
-        }
-        gField = shl(gPrefix, 12) | expLSB;
-    } else if (d.d128_isINF(dd)) {
-        gField = 0x1E << 12;
-    } else {
-        verify(d.d128_isNAN(dd), "");
-        const isSignaling: i64 = if (d.d128_isSNAN(dd)) 1 else 0;
-        gField = (0x1F << 12) | (isSignaling << 11);
-    }
-    return shl(sBit, 17) | gField;
-}
-
-pub fn dpd128Encode(dd: D128) U128 {
-    var coeff: U128 = undefined;
-    if (d.d128_isFIN(dd)) {
-        coeff = d.d128_u128(dd);
-    } else if (d.d128_isNAN(dd)) {
-        coeff = d.d128_nanPayload(dd);
-    } else {
-        verify(d.d128_isINF(dd), "");
-        coeff = U128{ .v = 0 };
-    }
-    verify(tables.isLt_pow10_34_bool_128(coeff.dw0(), coeff.dw1()), "");
-
-    const dlen = calc.digitLen_int_128(coeff.dw0(), coeff.dw1());
-    verify(dlen <= 34, "");
-
-    var mostSigBcd4: i64 = 0;
-    var declets5Hi: i64 = 0;
-    var binLo: i64 = undefined;
-
-    if (dlen > 18) {
-        const qr = divRem_q128r64_128x64(coeff.dw0(), coeff.dw1(), TEN_POW_18_U64);
-        binLo = qr.remDw0;
-        verify(qr.quotDw1 == 0, "");
-        var binHi = qr.quotDw0;
-        if (ucmp(binHi, TEN_POW_15_U64) >= 0) {
-            const tq = udiv(binHi, TEN_POW_15_U64);
-            binHi = binHi - (tq * TEN_POW_15_U64);
-            mostSigBcd4 = tq;
-            verify((mostSigBcd4 >= 0) and (mostSigBcd4 <= 9), "");
-        }
-        verify(ucmp(binHi, TEN_POW_15_U64) < 0, "");
-        declets5Hi = declets6FromBin(binHi);
-    } else {
-        verify(coeff.dw1() == 0, "");
-        binLo = coeff.dw0();
-    }
-
-    const declets6Lo = declets6FromBin(binLo);
-    const signCombo = encodeSignAndGCombinationFieldDpd128(dd, mostSigBcd4);
-    const dpdLo = shl(declets5Hi, 60) | declets6Lo;
-    const dpdHi = shl(signCombo, 46) | ushr(declets5Hi, 4);
-    return arith.fromLoHi_128_64x64(dpdLo, dpdHi);
 }
 
 // MARK: - D128 convenience surface

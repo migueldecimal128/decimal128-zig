@@ -50,6 +50,25 @@ fn copyLiteral(ascii: []u8, s: []const u8) i64 {
     return @intCast(s.len);
 }
 
+/// Render x in the given style into out (NUL-terminated; out must hold >= 64
+/// bytes). Returns the string length.
+pub fn d128_format(x: D128, formatStyle: i64, out: []u8) i64 {
+    var ascii: [64]u8 = undefined;
+    ascii[0] = ac.ascii_minus;
+    var len: i64 = undefined;
+    if (d.d128_isFIN(x)) {
+        len = toFiniteString(d.d128_signFlag(x), d.d128_qExp(x), d.d128_u128(x), formatStyle, &ascii);
+    } else {
+        len = toNonFiniteString(x, &ascii);
+    }
+    var i: usize = 0;
+    while (i < @as(usize, @intCast(len))) : (i += 1) {
+        out[i] = ascii[i];
+    }
+    out[@intCast(len)] = 0;
+    return len;
+}
+
 fn toNonFiniteString(x: D128, ascii: []u8) i64 {
     const signBit = d.d128_signBit(x);
     if (d.d128_isINF(x)) {
@@ -77,6 +96,26 @@ fn toNonFiniteString(x: D128, ascii: []u8) i64 {
     const totalLen = i + digitLen;
     ipp.u128ToASCII(digitLen, nanPayload, ascii, i);
     return totalLen;
+}
+
+fn toFiniteString(sign: bool, qExp: i64, u128v: U128, formatStyle: i64, ascii: []u8) i64 {
+    const digitLen = calc.digitLen_int_128(u128v.dw0(), u128v.dw1());
+    const eExp = qExp + digitLen + adjExp(digitLen);
+    if (formatStyle == FORMAT_COEFFICIENT_QEXP) {
+        return toCoefficientQExpString(sign, qExp, u128v, digitLen, ascii);
+    }
+    if (formatStyle != FORMAT_EXPONENTIAL) {
+        if (qExp == 0) {
+            return toIntegerString(sign, u128v, ascii);
+        }
+        if ((qExp < 0) and (eExp >= MIN_PLAIN_EXPONENT)) {
+            return toDecimalPointString(sign, qExp, u128v, digitLen, ascii);
+        }
+        if (formatStyle == FORMAT_ENGINEERING) {
+            return toEngineeringString(sign, qExp, eExp, u128v, digitLen, ascii);
+        }
+    }
+    return toExponentialString(sign, qExp, eExp, u128v, digitLen, ascii);
 }
 
 fn toIntegerString(sign: bool, u128v: U128, ascii: []u8) i64 {
@@ -223,45 +262,6 @@ fn toCoefficientQExpString(sign: bool, qExp: i64, u128v: U128, digitLen: i64, as
     i += expDigitLen;
     verify(i == totalLen, "");
     return totalLen;
-}
-
-fn toFiniteString(sign: bool, qExp: i64, u128v: U128, formatStyle: i64, ascii: []u8) i64 {
-    const digitLen = calc.digitLen_int_128(u128v.dw0(), u128v.dw1());
-    const eExp = qExp + digitLen + adjExp(digitLen);
-    if (formatStyle == FORMAT_COEFFICIENT_QEXP) {
-        return toCoefficientQExpString(sign, qExp, u128v, digitLen, ascii);
-    }
-    if (formatStyle != FORMAT_EXPONENTIAL) {
-        if (qExp == 0) {
-            return toIntegerString(sign, u128v, ascii);
-        }
-        if ((qExp < 0) and (eExp >= MIN_PLAIN_EXPONENT)) {
-            return toDecimalPointString(sign, qExp, u128v, digitLen, ascii);
-        }
-        if (formatStyle == FORMAT_ENGINEERING) {
-            return toEngineeringString(sign, qExp, eExp, u128v, digitLen, ascii);
-        }
-    }
-    return toExponentialString(sign, qExp, eExp, u128v, digitLen, ascii);
-}
-
-/// Render x in the given style into out (NUL-terminated; out must hold >= 64
-/// bytes). Returns the string length.
-pub fn d128_format(x: D128, formatStyle: i64, out: []u8) i64 {
-    var ascii: [64]u8 = undefined;
-    ascii[0] = ac.ascii_minus;
-    var len: i64 = undefined;
-    if (d.d128_isFIN(x)) {
-        len = toFiniteString(d.d128_signFlag(x), d.d128_qExp(x), d.d128_u128(x), formatStyle, &ascii);
-    } else {
-        len = toNonFiniteString(x, &ascii);
-    }
-    var i: usize = 0;
-    while (i < @as(usize, @intCast(len))) : (i += 1) {
-        out[i] = ascii[i];
-    }
-    out[@intCast(len)] = 0;
-    return len;
 }
 
 // MARK: - Tests

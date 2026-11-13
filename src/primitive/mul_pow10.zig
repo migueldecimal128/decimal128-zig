@@ -13,16 +13,6 @@ const verify = @import("../verify.zig").verify;
 const demand = @import("../verify.zig").demand;
 const impossible = @import("../verify.zig").impossible;
 
-/// Returns x · 10^pow10 + addend. Platform-local helper (§3.4); sole consumer is
-/// the U256 decimal-text parse. Preconditions: pow10 in [0, 19], result fits 77
-/// digits — so the whole thing is one native u256 multiply-add.
-pub fn fusedMulPow10Add_256_256x64(x: U256, pow10: i64, addend: u64) U256 {
-    demand((pow10 >= 0) and (pow10 <= 19), "fusedMulPow10Add: pow10 outside [0, 19]");
-    demand(digitLen_int_256(x.dw0(), x.dw1(), x.dw2(), x.dw3()) + pow10 <= 77, "overflows 77 digits");
-    const y: u256 = @as(u256, @as(u64, @bitCast(tables.pow10_128_dw0(pow10)))); // 10^pow10 < 2^64
-    return U256{ .v = x.v *% y +% @as(u256, addend) };
-}
-
 /// Returns the low 128 bits of x · 10^pow10 (wrapping).
 pub fn mulPow10_128_128(xDw0: i64, xDw1: i64, pow10: i64) U128 {
     return arith.mul_128_128x128(xDw0, xDw1, tables.pow10_128_dw0(pow10), tables.pow10_128_dw1(pow10));
@@ -73,6 +63,16 @@ pub fn mulPow10_256_256(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, pow10: i64) 
         return u256mul.mul_256_256x256(xDw0, xDw1, xDw2, xDw3, tables.pow10_256_dw0(b), tables.pow10_256_dw1(b), tables.pow10_256_dw2(b), tables.pow10_256_dw3(b));
     }
     impossible("mulPow10: pow10 exceeds maximum of 77");
+}
+
+/// Returns x · 10^pow10 + addend. Platform-local helper (§3.4); sole consumer is
+/// the U256 decimal-text parse. Preconditions: pow10 in [0, 19], result fits 77
+/// digits — so the whole thing is one native u256 multiply-add.
+pub fn fusedMulPow10Add_256_256x64(x: U256, pow10: i64, addend: u64) U256 {
+    demand((pow10 >= 0) and (pow10 <= 19), "fusedMulPow10Add: pow10 outside [0, 19]");
+    demand(digitLen_int_256(x.dw0(), x.dw1(), x.dw2(), x.dw3()) + pow10 <= 77, "overflows 77 digits");
+    const y: u256 = @as(u256, @as(u64, @bitCast(tables.pow10_128_dw0(pow10)))); // 10^pow10 < 2^64
+    return U256{ .v = x.v *% y +% @as(u256, addend) };
 }
 
 const expectEqual = std.testing.expectEqual;

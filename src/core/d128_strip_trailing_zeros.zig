@@ -13,6 +13,14 @@ inline fn imin(a: i64, b: i64) i64 {
     return if (a < b) a else b;
 }
 
+pub fn d128_stripTrailingZeros(x: D128, maxToStrip: i64) D128 {
+    return stripTrailingZerosImpl(x, maxToStrip, null);
+}
+
+pub fn d128_stripTrailingZeros_ctx(x: D128, maxToStrip: i64, ctx: *Context) D128 {
+    return stripTrailingZerosImpl(x, maxToStrip, ctx);
+}
+
 fn stripTrailingZerosImpl(x: D128, maxToStrip: i64, ctxnull: ?*Context) D128 {
     _ = ctxnull;
     if (d.d128_isNAN(x)) {
@@ -37,14 +45,6 @@ fn stripTrailingZerosImpl(x: D128, maxToStrip: i64, ctxnull: ?*Context) D128 {
         return x;
     }
     return d.decimalFNZ_64x64(d.d128_signFlag(x), xQ + ss.stripCount, ss.strippedDw0, ss.strippedDw1);
-}
-
-pub fn d128_stripTrailingZeros(x: D128, maxToStrip: i64) D128 {
-    return stripTrailingZerosImpl(x, maxToStrip, null);
-}
-
-pub fn d128_stripTrailingZeros_ctx(x: D128, maxToStrip: i64, ctx: *Context) D128 {
-    return stripTrailingZerosImpl(x, maxToStrip, ctx);
 }
 
 const expect = std.testing.expect;

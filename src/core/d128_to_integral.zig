@@ -30,46 +30,6 @@ inline fn shl1(v: i64) i64 {
 
 // MARK: - roundToIntegral core
 
-pub fn roundToIntegral128_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context, suppressInexact: bool) D128 {
-    if (d.d128_isNAN(x)) {
-        return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
-    }
-    if (!d.d128_isFIN(x) or d.d128_qExp(x) >= 0) {
-        return x;
-    }
-    const xSign = d.d128_signFlag(x);
-    if (d.d128_isZER(x)) {
-        return d.d128_zero(xSign, 0);
-    }
-
-    const xDigitLen = d.d128_digitLen(x);
-    const fracDigitLen = -d.d128_qExp(x);
-
-    // Case A: |x| < 1 → zero or ±1.
-    if (fracDigitLen >= xDigitLen) {
-        var res: Residue = undefined;
-        if (fracDigitLen > xDigitLen) {
-            res = residue.RESIDUE_LT_HALF;
-        } else {
-            const xU128 = d.d128_u128(x);
-            res = residue.residueFromDecadeWithDigitLen_128(xU128.dw0(), xU128.dw1(), xDigitLen);
-            verify(res != residue.RESIDUE_EXACT, "");
-        }
-        const roundUp = needsRoundUp(rounding, xSign, false, res);
-        const z = if (roundUp) d.decimalFNZ_64x64(xSign, 0, 1, 0) else d.d128_zero(xSign, 0);
-        if (!suppressInexact) {
-            if (ctxnull) |c| return ctx_mod.ctxSignalInexact_ctxnull(c, z);
-        }
-        return z;
-    }
-
-    // Case B: mixed integral + fractional.
-    const qr = div_pow10.div_128_pow10_q128res(d.d128_u128(x), fracDigitLen);
-    const coeff = arith.fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
-    const ctxForFinalize: ?*Context = if (suppressInexact) null else ctxnull;
-    return finalize.finalize_128_ctxnull(xSign, 0, coeff, qr.residue, rounding, ctxForFinalize);
-}
-
 pub fn d128_roundToIntegral(x: D128) D128 {
     return roundToIntegral128_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null, true);
 }
@@ -129,7 +89,78 @@ pub fn d128_roundToIntegralSignalInexact(x: D128, ctx: *Context) D128 {
     return roundToIntegral128_ctxnull(x, ctx.round, ctx, false);
 }
 
+pub fn roundToIntegral128_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context, suppressInexact: bool) D128 {
+    if (d.d128_isNAN(x)) {
+        return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
+    }
+    if (!d.d128_isFIN(x) or d.d128_qExp(x) >= 0) {
+        return x;
+    }
+    const xSign = d.d128_signFlag(x);
+    if (d.d128_isZER(x)) {
+        return d.d128_zero(xSign, 0);
+    }
+
+    const xDigitLen = d.d128_digitLen(x);
+    const fracDigitLen = -d.d128_qExp(x);
+
+    // Case A: |x| < 1 → zero or ±1.
+    if (fracDigitLen >= xDigitLen) {
+        var res: Residue = undefined;
+        if (fracDigitLen > xDigitLen) {
+            res = residue.RESIDUE_LT_HALF;
+        } else {
+            const xU128 = d.d128_u128(x);
+            res = residue.residueFromDecadeWithDigitLen_128(xU128.dw0(), xU128.dw1(), xDigitLen);
+            verify(res != residue.RESIDUE_EXACT, "");
+        }
+        const roundUp = needsRoundUp(rounding, xSign, false, res);
+        const z = if (roundUp) d.decimalFNZ_64x64(xSign, 0, 1, 0) else d.d128_zero(xSign, 0);
+        if (!suppressInexact) {
+            if (ctxnull) |c| return ctx_mod.ctxSignalInexact_ctxnull(c, z);
+        }
+        return z;
+    }
+
+    // Case B: mixed integral + fractional.
+    const qr = div_pow10.div_128_pow10_q128res(d.d128_u128(x), fracDigitLen);
+    const coeff = arith.fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
+    const ctxForFinalize: ?*Context = if (suppressInexact) null else ctxnull;
+    return finalize.finalize_128_ctxnull(xSign, 0, coeff, qr.residue, rounding, ctxForFinalize);
+}
+
 // MARK: - convertToInteger64 core
+
+pub fn d128_toInt64TiesToEven_ctxnull(x: D128, c: ?*Context) i64 {
+    return d128ConvertToInt64_ctxnull(x, Round.ROUND_TIES_TO_EVEN, true, c);
+}
+pub fn d128_toInt64TiesToAway_ctxnull(x: D128, c: ?*Context) i64 {
+    return d128ConvertToInt64_ctxnull(x, Round.ROUND_TIES_TO_AWAY, true, c);
+}
+pub fn d128_toInt64TowardZero_ctxnull(x: D128, c: ?*Context) i64 {
+    return d128ConvertToInt64_ctxnull(x, Round.ROUND_TOWARD_ZERO, true, c);
+}
+pub fn d128_toInt64TowardPositive_ctxnull(x: D128, c: ?*Context) i64 {
+    return d128ConvertToInt64_ctxnull(x, Round.ROUND_TOWARD_POSITIVE, true, c);
+}
+pub fn d128_toInt64TowardNegative_ctxnull(x: D128, c: ?*Context) i64 {
+    return d128ConvertToInt64_ctxnull(x, Round.ROUND_TOWARD_NEGATIVE, true, c);
+}
+pub fn d128_toInt64TiesToEvenSignalInexact_ctxnull(x: D128, c: ?*Context) i64 {
+    return d128ConvertToInt64_ctxnull(x, Round.ROUND_TIES_TO_EVEN, false, c);
+}
+pub fn d128_toInt64TiesToAwaySignalInexact_ctxnull(x: D128, c: ?*Context) i64 {
+    return d128ConvertToInt64_ctxnull(x, Round.ROUND_TIES_TO_AWAY, false, c);
+}
+pub fn d128_toInt64TowardZeroSignalInexact_ctxnull(x: D128, c: ?*Context) i64 {
+    return d128ConvertToInt64_ctxnull(x, Round.ROUND_TOWARD_ZERO, false, c);
+}
+pub fn d128_toInt64TowardPositiveSignalInexact_ctxnull(x: D128, c: ?*Context) i64 {
+    return d128ConvertToInt64_ctxnull(x, Round.ROUND_TOWARD_POSITIVE, false, c);
+}
+pub fn d128_toInt64TowardNegativeSignalInexact_ctxnull(x: D128, c: ?*Context) i64 {
+    return d128ConvertToInt64_ctxnull(x, Round.ROUND_TOWARD_NEGATIVE, false, c);
+}
 
 pub fn d128ConvertToInt64_ctxnull(x: D128, rounding: Round, suppressInexact: bool, ctxnull: ?*Context) i64 {
     if (d.d128_isFIN(x)) {
@@ -206,35 +237,18 @@ pub fn d128ConvertToInt64_ctxnull(x: D128, rounding: Round, suppressInexact: boo
     return INT64_MIN;
 }
 
-pub fn d128_toInt64TiesToEven_ctxnull(x: D128, c: ?*Context) i64 {
-    return d128ConvertToInt64_ctxnull(x, Round.ROUND_TIES_TO_EVEN, true, c);
+pub fn d128_fitsInt64(x: D128) bool {
+    if (!d.d128_isFinite(x)) return false;
+    const lo = d.d128_fromInt64(INT64_MIN);
+    const hi = d.d128_fromInt64(INT64_MAX);
+    return compare.d128_isLessEqual(lo, x) and compare.d128_isLessEqual(x, hi);
 }
-pub fn d128_toInt64TiesToAway_ctxnull(x: D128, c: ?*Context) i64 {
-    return d128ConvertToInt64_ctxnull(x, Round.ROUND_TIES_TO_AWAY, true, c);
-}
-pub fn d128_toInt64TowardZero_ctxnull(x: D128, c: ?*Context) i64 {
-    return d128ConvertToInt64_ctxnull(x, Round.ROUND_TOWARD_ZERO, true, c);
-}
-pub fn d128_toInt64TowardPositive_ctxnull(x: D128, c: ?*Context) i64 {
-    return d128ConvertToInt64_ctxnull(x, Round.ROUND_TOWARD_POSITIVE, true, c);
-}
-pub fn d128_toInt64TowardNegative_ctxnull(x: D128, c: ?*Context) i64 {
-    return d128ConvertToInt64_ctxnull(x, Round.ROUND_TOWARD_NEGATIVE, true, c);
-}
-pub fn d128_toInt64TiesToEvenSignalInexact_ctxnull(x: D128, c: ?*Context) i64 {
-    return d128ConvertToInt64_ctxnull(x, Round.ROUND_TIES_TO_EVEN, false, c);
-}
-pub fn d128_toInt64TiesToAwaySignalInexact_ctxnull(x: D128, c: ?*Context) i64 {
-    return d128ConvertToInt64_ctxnull(x, Round.ROUND_TIES_TO_AWAY, false, c);
-}
-pub fn d128_toInt64TowardZeroSignalInexact_ctxnull(x: D128, c: ?*Context) i64 {
-    return d128ConvertToInt64_ctxnull(x, Round.ROUND_TOWARD_ZERO, false, c);
-}
-pub fn d128_toInt64TowardPositiveSignalInexact_ctxnull(x: D128, c: ?*Context) i64 {
-    return d128ConvertToInt64_ctxnull(x, Round.ROUND_TOWARD_POSITIVE, false, c);
-}
-pub fn d128_toInt64TowardNegativeSignalInexact_ctxnull(x: D128, c: ?*Context) i64 {
-    return d128ConvertToInt64_ctxnull(x, Round.ROUND_TOWARD_NEGATIVE, false, c);
+
+pub fn d128_fitsUInt64(x: D128) bool {
+    if (!d.d128_isFinite(x)) return false;
+    const nonNegative = d.d128_isZER(x) or !d.d128_isNegative(x);
+    const hi = d.d128_fromUInt64(UINT64_MAX);
+    return nonNegative and compare.d128_isLessEqual(x, hi);
 }
 
 // MARK: - Convert to UInt64 (all five directions, quiet + signalInexact)
@@ -322,22 +336,6 @@ pub fn d128_toUInt64TowardPositiveSignalInexact_ctxnull(x: D128, c: ?*Context) u
 }
 pub fn d128_toUInt64TowardNegativeSignalInexact_ctxnull(x: D128, c: ?*Context) u64 {
     return d128ConvertToUInt64_ctxnull(x, Round.ROUND_TOWARD_NEGATIVE, false, c);
-}
-
-// MARK: - Range predicates
-
-pub fn d128_fitsInt64(x: D128) bool {
-    if (!d.d128_isFinite(x)) return false;
-    const lo = d.d128_fromInt64(INT64_MIN);
-    const hi = d.d128_fromInt64(INT64_MAX);
-    return compare.d128_isLessEqual(lo, x) and compare.d128_isLessEqual(x, hi);
-}
-
-pub fn d128_fitsUInt64(x: D128) bool {
-    if (!d.d128_isFinite(x)) return false;
-    const nonNegative = d.d128_isZER(x) or !d.d128_isNegative(x);
-    const hi = d.d128_fromUInt64(UINT64_MAX);
-    return nonNegative and compare.d128_isLessEqual(x, hi);
 }
 
 // MARK: - Tests
