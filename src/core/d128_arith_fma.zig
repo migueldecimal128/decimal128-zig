@@ -44,14 +44,14 @@ pub fn d128_fma_rnd_ctxnull(x: D128, y: D128, av: D128, rounding: Round, ctxnull
     return fmaSlow_rnd_ctxnull(x, y, av, prod, rounding, ctxnull);
 }
 
-pub fn d128_fma_tte(x: D128, y: D128, av: D128) D128 {
-    return d128_fma_rnd_ctxnull(x, y, av, Round.ROUND_TIES_TO_EVEN, null);
+pub fn d128_fma_tte(x: D128, y: D128, a: D128) D128 {
+    return d128_fma_rnd_ctxnull(x, y, a, Round.ROUND_TIES_TO_EVEN, null);
 }
-pub fn d128_fma_rnd(x: D128, y: D128, av: D128, rnd: Round) D128 {
-    return d128_fma_rnd_ctxnull(x, y, av, rnd, null);
+pub fn d128_fma_rnd(x: D128, y: D128, a: D128, rnd: Round) D128 {
+    return d128_fma_rnd_ctxnull(x, y, a, rnd, null);
 }
-pub fn d128_fma_ctx(x: D128, y: D128, av: D128, ctx: *Context) D128 {
-    return d128_fma_rnd_ctxnull(x, y, av, ctx.round, ctx);
+pub fn d128_fma_ctx(x: D128, y: D128, a: D128, ctx: *Context) D128 {
+    return d128_fma_rnd_ctxnull(x, y, a, ctx.round, ctx);
 }
 
 fn fmaSlow_rnd_ctxnull(x: D128, y: D128, av: D128, prod: U256, rounding: Round, ctxnull: ?*Context) D128 {
@@ -94,14 +94,14 @@ fn fmaSlow_rnd_ctxnull(x: D128, y: D128, av: D128, prod: U256, rounding: Round, 
     return addWideAndFinalize_rnd_ctxnull(prodSign, prodQ, prod, d.d128_signFlag(av), d.d128_qExp(av), aCoeff, zeroSign, rounding, ctxnull);
 }
 
-fn fmaNanOperand_ctxnull(x: D128, y: D128, av: D128, ctxnull: ?*Context) D128 {
-    const hasSNAN = d.d128_isSNAN(x) or d.d128_isSNAN(y) or d.d128_isSNAN(av);
+fn fmaNanOperand_ctxnull(x: D128, y: D128, a: D128, ctxnull: ?*Context) D128 {
+    const hasSNAN = d.d128_isSNAN(x) or d.d128_isSNAN(y) or d.d128_isSNAN(a);
 
     var pickedNaN: D128 = undefined;
     if (hasSNAN) {
-        pickedNaN = if (d.d128_isSNAN(x)) x else if (d.d128_isSNAN(y)) y else av;
+        pickedNaN = if (d.d128_isSNAN(x)) x else if (d.d128_isSNAN(y)) y else a;
     } else {
-        pickedNaN = if (d.d128_isNAN(x)) x else if (d.d128_isNAN(y)) y else av;
+        pickedNaN = if (d.d128_isNAN(x)) x else if (d.d128_isNAN(y)) y else a;
     }
 
     const quieted = d.d128_quieted(pickedNaN);
@@ -109,7 +109,7 @@ fn fmaNanOperand_ctxnull(x: D128, y: D128, av: D128, ctxnull: ?*Context) D128 {
     if (hasSNAN) {
         return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .SNAN_OPERAND, quieted);
     }
-    const aIsTheOnlyNaN = !d.d128_isNAN(x) and !d.d128_isNAN(y) and d.d128_isNAN(av);
+    const aIsTheOnlyNaN = !d.d128_isNAN(x) and !d.d128_isNAN(y) and d.d128_isNAN(a);
     if (aIsTheOnlyNaN) {
         if ((d.d128_isZER(x) and d.d128_isINF(y)) or (d.d128_isINF(x) and d.d128_isZER(y))) {
             return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .MUL_ZERO_BY_INFINITY, quieted);
@@ -118,23 +118,23 @@ fn fmaNanOperand_ctxnull(x: D128, y: D128, av: D128, ctxnull: ?*Context) D128 {
     return quieted;
 }
 
-fn fmaZeroProd_ctxnull(x: D128, y: D128, av: D128, rounding: Round, ctxnull: ?*Context) D128 {
+fn fmaZeroProd_ctxnull(x: D128, y: D128, a: D128, rounding: Round, ctxnull: ?*Context) D128 {
     _ = ctxnull;
     const prodSign = d.d128_signFlag(x) != d.d128_signFlag(y);
     const prodQ = d.d128_qExp(x) + d.d128_qExp(y);
 
-    if (d.d128_isZER(av)) {
-        const fmaSign = if (prodSign == d.d128_signFlag(av)) prodSign else isTowardNeg(rounding);
-        return d.d128_zero(fmaSign, imin(prodQ, d.d128_qExp(av)));
+    if (d.d128_isZER(a)) {
+        const fmaSign = if (prodSign == d.d128_signFlag(a)) prodSign else isTowardNeg(rounding);
+        return d.d128_zero(fmaSign, imin(prodQ, d.d128_qExp(a)));
     }
-    if (prodQ < d.d128_qExp(av)) {
-        return add.preferMinimumQExp_exact(av, prodQ);
+    if (prodQ < d.d128_qExp(a)) {
+        return add.preferMinimumQExp_exact(a, prodQ);
     }
-    return av;
+    return a;
 }
 
-fn fmaInfProdCtx(infSign: bool, av: D128) D128 {
-    verify(!d.d128_isNAN(av) and d.d128_isFIN(av), "");
+fn fmaInfProdCtx(infSign: bool, a: D128) D128 {
+    verify(!d.d128_isNAN(a) and d.d128_isFIN(a), "");
     return d.d128_infinity(infSign);
 }
 

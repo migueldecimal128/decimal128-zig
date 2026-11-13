@@ -45,20 +45,20 @@ pub fn finalize_128_ctxnull(sign: bool, qExpIn: i64, coeffIn: U128, residueIn: R
     return finalize_128_nonTrivial_ctxnull(sign, qExpIn, coeffIn, residueIn, rounding, ctxnull);
 }
 
-pub fn finalizeAddSubFnz_128_ctxnull(sign: bool, qExpIn: i64, coeff: U128, residueIn: Residue, rounding: Round, ctxnull: ?*Context) D128 {
+pub fn finalizeAddSubFnz_128_ctxnull(sign: bool, qExpIn: i64, coeffIn: U128, residueIn: Residue, rounding: Round, ctxnull: ?*Context) D128 {
     // Contract: qExp >= -6176 and coeff < 10^35. coeff may be zero (cancellation).
     verify(qExpIn >= -6176, "");
-    verify(tables.cmp_int_128x128_pow10(coeff.dw0(), coeff.dw1(), 35) < 0, "");
-    if (arith.isZero_bool_128(coeff.dw0(), coeff.dw1())) {
+    verify(tables.cmp_int_128x128_pow10(coeffIn.dw0(), coeffIn.dw1(), 35) < 0, "");
+    if (arith.isZero_bool_128(coeffIn.dw0(), coeffIn.dw1())) {
         return finalizeZero_ctxnull(sign, qExpIn, residueIn, rounding, ctxnull);
     }
-    var coeff0 = coeff.dw0();
-    var coeff1 = coeff.dw1();
+    var coeff0 = coeffIn.dw0();
+    var coeff1 = coeffIn.dw1();
     var res = residueIn;
     var qExp = qExpIn;
     // At most one decade over precision: a single 10^34 compare + divide-by-10.
     if (tables.cmp_int_128x128_pow10(coeff0, coeff1, 34) >= 0) {
-        const qr = div_pow10.div_128_pow10_q128res(U128{ .v = coeff.v }, 1);
+        const qr = div_pow10.div_128_pow10_q128res(U128{ .v = coeffIn.v }, 1);
         coeff0 = qr.quotDw0;
         coeff1 = qr.quotDw1;
         res = residue.residueMerge(qr.residue, res);
@@ -67,14 +67,14 @@ pub fn finalizeAddSubFnz_128_ctxnull(sign: bool, qExpIn: i64, coeff: U128, resid
     return roundAndPack_128_ctxnull(sign, qExp, coeff0, coeff1, res, rounding, ctxnull);
 }
 
-pub fn finalizeSwampedFnz_128_ctxnull(sign: bool, qExpIn: i64, coeff: U128, residueIn: Residue, rounding: Round, ctxnull: ?*Context) D128 {
+pub fn finalizeSwampedFnz_128_ctxnull(sign: bool, qExpIn: i64, coeffIn: U128, residueIn: Residue, rounding: Round, ctxnull: ?*Context) D128 {
     // Contract: coeff != 0, coeff < 10^34, qExp in [-6176,6111], residue != EXACT.
     verify((qExpIn >= -6176) and (qExpIn <= 6111), "");
-    verify(!arith.isZero_bool_128(coeff.dw0(), coeff.dw1()), "");
-    verify(tables.cmp_int_128x128_pow10(coeff.dw0(), coeff.dw1(), 34) < 0, "");
+    verify(!arith.isZero_bool_128(coeffIn.dw0(), coeffIn.dw1()), "");
+    verify(tables.cmp_int_128x128_pow10(coeffIn.dw0(), coeffIn.dw1(), 34) < 0, "");
     verify(residueIn != residue.RESIDUE_EXACT, "");
-    var coeff0 = coeff.dw0();
-    var coeff1 = coeff.dw1();
+    var coeff0 = coeffIn.dw0();
+    var coeff1 = coeffIn.dw1();
     var qExp = qExpIn;
     const isOdd = (coeff0 & 1) != 0;
     if (round_mod.needsRoundUp(rounding, sign, isOdd, residueIn)) {

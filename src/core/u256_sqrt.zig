@@ -85,9 +85,9 @@ inline fn shr1U(x: U256) U256 {
 }
 
 /// R / x where x = floor(sqrt(R)) always fits U128, so this takes the 256/128 path.
-inline fn divU(r: U256, x: U256) U256 {
+inline fn divU(R: U256, x: U256) U256 {
     verify(arith.isZero_bool_128(x.dw2(), x.dw3()), "");
-    const qr = u256DivRem128(r, U128{ .v = x.lo() });
+    const qr = u256DivRem128(R, U128{ .v = x.lo() });
     return U256.new(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3);
 }
 

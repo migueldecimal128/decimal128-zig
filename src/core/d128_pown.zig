@@ -343,10 +343,10 @@ pub fn pown_negativeExactCoeff(xSign: bool, c: u128, qExp: i64, preferredBaseQEx
 }
 
 /// pown for n <= −2, absPow = |n| as u64: the exact rule, else pown_d48Negative.
-fn pownFNZ_negative_d48(x: D128, absPow: u64, rounding: Round, ctxnull: ?*Context) D128 {
-    verify(absPow >= 2, "");
-    if (pownNegativeExact(x, absPow, rounding, ctxnull)) |exact| return exact;
-    return pown_d48Negative(logd48.d48_fromD128(x, d.d128_signFlag(x)), absPow, rounding, ctxnull);
+fn pownFNZ_negative_d48(x: D128, n: u64, rounding: Round, ctxnull: ?*Context) D128 {
+    verify(n >= 2, "");
+    if (pownNegativeExact(x, n, rounding, ctxnull)) |exact| return exact;
+    return pown_d48Negative(logd48.d48_fromD128(x, d.d128_signFlag(x)), n, rounding, ctxnull);
 }
 
 // ±1 carrying quantum exponent qExp (in [−33, 0]); coefficient is 10^(−qExp).

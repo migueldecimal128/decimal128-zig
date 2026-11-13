@@ -22,8 +22,8 @@ pub const U128 = struct {
     }
 
     /// Parse a decimal magnitude; aborts on malformed input (debug carve-out).
-    pub fn from(s: []const u8) U128 {
-        const c = std.fmt.parseInt(u128, s, 10) catch impossible("cannot parse a U128");
+    pub fn from(str: []const u8) U128 {
+        const c = std.fmt.parseInt(u128, str, 10) catch impossible("cannot parse a U128");
         return U128{ .v = c };
     }
 };

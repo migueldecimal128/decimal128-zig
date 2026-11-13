@@ -41,10 +41,10 @@ pub fn needsRoundUp(rounding: Round, sign: bool, isOdd: bool, residue: Residue) 
     return ulpBias(forMagnitude(rounding, sign), isOdd, residue) != 0;
 }
 
-inline fn ulpBias(rounding: Round, isOdd: bool, residue: Residue) i64 {
+inline fn ulpBias(roundingCode: Round, isOdd: bool, residue: Residue) i64 {
     verify((residue & ~@as(i64, 3)) == 0, "");
     const bias_map_even_odd = ULP_BIAS_MAP | (@as(i64, @intFromBool(isOdd)) << 2);
-    const bit_index = (rounding.code << 3) + residue;
+    const bit_index = (roundingCode.code << 3) + residue;
     // bias_map_even_odd is a non-negative packed bit table and bit_index < 64.
     const rounding_map_shifted = bias_map_even_odd >> @intCast(bit_index);
     return rounding_map_shifted & 1;
@@ -53,9 +53,9 @@ inline fn ulpBias(rounding: Round, isOdd: bool, residue: Residue) i64 {
 /// Maps a (signed-space) rounding direction to the equivalent direction for
 /// operating on the unsigned magnitude. The two directional rules swap on a
 /// negative sign; the three sign-symmetric rules are unchanged.
-pub inline fn forMagnitude(rounding: Round, sign: bool) Round {
+pub inline fn forMagnitude(roundingCode: Round, sign: bool) Round {
     const magnitude_map: i64 = 0x0003_4210_0004_3210;
-    const index = (@as(i64, @intFromBool(sign)) << 3) | rounding.code;
+    const index = (@as(i64, @intFromBool(sign)) << 3) | roundingCode.code;
     const shift = index << 2; // index * 4
     const result = (magnitude_map >> @intCast(shift)) & 0xF;
     return Round.from_code(result);
