@@ -108,6 +108,7 @@ test {
     _ = @import("core/d48_round_to_integral.zig");
     _ = @import("core/d48_vectors_test.zig");
     _ = @import("core/d48_n_edges_test.zig");
+    _ = @import("core/result_digest_test.zig");
     _ = @import("core/d48_exp_constants.zig");
     _ = @import("core/d48_log_constants.zig");
     // Core wave F — D128 arithmetic + IEEE compare
