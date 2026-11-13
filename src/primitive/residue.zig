@@ -111,13 +111,17 @@ pub fn residueFromDecadeWithDigitLen_256(value: U256, digitLen: i64) Residue {
 
 /// Debug spelling of a residue value.
 pub fn residueName(residue: Residue) []const u8 {
-    return switch (residue) {
-        0 => "EXACT",
-        1 => "LT_HALF",
-        2 => "HALF",
-        3 => "GT_HALF",
-        else => "<<< INVALID RESIDUE >>>",
-    };
+    if (residue == 0) {
+        return "EXACT";
+    } else if (residue == 1) {
+        return "LT_HALF";
+    } else if (residue == 2) {
+        return "HALF";
+    } else if (residue == 3) {
+        return "GT_HALF";
+    } else {
+        return "<<< INVALID RESIDUE >>>";
+    }
 }
 
 // Residue of a single discarded decimal digit: 0 → EXACT, 1–4 → LT_HALF,

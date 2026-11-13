@@ -73,11 +73,15 @@ fn minMaxNaN(x: D128, y: D128, op: i64) D128 {
     verify(d.d128_isNAN(x) or d.d128_isNAN(y), "");
     if ((op & MM_NUM) != 0) {
         if (!d.d128_isNAN(x)) {
-            if (d.d128_isSNAN(y)) ctx_mod.signalInvalidCompare_quiet();
+            if (d.d128_isSNAN(y)) {
+                ctx_mod.signalInvalidCompare_quiet();
+            }
             return x;
         }
         if (!d.d128_isNAN(y)) {
-            if (d.d128_isSNAN(x)) ctx_mod.signalInvalidCompare_quiet();
+            if (d.d128_isSNAN(x)) {
+                ctx_mod.signalInvalidCompare_quiet();
+            }
             return y;
         }
     }
@@ -86,28 +90,46 @@ fn minMaxNaN(x: D128, y: D128, op: i64) D128 {
 
 fn propagateNAN(x: D128, y: D128) D128 {
     verify(d.d128_isNAN(x) or d.d128_isNAN(y), "");
-    if (d.d128_isSNAN(x)) return d.d128_quieted(x);
-    if (d.d128_isSNAN(y)) return d.d128_quieted(y);
-    if (d.d128_isNAN(x)) return d.d128_quieted(x);
+    if (d.d128_isSNAN(x)) {
+        return d.d128_quieted(x);
+    }
+    if (d.d128_isSNAN(y)) {
+        return d.d128_quieted(y);
+    }
+    if (d.d128_isNAN(x)) {
+        return d.d128_quieted(x);
+    }
     return d.d128_quieted(y);
 }
 
 fn compareNumericSigned(x: D128, y: D128) i64 {
     verify(!d.d128_isNAN(x) and !d.d128_isNAN(y), "");
     if (d.bothFinite(x, y)) {
-        if (d.d128_isZER(x) and d.d128_isZER(y)) return 0;
-        if (d.d128_isZER(x)) return if (d.d128_signFlag(y)) 1 else -1;
-        if (d.d128_isZER(y)) return if (d.d128_signFlag(x)) -1 else 1;
+        if (d.d128_isZER(x) and d.d128_isZER(y)) {
+            return 0;
+        }
+        if (d.d128_isZER(x)) {
+            return if (d.d128_signFlag(y)) 1 else -1;
+        }
+        if (d.d128_isZER(y)) {
+            return if (d.d128_signFlag(x)) -1 else 1;
+        }
         const xSignFlag = d.d128_signFlag(x);
-        if (xSignFlag != d.d128_signFlag(y)) return if (xSignFlag) -1 else 1;
+        if (xSignFlag != d.d128_signFlag(y)) {
+            return if (xSignFlag) -1 else 1;
+        }
         const cmpMag = cmpMagFnzFnz(x, y);
         return if (xSignFlag) -cmpMag else cmpMag;
     }
     if (d.d128_isINF(x) and d.d128_isINF(y)) {
-        if (d.d128_signFlag(x) == d.d128_signFlag(y)) return 0;
+        if (d.d128_signFlag(x) == d.d128_signFlag(y)) {
+            return 0;
+        }
         return if (d.d128_signFlag(x)) -1 else 1;
     }
-    if (d.d128_isINF(x)) return if (d.d128_signFlag(x)) -1 else 1;
+    if (d.d128_isINF(x)) {
+        return if (d.d128_signFlag(x)) -1 else 1;
+    }
     return if (d.d128_signFlag(y)) 1 else -1;
 }
 

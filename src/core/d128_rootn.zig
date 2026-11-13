@@ -91,7 +91,9 @@ fn rootnFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
         // steps, or a sqrt followed by 1/z), run the whole chain in D48 and round
         // once. n = 2 and n = ±1 stay single D128 operations.
         const steps = shifts + @intFromBool(n < 0);
-        if (steps >= 2) return rootnChain_d48(x, shifts, n < 0, rounding, ctxnull);
+        if (steps >= 2) {
+            return rootnChain_d48(x, shifts, n < 0, rounding, ctxnull);
+        }
         var z = x;
         var i: i64 = 0;
         while (i < shifts) : (i += 1) {
@@ -119,7 +121,9 @@ fn rootnGeneral_d48(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     const l = d48round.d48_toLongOrMin(u);
     if (l != std.math.minInt(i64)) {
         // 10^u is a power of ten (rootn(1000, 3) = 10): exact iff (10^u)^n == |x|.
-        if (rootnExactGeneral(x, n, 1, l, rounding, ctxnull)) |r| return r;
+        if (rootnExactGeneral(x, n, 1, l, rounding, ctxnull)) |r| {
+            return r;
+        }
         const r = finalize.finalize_128_ctxnull(sign, l, U128{ .v = 1 }, residue.RESIDUE_EXACT, rounding, ctxnull);
         return decide.d48_forceInexact(r, ctxnull);
     }
@@ -130,7 +134,9 @@ fn rootnGeneral_d48(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
         const c = d48mod.d48_u320(s.z);
         const candidate = finalize.finalize_256_ctxnull(false, d48mod.d48_qExp(s.z) + s.n, U256.new(c.dw0(), c.dw1(), c.dw2(), 0), residue.RESIDUE_EXACT, Round.ROUND_TIES_TO_EVEN, null);
         if (d.d128_isFNZ(candidate)) {
-            if (rootnExactGeneral(x, n, d.d128_u128(candidate).v, d.d128_qExp(candidate), rounding, ctxnull)) |r| return r;
+            if (rootnExactGeneral(x, n, d.d128_u128(candidate).v, d.d128_qExp(candidate), rounding, ctxnull)) |r| {
+                return r;
+            }
         }
         if (d48mod.d48_sciExp(u) < decide.TINY_SCI_EXP - 1) {
             // 10^u = 1 ± tiny, decided by u's sign; the magnitude rounds in the
@@ -153,16 +159,22 @@ fn rootnExactGeneral(x: D128, n: i64, cy: u128, qy: i64, rounding: Round, ctxnul
     const xs = stripTens(d.d128_u128(x).v, d.d128_qExp(x));
     const nqy = std.math.mul(i64, n, ys.q) catch return null;
     if (n > 0) {
-        if (nqy != xs.q) return null;
+        if (nqy != xs.q) {
+            return null;
+        }
         var p: u128 = 1;
         if (ys.c != 1) {
             var j: i64 = 0;
             while (p < xs.c) : (j += 1) { // ys.c >= 2: at most 113 rounds
                 p = std.math.mul(u128, p, ys.c) catch return null;
             }
-            if (j != n) return null;
+            if (j != n) {
+                return null;
+            }
         }
-        if (p != xs.c) return null;
+        if (p != xs.c) {
+            return null;
+        }
     } else {
         const k = std.math.sub(i64, nqy, xs.q) catch return null;
         const fy = twoFive(ys.c) orelse return null;
@@ -172,11 +184,15 @@ fn rootnExactGeneral(x: D128, n: i64, cy: u128, qy: i64, rounding: Round, ctxnul
         var b = fx.b;
         if (ys.c != 1) {
             const m: u64 = @abs(n);
-            if (m > 400) return null; // cy >= 2: cy^m would dwarf any 10^k in range
+            if (m > 400) {
+                return null; // cy >= 2: cy^m would dwarf any 10^k in range
+            }
             a += @as(i64, @intCast(m)) * fy.a;
             b += @as(i64, @intCast(m)) * fy.b;
         }
-        if ((a != k) or (b != k)) return null;
+        if ((a != k) or (b != k)) {
+            return null;
+        }
     }
     return decide.d48_exactWithPreferred(d.d128_signFlag(x), U128{ .v = ys.c }, ys.q, @divFloor(d.d128_qExp(x), n), rounding, ctxnull);
 }
@@ -188,12 +204,18 @@ fn rootnExactGeneral(x: D128, n: i64, cy: u128, qy: i64, rounding: Round, ctxnul
 fn rootnChain_d48(x: D128, shifts: i64, invert: bool, rounding: Round, ctxnull: ?*Context) D128 {
     var z = logd48.d48_fromD128(x, false);
     var j: i64 = 0;
-    while (j < shifts) : (j += 1) z = d48sqrt.d48_sqrt(z);
-    if (invert) z = d48div.d48_divide(d48mod.d48_fromInt32(1), z);
+    while (j < shifts) : (j += 1) {
+        z = d48sqrt.d48_sqrt(z);
+    }
+    if (invert) {
+        z = d48div.d48_divide(d48mod.d48_fromInt32(1), z);
+    }
     if (decide.d48_ambiguous(d48mod.d48_u320(z), d48mod.d48_qExp(z), U320.fromDw0(40))) {
         // Near a boundary. An exact root lands on a 34-digit point: check it exactly.
         const candidate = decide.finalizeD48_ctxnull(z, Round.ROUND_TIES_TO_EVEN, null);
-        if (rootnExact(x, shifts, invert, candidate, rounding, ctxnull)) |exact| return exact;
+        if (rootnExact(x, shifts, invert, candidate, rounding, ctxnull)) |exact| {
+            return exact;
+        }
     }
     // Not exact (an exact root is always ambiguous, and rootnExact found it).
     return decide.d48_forceInexact(decide.finalizeD48_ctxnull(z, rounding, ctxnull), ctxnull);
@@ -225,30 +247,46 @@ fn twoFive(cIn: u128) ?struct { a: i64, b: i64 } {
 /// to the preferred one the D128 chain would give (sqrt: floor(Q/2) per step;
 /// 1/z: −Q(z)). Exact test in integers: y^(2^s) == x, or y^(2^s)·x == 1.
 fn rootnExact(x: D128, shifts: i64, invert: bool, candidate: D128, rounding: Round, ctxnull: ?*Context) ?D128 {
-    if (!d.d128_isFNZ(candidate)) return null;
+    if (!d.d128_isFNZ(candidate)) {
+        return null;
+    }
     const ys = stripTens(d.d128_u128(candidate).v, d.d128_qExp(candidate));
     const xs = stripTens(d.d128_u128(x).v, d.d128_qExp(x));
     // P = y_s^(2^s), abandoned once it can no longer match x (> 2^768 bits).
     var p: u768 = ys.c;
     var j: i64 = 0;
     while (j < shifts) : (j += 1) {
-        if (@clz(p) < 384) return null;
+        if (@clz(p) < 384) {
+            return null;
+        }
         p *= p;
     }
     const qPow: i128 = @as(i128, ys.q) << @intCast(shifts);
     if (!invert) {
-        if ((p != xs.c) or (qPow != xs.q)) return null;
+        if ((p != xs.c) or (qPow != xs.q)) {
+            return null;
+        }
     } else {
         // y^(2^s) · x = P·c_x · 10^(qPow + q_x) must equal 1.
         const k = -(qPow + xs.q);
-        if ((k < 0) or (k > 231)) return null;
-        if (@clz(p) < 128) return null;
-        if (p * xs.c != std.math.pow(u768, 10, @intCast(k))) return null;
+        if ((k < 0) or (k > 231)) {
+            return null;
+        }
+        if (@clz(p) < 128) {
+            return null;
+        }
+        if (p * xs.c != std.math.pow(u768, 10, @intCast(k))) {
+            return null;
+        }
     }
     var preferred = d.d128_qExp(x);
     j = 0;
-    while (j < shifts) : (j += 1) preferred = @divFloor(preferred, 2);
-    if (invert) preferred = -preferred;
+    while (j < shifts) : (j += 1) {
+        preferred = @divFloor(preferred, 2);
+    }
+    if (invert) {
+        preferred = -preferred;
+    }
     return decide.d48_exactWithPreferred(false, U128{ .v = ys.c }, ys.q, preferred, rounding, ctxnull);
 }
 

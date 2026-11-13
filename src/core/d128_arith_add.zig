@@ -209,9 +209,15 @@ fn addNonFinite_rnd_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
         return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
     verify(d.d128_isINF(x) or d.d128_isINF(y), "");
-    if (d.d128_isFIN(x)) return y;
-    if (d.d128_isFIN(y)) return x;
-    if (d.d128_signFlag(x) == d.d128_signFlag(y)) return x;
+    if (d.d128_isFIN(x)) {
+        return y;
+    }
+    if (d.d128_isFIN(y)) {
+        return x;
+    }
+    if (d.d128_signFlag(x) == d.d128_signFlag(y)) {
+        return x;
+    }
     return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .MAGNITUDE_SUBTRACTION_OF_INFINITIES);
 }
 

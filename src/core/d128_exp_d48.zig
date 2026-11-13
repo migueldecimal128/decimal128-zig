@@ -97,8 +97,12 @@ pub fn ambiguousScaled(s: Scaled, e: U320) bool {
 pub fn exp10Trivial(sign: bool, xd: D48, rounding: Round, ctxnull: ?*Context) ?D128 {
     const l = d48round.d48_toLongOrMin(xd);
     if (l != INT64_MIN) {
-        if (l > 6144) return finalize.finalizeOverflow_ctxnull(sign, rounding, ctxnull);
-        if (l < -6176) return finalize.finalizeUnderflowFullySwamped(sign, rounding, ctxnull);
+        if (l > 6144) {
+            return finalize.finalizeOverflow_ctxnull(sign, rounding, ctxnull);
+        }
+        if (l < -6176) {
+            return finalize.finalizeUnderflowFullySwamped(sign, rounding, ctxnull);
+        }
         return finalize.finalize_128_ctxnull(sign, l, U128{ .v = 1 }, residue.RESIDUE_EXACT, rounding, ctxnull);
     }
     const nLong = d48round.d48_toLongOrMin(d48round.d48_roundToIntegralTiesToAway(xd));
@@ -108,8 +112,12 @@ pub fn exp10Trivial(sign: bool, xd: D48, rounding: Round, ctxnull: ?*Context) ?D
         else
             finalize.finalizeOverflow_ctxnull(sign, rounding, ctxnull);
     }
-    if (nLong > 6200) return finalize.finalizeOverflow_ctxnull(sign, rounding, ctxnull);
-    if (nLong < -6200) return finalize.finalizeUnderflowFullySwamped(sign, rounding, ctxnull);
+    if (nLong > 6200) {
+        return finalize.finalizeOverflow_ctxnull(sign, rounding, ctxnull);
+    }
+    if (nLong < -6200) {
+        return finalize.finalizeUnderflowFullySwamped(sign, rounding, ctxnull);
+    }
     return null;
 }
 
@@ -134,7 +142,9 @@ pub fn expImplFNZ_d48(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
 
 /// 10^xd for a D48 argument, rounded once (the exp10 entry; also tests).
 pub fn d128_exp10_from_d48(xd: D48, rounding: Round, ctxnull: ?*Context) D128 {
-    if (exp10Trivial(false, xd, rounding, ctxnull)) |t| return t;
+    if (exp10Trivial(false, xd, rounding, ctxnull)) |t| {
+        return t;
+    }
     const s = exp10Scaled_d48(xd);
     return finalizeScaled(false, s.z, s.n, rounding, ctxnull);
 }
@@ -142,7 +152,9 @@ pub fn d128_exp10_from_d48(xd: D48, rounding: Round, ctxnull: ?*Context) D128 {
 /// exp10(x) for a finite non-zero x; the tiny rule as for exp, on u = x·ln10.
 pub fn exp10ImplFNZ_d48(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const xd = logd48.d48_fromD128(x, d.d128_signFlag(x));
-    if (exp10Trivial(false, xd, rounding, ctxnull)) |t| return t;
+    if (exp10Trivial(false, xd, rounding, ctxnull)) |t| {
+        return t;
+    }
     const s = exp10Scaled_d48(xd);
     if (ambiguousScaled(s, E_EXP_D48) and (d.d128_sciExp(x) < decide.TINY_SCI_EXP - 1)) {
         return forceInexact(decide.d48_onePlusTiny(!d.d128_signFlag(x), rounding, ctxnull), ctxnull);

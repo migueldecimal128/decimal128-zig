@@ -18,7 +18,9 @@ inline fn u64c(dw: i64) u64 {
 
 pub fn divRem_q256r64_256x64(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, y0: i64) Quot256Rem64 {
     const y: u64 = u64c(y0);
-    if (y == 0) impossible("division by zero");
+    if (y == 0) {
+        impossible("division by zero");
+    }
     if (y == 1) {
         return Quot256Rem64.new(xDw0, xDw1, xDw2, xDw3, 0);
     }

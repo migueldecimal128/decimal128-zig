@@ -102,7 +102,9 @@ inline fn recipmul320(x: U320, k: i64) Quot320Residue {
 
 /// x / 10^k with the residue of the discarded digits, 0 <= k <= 96, x < 10^96.
 pub fn divPow10_q320res(x: U320, k: i64) Quot320Residue {
-    if (k == 0) return Quot320Residue.new(x, residue.RESIDUE_EXACT);
+    if (k == 0) {
+        return Quot320Residue.new(x, residue.RESIDUE_EXACT);
+    }
     return divPow10_q320res_320_recipmul(x, k);
 }
 
@@ -110,6 +112,8 @@ pub fn divPow10_q320res(x: U320, k: i64) Quot320Residue {
 /// (< 10^96 <= 10^(k-1)) is under half a unit unless it is zero.
 pub fn divPow10_checked_q320res(x: U320, k: i64) Quot320Residue {
     verify(k >= 0, "");
-    if (k <= 96) return divPow10_q320res(x, k);
+    if (k <= 96) {
+        return divPow10_q320res(x, k);
+    }
     return Quot320Residue.new(U320.zero(), if (x.isZero()) residue.RESIDUE_EXACT else residue.RESIDUE_LT_HALF);
 }

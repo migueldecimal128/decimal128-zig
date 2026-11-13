@@ -70,8 +70,12 @@ pub fn d128_pown_rnd_ctxnull(x: D128, n: i64, rounding: Round, ctxnull: ?*Contex
 
 fn pownINF(x: D128, n: i64) D128 {
     const resultSign = d.d128_signFlag(x) and ((n & 1) != 0);
-    if (n > 0) return d.d128_infinity(resultSign);
-    if (n < 0) return d.d128_zero(resultSign, 0);
+    if (n > 0) {
+        return d.d128_infinity(resultSign);
+    }
+    if (n < 0) {
+        return d.d128_zero(resultSign, 0);
+    }
     return d.d128_fromInt64(1);
 }
 
@@ -88,9 +92,15 @@ fn pownZER(x: D128, n: i64, ctxnull: ?*Context) D128 {
 }
 
 fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
-    if (n == 0) return d.d128_fromInt64(1);
-    if (n == 1) return x;
-    if (n == 2) return mul.d128_square_rnd_ctxnull(x, rounding, ctxnull);
+    if (n == 0) {
+        return d.d128_fromInt64(1);
+    }
+    if (n == 1) {
+        return x;
+    }
+    if (n == 2) {
+        return mul.d128_square_rnd_ctxnull(x, rounding, ctxnull);
+    }
 
     const negative = d.d128_signFlag(x) and ((n & 1) != 0);
 
@@ -103,12 +113,20 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
 
     // |x| == 10: an exact power of ten.
     if (compare.cmpMagFnzFnz(x, d.d128_fromInt64(10)) == 0) {
-        if (n > 6144) return finalize.finalizeOverflow_ctxnull(negative, rounding, ctxnull);
-        if (n < -6176) return finalize.finalizeUnderflowFullySwamped(negative, rounding, ctxnull);
+        if (n > 6144) {
+            return finalize.finalizeOverflow_ctxnull(negative, rounding, ctxnull);
+        }
+        if (n < -6176) {
+            return finalize.finalizeUnderflowFullySwamped(negative, rounding, ctxnull);
+        }
         const preferredQExpLong = n * d.d128_qExp(x); // |n| <= 6176 here
         var minPreferredQExp = n - 33;
-        if (minPreferredQExp < -32) minPreferredQExp = -32;
-        if (minPreferredQExp > 0) minPreferredQExp = 0;
+        if (minPreferredQExp < -32) {
+            minPreferredQExp = -32;
+        }
+        if (minPreferredQExp > 0) {
+            minPreferredQExp = 0;
+        }
         const preferredQExp = if (preferredQExpLong > minPreferredQExp) preferredQExpLong else minPreferredQExp;
         return tenPowN(negative, n, preferredQExp, rounding, ctxnull);
     }
@@ -163,7 +181,9 @@ pub const POWN_LARGE_N: u64 = 1 << 31;
 /// 48-digit D48 domain. Stops at the first guard-band crossing and returns that
 /// value: the caller tests d48_qExp against POWN_QEXP_OVER / POWN_QEXP_UNDER.
 pub fn pown_d48Ladder(m: D48, n: u64) D48 {
-    if (n == 1) return m; // the top-bit shift needs n >= 2
+    if (n == 1) {
+        return m; // the top-bit shift needs n >= 2
+    }
     var z = m;
     var bit = ladderStartBit(n);
     while (bit != 0) {
@@ -171,7 +191,9 @@ pub fn pown_d48Ladder(m: D48, n: u64) D48 {
         if ((n & bit) != 0) {
             z = d48mod.d48_multiply(z, m);
         }
-        if ((d48mod.d48_qExp(z) > POWN_QEXP_OVER) or (d48mod.d48_qExp(z) < POWN_QEXP_UNDER)) return z;
+        if ((d48mod.d48_qExp(z) > POWN_QEXP_OVER) or (d48mod.d48_qExp(z) < POWN_QEXP_UNDER)) {
+            return z;
+        }
         bit = bit >> 1;
     }
     return z;
@@ -251,7 +273,9 @@ pub fn pown_largeN(eps: D48, n: i64, resultSign: bool, tinyRule: bool, rounding:
         return decide.d48_forceInexact(decide.d48_onePlusTiny(!d48mod.d48_signFlag(z), rounding, ctxnull), ctxnull);
     }
     // z on an integer is a D48 accident (the true z is irrational): still Inexact.
-    if (expd48.exp10Trivial(resultSign, z, rounding, ctxnull)) |t| return decide.d48_forceInexact(t, ctxnull);
+    if (expd48.exp10Trivial(resultSign, z, rounding, ctxnull)) |t| {
+        return decide.d48_forceInexact(t, ctxnull);
+    }
     const s = expd48.exp10Scaled_d48(z);
     return expd48.finalizeScaled(resultSign, s.z, s.n, rounding, ctxnull);
 }
@@ -268,13 +292,19 @@ fn pownPositiveExact(x: D128, n: u64) bool {
 /// pownPositiveExact on a coefficient: c^n has at most 34 significant digits.
 pub fn pown_positiveExactCoeff(cIn: u128, n: u64) bool {
     var c: u128 = cIn;
-    while (c % 10 == 0) c /= 10;
-    if (c == 1) return true;
+    while (c % 10 == 0) {
+        c /= 10;
+    }
+    if (c == 1) {
+        return true;
+    }
     var p: u128 = 1;
     var i: u64 = 0;
     while (i < n) : (i += 1) { // c >= 2: at most 113 rounds before p >= 10^34
         const t = @mulWithOverflow(p, c);
-        if ((t[1] != 0) or (t[0] >= POW10_34)) return false;
+        if ((t[1] != 0) or (t[0] >= POW10_34)) {
+            return false;
+        }
         p = t[0];
     }
     return true;
@@ -286,7 +316,9 @@ const POW5_U128: [56]u128 = blk: {
     var i: usize = 0;
     while (i < 56) {
         t[i] = p;
-        if (i < 55) p *= 5;
+        if (i < 55) {
+            p *= 5;
+        }
         i += 1;
     }
     break :blk t;
@@ -323,7 +355,9 @@ pub fn pown_negativeExactCoeff(xSign: bool, c: u128, qExp: i64, preferredBaseQEx
             break;
         }
     }
-    if (q5 < 0) return null;
+    if (q5 < 0) {
+        return null;
+    }
     const t = @min(@as(i64, p2), q5);
     const a = @as(i64, p2) - t; // power of two left after stripping tens
     const b = q5 - t; // power of five left (a and b are not both > 0)
@@ -332,11 +366,15 @@ pub fn pown_negativeExactCoeff(xSign: bool, c: u128, qExp: i64, preferredBaseQEx
     var coeff: u128 = 1;
     var k: i128 = 0; // 1/x^m = coeff · 10^(−k − e·m)
     if (a > 0) {
-        if (a * mi > 48) return null;
+        if (a * mi > 48) {
+            return null;
+        }
         coeff = POW5_U128[@intCast(a * mi)];
         k = a * mi;
     } else if (b > 0) {
-        if (b * mi > 112) return null;
+        if (b * mi > 112) {
+            return null;
+        }
         coeff = @as(u128, 1) << @intCast(b * mi);
         k = b * mi;
     }
@@ -347,7 +385,9 @@ pub fn pown_negativeExactCoeff(xSign: bool, c: u128, qExp: i64, preferredBaseQEx
 /// pown for n <= −2, absPow = |n| as u64: the exact rule, else pown_d48Negative.
 fn pownFNZ_negative_d48(x: D128, n: u64, rounding: Round, ctxnull: ?*Context) D128 {
     verify(n >= 2, "");
-    if (pownNegativeExact(x, n, rounding, ctxnull)) |exact| return exact;
+    if (pownNegativeExact(x, n, rounding, ctxnull)) |exact| {
+        return exact;
+    }
     return pown_d48Negative(logd48.d48_fromD128(x, d.d128_signFlag(x)), n, rounding, ctxnull);
 }
 

@@ -132,9 +132,15 @@ pub fn div_256_pow10_q128res(x: U256, pow10: i64) Quot128Residue {
 const expectEqual = std.testing.expectEqual;
 
 fn expectedResidue(rem: u256, divisor: u256) Residue {
-    if (rem == 0) return residue.RESIDUE_EXACT;
-    if (2 * rem < divisor) return residue.RESIDUE_LT_HALF;
-    if (2 * rem == divisor) return residue.RESIDUE_HALF;
+    if (rem == 0) {
+        return residue.RESIDUE_EXACT;
+    }
+    if (2 * rem < divisor) {
+        return residue.RESIDUE_LT_HALF;
+    }
+    if (2 * rem == divisor) {
+        return residue.RESIDUE_HALF;
+    }
     return residue.RESIDUE_GT_HALF;
 }
 
@@ -158,7 +164,9 @@ test "div_256 q128res reduces a wide product to <=128-bit quotient" {
     var p: i64 = 20; // large enough that x/10^p < 2^128 (10^20 ~ 2^66, x ~ 2^200 → q ~ 2^134 still >128)
     while (p <= 40) : (p += 1) {
         const divisor = std.math.pow(u256, 10, @intCast(p));
-        if ((x / divisor) >> 128 != 0) continue; // only where the quotient fits
+        if ((x / divisor) >> 128 != 0) {
+            continue; // only where the quotient fits
+        }
         const r = div_256_pow10_q128res(xu, p);
         const q = (@as(u128, @as(u64, @bitCast(r.quotDw1))) << 64) | @as(u128, @as(u64, @bitCast(r.quotDw0)));
         try expectEqual(@as(u128, @truncate(x / divisor)), q);

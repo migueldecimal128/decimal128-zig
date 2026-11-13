@@ -209,11 +209,21 @@ pub const CLASS_POSITIVE_NORMAL: i64 = 8;
 pub const CLASS_POSITIVE_INFINITY: i64 = 9;
 
 pub fn d128_ieeeClass(x: D128) i64 {
-    if (d128_isSNAN(x)) return CLASS_SIGNALING_NAN;
-    if (d128_isQNAN(x)) return CLASS_QUIET_NAN;
-    if (d128_isINF(x)) return if (d128_isNegative(x)) CLASS_NEGATIVE_INFINITY else CLASS_POSITIVE_INFINITY;
-    if (d128_isZER(x)) return if (d128_isNegative(x)) CLASS_NEGATIVE_ZERO else CLASS_POSITIVE_ZERO;
-    if (d128_isSubnormal(x)) return if (d128_isNegative(x)) CLASS_NEGATIVE_SUBNORMAL else CLASS_POSITIVE_SUBNORMAL;
+    if (d128_isSNAN(x)) {
+        return CLASS_SIGNALING_NAN;
+    }
+    if (d128_isQNAN(x)) {
+        return CLASS_QUIET_NAN;
+    }
+    if (d128_isINF(x)) {
+        return if (d128_isNegative(x)) CLASS_NEGATIVE_INFINITY else CLASS_POSITIVE_INFINITY;
+    }
+    if (d128_isZER(x)) {
+        return if (d128_isNegative(x)) CLASS_NEGATIVE_ZERO else CLASS_POSITIVE_ZERO;
+    }
+    if (d128_isSubnormal(x)) {
+        return if (d128_isNegative(x)) CLASS_NEGATIVE_SUBNORMAL else CLASS_POSITIVE_SUBNORMAL;
+    }
     return if (d128_isNegative(x)) CLASS_NEGATIVE_NORMAL else CLASS_POSITIVE_NORMAL;
 }
 

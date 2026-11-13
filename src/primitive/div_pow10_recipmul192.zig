@@ -76,10 +76,14 @@ fn checkComposed(q0: u128, r0: u128, pow10: i64) !void {
     const divisor: u512 = std.math.pow(u512, 10, @intCast(pow10));
     std.debug.assert(@as(u512, r0) < divisor);
     const x512: u512 = @as(u512, q0) * divisor + @as(u512, r0);
-    if ((x512 >> 256) != 0) return; // not a 256-bit dividend; skip
+    if ((x512 >> 256) != 0) {
+        return; // not a 256-bit dividend; skip
+    }
     const x: u256 = @truncate(x512);
     const sh: u8 = @intCast(pow10 - 1);
-    if ((x >> sh) >> 191 != 0) return; // A >= 2^191: outside the 3x3 gate
+    if ((x >> sh) >> 191 != 0) {
+        return; // A >= 2^191: outside the 3x3 gate
+    }
     const dw0: i64 = @bitCast(@as(u64, @truncate(x)));
     const dw1: i64 = @bitCast(@as(u64, @truncate(x >> 64)));
     const dw2: i64 = @bitCast(@as(u64, @truncate(x >> 128)));

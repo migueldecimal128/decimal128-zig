@@ -112,9 +112,15 @@ fn barrett_256_pow5_q256r64(x: U256, pow5: i64) Quot256Rem64 {
     }
     if (pow5 <= 4) {
         // Small powers of 5: 54-bit chunks fit (5^4 = 625 leaves headroom).
-        if (xBitLen <= 118) return barrett_118_54_mu_q256r64(x, denom, mu);
-        if (xBitLen <= 172) return barrett_172_54_mu_q256r64(x, denom, mu);
-        if (xBitLen <= 226) return barrett_226_54_mu_q256r64(x, denom, mu);
+        if (xBitLen <= 118) {
+            return barrett_118_54_mu_q256r64(x, denom, mu);
+        }
+        if (xBitLen <= 172) {
+            return barrett_172_54_mu_q256r64(x, denom, mu);
+        }
+        if (xBitLen <= 226) {
+            return barrett_226_54_mu_q256r64(x, denom, mu);
+        }
         return barrett_256_54_mu_q256r64(x, denom, mu);
     }
     // Larger pow5 (>= 5): shrink to 32-bit chunks.
@@ -122,7 +128,9 @@ fn barrett_256_pow5_q256r64(x: U256, pow5: i64) Quot256Rem64 {
         const lo = arith.fromLoHi_128_64x64(x.dw0(), x.dw1());
         return barrett_128_32_mu_q256r64(lo, denom, mu);
     }
-    if (xBitLen <= 192) return barrett_192_32_mu_q256r64(x, denom, mu);
+    if (xBitLen <= 192) {
+        return barrett_192_32_mu_q256r64(x, denom, mu);
+    }
     return barrett_256_32_mu_q256r64(x, denom, mu);
 }
 

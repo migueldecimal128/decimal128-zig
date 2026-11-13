@@ -123,8 +123,12 @@ pub inline fn shr_320_320(x: U320, n: i64) U320 {
 /// True iff any of the low n bits (0 <= n <= 320) of x are set.
 pub inline fn lowBitsNonZero_320(x: U320, n: i64) bool {
     verify((n >= 0) and (n <= 320), "");
-    if (n <= 0) return false;
-    if (n >= 320) return x.v != 0;
+    if (n <= 0) {
+        return false;
+    }
+    if (n >= 320) {
+        return x.v != 0;
+    }
     return (x.v << @intCast(320 - n)) != 0; // shift amount 1..319
 }
 
@@ -133,7 +137,9 @@ pub inline fn lowBitsNonZero_320(x: U320, n: i64) bool {
 /// x + y, trapping on 320-bit overflow.
 pub inline fn add_320_320x320(x: U320, y: U320) U320 {
     const r = @addWithOverflow(x.v, y.v);
-    if (r[1] != 0) impossible("add_320_320x320 overflow");
+    if (r[1] != 0) {
+        impossible("add_320_320x320 overflow");
+    }
     return U320{ .v = r[0] };
 }
 
@@ -145,6 +151,8 @@ pub inline fn add_320_320x64(x: U320, y: i64) U320 {
 /// x - y, trapping on underflow (x < y).
 pub inline fn sub_320_320x320(x: U320, y: U320) U320 {
     const r = @subWithOverflow(x.v, y.v);
-    if (r[1] != 0) impossible("sub_320_320x320 underflow");
+    if (r[1] != 0) {
+        impossible("sub_320_320x320 underflow");
+    }
     return U320{ .v = r[0] };
 }

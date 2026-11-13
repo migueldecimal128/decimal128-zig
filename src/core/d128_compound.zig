@@ -61,8 +61,12 @@ pub fn d128_compound_rnd_ctxnull(x: D128, n: i64, rounding: Round, ctxnull: ?*Co
     if (d.d128_signFlag(x)) {
         return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .COMPOUND_X_LT_NEG_ONE); // −inf < −1
     }
-    if (n > 0) return d.D128_POS_INFINITY;
-    if (n == 0) return d.d128_fromInt64(1);
+    if (n > 0) {
+        return d.D128_POS_INFINITY;
+    }
+    if (n == 0) {
+        return d.d128_fromInt64(1);
+    }
     return d.d128_zero(false, 0); // n < 0 → +0
 }
 
@@ -72,8 +76,12 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     if (@abs(n) > pown.POWN_LARGE_N) {
         if (d.d128_signFlag(x)) {
             const cmp = compare.cmpMagFnzFnz(x, d.d128_fromInt64(1));
-            if (cmp > 0) return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .COMPOUND_X_LT_NEG_ONE); // x < −1
-            if (cmp == 0) return compoundMinusOne(x, n, ctxnull);
+            if (cmp > 0) {
+                return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .COMPOUND_X_LT_NEG_ONE); // x < −1
+            }
+            if (cmp == 0) {
+                return compoundMinusOne(x, n, ctxnull);
+            }
         }
         const eps = logd48.d48_fromD128(x, d.d128_signFlag(x));
         return compoundZeroResult(x, n, pown.pown_largeN(eps, n, false, true, rounding, ctxnull));
@@ -85,8 +93,12 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
         if (d.d128_signFlag(t) and !d.d128_isZER(t)) {
             return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .COMPOUND_X_LT_NEG_ONE); // x < −1
         }
-        if (n == 0) return d.d128_fromInt64(1);
-        if (d.d128_isZER(t)) return compoundMinusOne(x, n, ctxnull);
+        if (n == 0) {
+            return d.d128_fromInt64(1);
+        }
+        if (d.d128_isZER(t)) {
+            return compoundMinusOne(x, n, ctxnull);
+        }
         return compoundZeroResult(x, n, pown.d128_pown_rnd_ctxnull(t, n, rounding, ctxnull));
     }
     // t = 1 + x in D48. Rounding to 48 digits never changes the sign or makes a
@@ -95,8 +107,12 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     if (d48mod.d48_signFlag(t) and !d48mod.d48_isZero(t)) {
         return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .COMPOUND_X_LT_NEG_ONE); // x < −1
     }
-    if (n == 0) return d.d128_fromInt64(1);
-    if (d48mod.d48_isZero(t)) return compoundMinusOne(x, n, ctxnull);
+    if (n == 0) {
+        return d.d128_fromInt64(1);
+    }
+    if (d48mod.d48_isZero(t)) {
+        return compoundMinusOne(x, n, ctxnull);
+    }
     if (n == 1) {
         return add.d128_add_rnd_ctxnull(d.d128_fromInt64(1), x, rounding, ctxnull); // one rounding already
     }
@@ -145,7 +161,9 @@ fn compoundPowerD48(t: D48, tExact: bool, n: i64, rounding: Round, ctxnull: ?*Co
     const absPow: u64 = @abs(n);
     if (rulesApply) {
         // The preferred exponent is −absPow·Q(t), from t before stripping.
-        if (pown.pown_negativeExactCoeff(false, sc, d48mod.d48_qExp(s), d48mod.d48_qExp(t), absPow, rounding, ctxnull)) |exact| return exact;
+        if (pown.pown_negativeExactCoeff(false, sc, d48mod.d48_qExp(s), d48mod.d48_qExp(t), absPow, rounding, ctxnull)) |exact| {
+            return exact;
+        }
     }
     return pown.pown_d48Negative(t, absPow, rounding, ctxnull);
 }
@@ -175,7 +193,9 @@ fn compoundRoundToOdd(x: D128, t48: D48) D48 {
         addsub48.d48_subtract(one, addsub48.d48_subtract(t48, x48))
     else
         addsub48.d48_subtract(x48, addsub48.d48_subtract(t48, one));
-    if (d48mod.d48_isZero(r)) return t48; // 1 + x was exact after all
+    if (d48mod.d48_isZero(r)) {
+        return t48; // 1 + x was exact after all
+    }
     // Put t on the 48-digit grid so a unit is its last digit.
     var c = d48mod.d48_u320(t48);
     var q = d48mod.d48_qExp(t48);
@@ -200,7 +220,9 @@ fn compoundStripToU128(t: D48) D48 {
     var q = d48mod.d48_qExp(t);
     while (c.dw2() != 0) {
         const qr = recip320.divPow10_q320res_320_recipmul_1(c);
-        if (qr.residue != residue.RESIDUE_EXACT) break;
+        if (qr.residue != residue.RESIDUE_EXACT) {
+            break;
+        }
         c = qr.quot();
         q += 1;
     }

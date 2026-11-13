@@ -65,23 +65,35 @@ pub fn d48_toLongOrMin(x: D48) i64 {
     if (q == 0) {
         mag = c;
     } else if (q > 0) {
-        if (q > 18) return INT64_MIN;
+        if (q > 18) {
+            return INT64_MIN;
+        }
         mag = mulm.mulPow10_320(c, q); // <= 66 digits, fits U320
     } else {
         const dropDigits = -q;
-        if (dropDigits >= digitLen) return INT64_MIN; // |x| < 1
+        if (dropDigits >= digitLen) {
+            return INT64_MIN; // |x| < 1
+        }
         const qr = recip.divPow10_q320res(c, dropDigits);
-        if (qr.residue != residue.RESIDUE_EXACT) return INT64_MIN;
+        if (qr.residue != residue.RESIDUE_EXACT) {
+            return INT64_MIN;
+        }
         mag = qr.quot();
     }
 
-    if ((mag.dw1() | mag.dw2() | mag.dw3() | mag.dw4()) != 0) return INT64_MIN; // >= 2^64
+    if ((mag.dw1() | mag.dw2() | mag.dw3() | mag.dw4()) != 0) {
+        return INT64_MIN; // >= 2^64
+    }
     const m: u64 = @bitCast(mag.dw0());
     if (sign) {
-        if (m > @as(u64, std.math.maxInt(i64)) + 1) return INT64_MIN;
+        if (m > @as(u64, std.math.maxInt(i64)) + 1) {
+            return INT64_MIN;
+        }
         return @bitCast(0 -% m); // -m
     }
-    if (m > @as(u64, std.math.maxInt(i64))) return INT64_MIN;
+    if (m > @as(u64, std.math.maxInt(i64))) {
+        return INT64_MIN;
+    }
     return @intCast(m);
 }
 

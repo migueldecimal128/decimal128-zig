@@ -70,7 +70,9 @@ pub fn d128_pow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Contex
         return powZerFnz(y, ctxnull);
     }
     if (d.d128_isINF(x)) {
-        if (d.d128_isINF(y)) return powFnzInf(x, y);
+        if (d.d128_isINF(y)) {
+            return powFnzInf(x, y);
+        }
         return powInfFnz(y);
     }
     if (d.d128_isINF(y)) {
@@ -84,11 +86,15 @@ pub fn d128_pow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Contex
 /// A finite non-zero |x| != 1 goes through powFromD48 with the result's sign; the
 /// result is never an exact decimal128 (PowHugeIntegerExponentWorkOrder.md HY-3).
 fn powHugeIntegerY(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    if (d.d128_isNAN(x)) return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
+    if (d.d128_isNAN(x)) {
+        return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
+    }
     const neg = d.d128_signFlag(x) and d128_isOddIntegral(y);
     const yNeg = d.d128_signFlag(y);
     if (d.d128_isZER(x)) {
-        if (yNeg) return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, neg); // ±∞, divideByZero
+        if (yNeg) {
+            return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, neg); // ±∞, divideByZero
+        }
         return d.d128_zero(neg, d.d128_qExp(x) * 9999); // pownZER's cohort (clamped)
     }
     if (d.d128_isINF(x)) {
@@ -103,17 +109,23 @@ fn powHugeIntegerY(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
 }
 
 fn powZerFnz(y: D128, ctxnull: ?*Context) D128 {
-    if (d.d128_signFlag(y)) return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, false); // y<0 → +inf
+    if (d.d128_signFlag(y)) {
+        return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, false); // y<0 → +inf
+    }
     return d.d128_zero(false, 0); // y>0 → +0
 }
 
 fn powInfFnz(y: D128) D128 {
-    if (d.d128_signFlag(y)) return d.d128_zero(false, 0); // y<0 → +0
+    if (d.d128_signFlag(y)) {
+        return d.d128_zero(false, 0); // y<0 → +0
+    }
     return d.D128_POS_INFINITY; // y>0 → +inf
 }
 
 fn powFnzInf(x: D128, y: D128) D128 {
-    if (d.d128_isFNZ(x) and (compare.cmpMagFnzFnz(x, d.d128_fromInt64(1)) == 0)) return d.d128_fromInt64(1);
+    if (d.d128_isFNZ(x) and (compare.cmpMagFnzFnz(x, d.d128_fromInt64(1)) == 0)) {
+        return d.d128_fromInt64(1);
+    }
     const xLessThanOne = d.d128_isFNZ(x) and (d.d128_sciExp(x) < 0);
     const yNeg = d.d128_signFlag(y);
     return if (xLessThanOne != yNeg) d.d128_zero(false, 0) else d.D128_POS_INFINITY;
@@ -130,14 +142,22 @@ fn powFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
 
 fn powPreferredQExp(x: D128, y: D128) i64 {
     const qX = d.d128_qExp(x);
-    if (qX == 0) return 0;
-    if (d.d128_sciExp(y) >= 5) return if (d.d128_signFlag(y)) Q_TINY else Q_MAX;
+    if (qX == 0) {
+        return 0;
+    }
+    if (d.d128_sciExp(y) >= 5) {
+        return if (d.d128_signFlag(y)) Q_TINY else Q_MAX;
+    }
     // y·Q(x) is exact in D48 (34 + 5 digits).
     const prod = d48mod.d48_multiply(logd48.d48_fromD128(y, d.d128_signFlag(y)), d48mod.d48_fromInt32(qX));
     const floored = d48round.d48_roundToIntegralTowardNegative(prod);
     var l = d48round.d48_toLongOrMin(floored);
-    if (l > Q_MAX) l = Q_MAX;
-    if (l < Q_TINY) l = Q_TINY;
+    if (l > Q_MAX) {
+        l = Q_MAX;
+    }
+    if (l < Q_TINY) {
+        l = Q_TINY;
+    }
     return l;
 }
 
@@ -155,7 +175,9 @@ fn powFromD48(x: D128, y: D128, preferred: i64, rounding: Round, ctxnull: ?*Cont
     const log10X48 = logd48.d48_logMagnitude(logd48.d48_fromD128(x, false), true);
     const u = d48mod.d48_multiply(logd48.d48_fromD128(y, d.d128_signFlag(y)), log10X48);
     if (integerY) {
-        if (expd48.exp10Trivial(sign, u, rounding, ctxnull)) |t| return decide.d48_forceInexact(t, ctxnull);
+        if (expd48.exp10Trivial(sign, u, rounding, ctxnull)) |t| {
+            return decide.d48_forceInexact(t, ctxnull);
+        }
         const s = expd48.exp10Scaled_d48(u);
         return expd48.finalizeScaled(sign, s.z, s.n, rounding, ctxnull);
     }
@@ -165,11 +187,15 @@ fn powFromD48(x: D128, y: D128, preferred: i64, rounding: Round, ctxnull: ?*Cont
     if ((l >= -6176) and (l <= 6144)) {
         return decide.d48_exactWithPreferred(sign, U128{ .v = 1 }, l, preferred, rounding, ctxnull);
     }
-    if (expd48.exp10Trivial(sign, u, rounding, ctxnull)) |t| return t;
+    if (expd48.exp10Trivial(sign, u, rounding, ctxnull)) |t| {
+        return t;
+    }
     const s = expd48.exp10Scaled_d48(u);
     const uMag = mulm.mulPow10_320(U320.fromDw0(1000), @max(0, d48mod.d48_sciExp(u) + 1));
     if (expd48.ambiguousScaled(s, u320m.add_320_320x320(expd48.E_EXP_D48, uMag))) {
-        if (powExact(x, y, preferred, rounding, ctxnull)) |r| return r;
+        if (powExact(x, y, preferred, rounding, ctxnull)) |r| {
+            return r;
+        }
         if (!d48mod.d48_isZero(u) and (d48mod.d48_sciExp(u) < decide.TINY_SCI_EXP - 1)) {
             return decide.d48_forceInexact(decide.d48_onePlusTiny(!d48mod.d48_signFlag(u), rounding, ctxnull), ctxnull);
         }
@@ -192,17 +218,25 @@ fn powExact(x: D128, y: D128, preferred: i64, rounding: Round, ctxnull: ?*Contex
         cy /= 10;
         qy += 1;
     }
-    if (qy >= 0) return null; // an integer y never reaches this path
+    if (qy >= 0) {
+        return null; // an integer y never reaches this path
+    }
     const k = -qy;
     var t2: i64 = 0;
-    while ((t2 < k) and ((cy & 1) == 0)) : (t2 += 1) cy >>= 1;
+    while ((t2 < k) and ((cy & 1) == 0)) : (t2 += 1) {
+        cy >>= 1;
+    }
     var t5: i64 = 0;
-    while ((t5 < k) and (cy % 5 == 0)) : (t5 += 1) cy /= 5;
+    while ((t5 < k) and (cy % 5 == 0)) : (t5 += 1) {
+        cy /= 5;
+    }
     const m: u128 = cy;
     const a2 = k - t2;
     const a5 = k - t5;
     // |A|, |B| < 2^14: a larger n divides them only when x = 1 (decided elsewhere).
-    if ((a2 > 20) or (a5 > 10)) return null;
+    if ((a2 > 20) or (a5 > 10)) {
+        return null;
+    }
     const n: i64 = (@as(i64, 1) << @intCast(a2)) * std.math.pow(i64, 5, a5);
 
     // x = 2^A·5^B·w.
@@ -210,28 +244,40 @@ fn powExact(x: D128, y: D128, preferred: i64, rounding: Round, ctxnull: ?*Contex
     const p2: i64 = @ctz(cx);
     cx >>= @intCast(p2);
     var p5: i64 = 0;
-    while (cx % 5 == 0) : (p5 += 1) cx /= 5;
+    while (cx % 5 == 0) : (p5 += 1) {
+        cx /= 5;
+    }
     const A = p2 + d.d128_qExp(x);
     const B = p5 + d.d128_qExp(x);
-    if ((@rem(A, n) != 0) or (@rem(B, n) != 0)) return null;
+    if ((@rem(A, n) != 0) or (@rem(B, n) != 0)) {
+        return null;
+    }
 
     // r^m, with w = r^n checked one root at a time (each step must be exact).
     var rm: u128 = 1;
     if (cx != 1) {
-        if ((n > 71) or d.d128_signFlag(y) or (m > 71)) return null;
+        if ((n > 71) or d.d128_signFlag(y) or (m > 71)) {
+            return null;
+        }
         var r = cx;
         var j: i64 = 0;
-        while (j < a5) : (j += 1) r = iroot5(r) orelse return null;
+        while (j < a5) : (j += 1) {
+            r = iroot5(r) orelse return null;
+        }
         j = 0;
         while (j < a2) : (j += 1) {
             const sq: u128 = std.math.sqrt(r);
-            if (sq * sq != r) return null;
+            if (sq * sq != r) {
+                return null;
+            }
             r = sq;
         }
         var i: u128 = 0;
         while (i < m) : (i += 1) {
             const t = @mulWithOverflow(rm, r);
-            if ((t[1] != 0) or (t[0] >= POW10_34)) return null;
+            if ((t[1] != 0) or (t[0] >= POW10_34)) {
+                return null;
+            }
             rm = t[0];
         }
     }
@@ -242,12 +288,18 @@ fn powExact(x: D128, y: D128, preferred: i64, rounding: Round, ctxnull: ?*Contex
     const ap: i128 = @divExact(A, n) * mS;
     const bp: i128 = @divExact(B, n) * mS;
     const dd = ap - bp;
-    if ((dd > 112) or (dd < -48)) return null; // 2^dd or 5^−dd alone is over 34 digits
+    if ((dd > 112) or (dd < -48)) {
+        return null; // 2^dd or 5^−dd alone is over 34 digits
+    }
     const e = @min(ap, bp);
-    if ((e < -6176 - 40) or (e > 6144 + 40)) return null; // fully out of range: the D48 path decides
+    if ((e < -6176 - 40) or (e > 6144 + 40)) {
+        return null; // fully out of range: the D48 path decides
+    }
     const f: u128 = if (dd >= 0) @as(u128, 1) << @intCast(dd) else std.math.pow(u128, 5, @intCast(-dd));
     const t = @mulWithOverflow(rm, f);
-    if ((t[1] != 0) or (t[0] >= POW10_34)) return null;
+    if ((t[1] != 0) or (t[0] >= POW10_34)) {
+        return null;
+    }
     return decide.d48_exactWithPreferred(false, U128{ .v = t[0] }, @intCast(e), preferred, rounding, ctxnull);
 }
 
@@ -255,32 +307,48 @@ const POW10_34: u128 = 10_000_000_000_000_000_000_000_000_000_000_000;
 
 /// The exact integer fifth root of v, or null.
 fn iroot5(v: u128) ?u128 {
-    if (v >= POW10_34) return null; // r^5 < 10^34 keeps r below 7·10^6
+    if (v >= POW10_34) {
+        return null; // r^5 < 10^34 keeps r below 7·10^6
+    }
     const est: u128 = @intFromFloat(@round(std.math.pow(f64, @floatFromInt(v), 0.2)));
     var r: u128 = if (est > 0) est - 1 else 0;
     while (r <= est + 1) : (r += 1) {
-        if (r * r * r * r * r == v) return r;
+        if (r * r * r * r * r == v) {
+            return r;
+        }
     }
     return null;
 }
 
 pub fn d128_isExactIntegral(x: D128) bool {
-    if (!d.d128_isFIN(x)) return false;
-    if (d.d128_isZER(x)) return true;
+    if (!d.d128_isFIN(x)) {
+        return false;
+    }
+    if (d.d128_isZER(x)) {
+        return true;
+    }
     const q = d.d128_qExp(x);
-    if (q >= 0) return true;
+    if (q >= 0) {
+        return true;
+    }
     const drop = -q;
     const digitLen = d.d128_digitLen(x);
-    if (drop >= digitLen) return false; // |x| < 1, nonzero
+    if (drop >= digitLen) {
+        return false; // |x| < 1, nonzero
+    }
     const qr = div_pow10.div_128_pow10_q128res(d.d128_u128(x), drop);
     return qr.residue == residue.RESIDUE_EXACT;
 }
 
 fn d128_isOddIntegral(x: D128) bool {
     const q = d.d128_qExp(x);
-    if (q > 0) return false; // a multiple of 10
+    if (q > 0) {
+        return false; // a multiple of 10
+    }
     const c = d.d128_u128(x);
-    if (q == 0) return (c.dw0() & 1) != 0;
+    if (q == 0) {
+        return (c.dw0() & 1) != 0;
+    }
     const qr = div_pow10.div_128_pow10_q128res(c, -q);
     return (qr.quotDw0 & 1) != 0;
 }

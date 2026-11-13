@@ -22,13 +22,17 @@ pub fn add_256_128x128(xDw0: i64, xDw1: i64, yDw0: i64, yDw1: i64) U256 {
 
 pub fn add_256_256x64(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, y: i64) U256 {
     const r = @addWithOverflow(p256(xDw0, xDw1, xDw2, xDw3), @as(u256, @as(u64, @bitCast(y))));
-    if (r[1] != 0) impossible("add_256_256x64 overflow");
+    if (r[1] != 0) {
+        impossible("add_256_256x64 overflow");
+    }
     return U256{ .v = r[0] };
 }
 
 pub fn add_256_256x128(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, yDw0: i64, yDw1: i64) U256 {
     const r = @addWithOverflow(p256(xDw0, xDw1, xDw2, xDw3), p128(yDw0, yDw1));
-    if (r[1] != 0) impossible("add_256_256x128 overflow");
+    if (r[1] != 0) {
+        impossible("add_256_256x128 overflow");
+    }
     return U256{ .v = r[0] };
 }
 
@@ -43,7 +47,9 @@ pub fn add_256_256x256(
     yDw3: i64,
 ) U256 {
     const r = @addWithOverflow(p256(xDw0, xDw1, xDw2, xDw3), p256(yDw0, yDw1, yDw2, yDw3));
-    if (r[1] != 0) impossible("add_256_256x256 overflow");
+    if (r[1] != 0) {
+        impossible("add_256_256x256 overflow");
+    }
     return U256{ .v = r[0] };
 }
 
@@ -58,7 +64,9 @@ pub fn sub_256_256x256(
     yDw3: i64,
 ) U256 {
     const r = @subWithOverflow(p256(xDw0, xDw1, xDw2, xDw3), p256(yDw0, yDw1, yDw2, yDw3));
-    if (r[1] != 0) impossible("sub_256_256x256 underflow");
+    if (r[1] != 0) {
+        impossible("sub_256_256x256 underflow");
+    }
     return U256{ .v = r[0] };
 }
 

@@ -117,7 +117,9 @@ pub fn d128_expm1_ctx(x: D128, ctx: *Context) D128 {
 }
 pub fn d128_expm1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (d.d128_isFIN(x)) {
-        if (d.d128_isZER(x)) return x; // expm1(±0) = ±0
+        if (d.d128_isZER(x)) {
+            return x; // expm1(±0) = ±0
+        }
         return expM1FNZ(x, rounding, ctxnull);
     }
     return expM1NonFinite(x, ctxnull);
@@ -134,7 +136,9 @@ pub fn d128_exp10m1_ctx(x: D128, ctx: *Context) D128 {
 }
 pub fn d128_exp10m1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (d.d128_isFIN(x)) {
-        if (d.d128_isZER(x)) return x; // exp10m1(±0) = ±0
+        if (d.d128_isZER(x)) {
+            return x; // exp10m1(±0) = ±0
+        }
         return exp10M1FNZ(x, rounding, ctxnull);
     }
     return expM1NonFinite(x, ctxnull);
@@ -145,23 +149,35 @@ pub fn d128_exp10m1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D1
 /// Log family: −1 → −∞ with divideByZero; below −1 (and −∞) → invalid; +∞ → +∞.
 fn logP1Dispatch(x: D128, base: i64, rounding: Round, ctxnull: ?*Context) D128 {
     if (d.d128_isFIN(x)) {
-        if (d.d128_isZER(x)) return x; // ±0, sign and exponent kept
+        if (d.d128_isZER(x)) {
+            return x; // ±0, sign and exponent kept
+        }
         if (d.d128_signFlag(x)) {
             const cmp = cmpm.cmpMagFnzFnz(x, D128.from_value(1));
-            if (cmp == 0) return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, true);
-            if (cmp > 0) return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .LOG_OF_NEG_NUMBER);
+            if (cmp == 0) {
+                return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, true);
+            }
+            if (cmp > 0) {
+                return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .LOG_OF_NEG_NUMBER);
+            }
         }
         return logP1FNZ(x, base, rounding, ctxnull);
     }
-    if (d.d128_isNAN(x)) return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
+    if (d.d128_isNAN(x)) {
+        return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
+    }
     verify(d.d128_isINF(x), "");
-    if (d.d128_signFlag(x)) return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .LOG_OF_NEG_NUMBER);
+    if (d.d128_signFlag(x)) {
+        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .LOG_OF_NEG_NUMBER);
+    }
     return d.D128_POS_INFINITY;
 }
 
 /// Exp family: +∞ → +∞, −∞ → −1 exactly, NaN propagates.
 fn expM1NonFinite(x: D128, ctxnull: ?*Context) D128 {
-    if (d.d128_isNAN(x)) return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
+    if (d.d128_isNAN(x)) {
+        return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
+    }
     verify(d.d128_isINF(x), "");
     return if (d.d128_signFlag(x)) D128.from_value(-1) else d.D128_POS_INFINITY;
 }
@@ -180,7 +196,9 @@ fn logP1FNZ(x: D128, base: i64, rounding: Round, ctxnull: ?*Context) D128 {
             if (d.d128_sciExp(x) < decide.TINY_SCI_EXP) {
                 return nudgeD128(x, false, rounding, ctxnull); // x − x²/2: x nudged down
             }
-            if (secondOrder(x, false, rounding, ctxnull)) |r| return r;
+            if (secondOrder(x, false, rounding, ctxnull)) |r| {
+                return r;
+            }
         }
         return decide.d48_forceInexact(decide.finalizeD48_ctxnull(l, rounding, ctxnull), ctxnull);
     }
@@ -190,7 +208,9 @@ fn logP1FNZ(x: D128, base: i64, rounding: Round, ctxnull: ?*Context) D128 {
     if (!series and decide.d48_ambiguous48(r, u320m.add_320_320x320(E_LOG_D48, U320.fromDw0(1)))) {
         if (d.d128_sciExp(x) < 34) {
             // 1 + x is exact (t); every exact case is below 10^34.
-            if (logP1ExactPower(t, base)) |k| return D128.from_value(k);
+            if (logP1ExactPower(t, base)) |k| {
+                return D128.from_value(k);
+            }
         } else if ((base == LOGP1_BASE_10) and logm.isExactPowerOf10(x)) {
             // RP: log10(10^k + 1) = k + 1/(10^k·ln10) − …: k nudged up.
             return decide.d48_nudge_320(false, 0, U320.fromDw0(d.d128_sciExp(x)), true, rounding, ctxnull);
@@ -205,21 +225,31 @@ fn logP1ExactPower(t: D48, base: i64) ?i64 {
     var q = d48mod.d48_qExp(t);
     while (true) {
         const qr = recip.divPow10_q320res_320_recipmul_1(c);
-        if (qr.residue != residue.RESIDUE_EXACT) break;
+        if (qr.residue != residue.RESIDUE_EXACT) {
+            break;
+        }
         c = qr.quot();
         q += 1;
     }
-    if ((c.dw2() | c.dw3() | c.dw4()) != 0) return null; // c' >= 2^128: neither 1, 2^k (k <= 112) nor 5^k (k <= 34)
+    if ((c.dw2() | c.dw3() | c.dw4()) != 0) {
+        return null; // c' >= 2^128: neither 1, 2^k (k <= 112) nor 5^k (k <= 34)
+    }
     const u: u128 = @truncate(c.v);
-    if (base == LOGP1_BASE_10) return if ((u == 1) and (q != 0)) q else null;
+    if (base == LOGP1_BASE_10) {
+        return if ((u == 1) and (q != 0)) q else null;
+    }
     if (q == 0) {
         // t = c': a power of two other than 1
         return if ((u != 1) and ((u & (u - 1)) == 0)) @as(i64, @ctz(u)) else null;
     }
-    if ((q > 0) or (q < -34)) return null; // c'·10^q has a factor 5; 2^k needs k >= −34
+    if ((q > 0) or (q < -34)) {
+        return null; // c'·10^q has a factor 5; 2^k needs k >= −34
+    }
     var p: u128 = 1; // t = 2^q = 5^−q · 10^q; 5^34 < 2^80
     var i: i64 = 0;
-    while (i < -q) : (i += 1) p *= 5;
+    while (i < -q) : (i += 1) {
+        p *= 5;
+    }
     return if (u == p) q else null;
 }
 
@@ -242,15 +272,21 @@ pub fn d48_expm1Series(x: D48) D48 {
 fn expM1FNZ(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const neg = d.d128_signFlag(x);
     const sci = d.d128_sciExp(x);
-    if (!neg and (sci >= 6)) return finalize.finalizeOverflow_ctxnull(false, rounding, ctxnull);
-    if (neg and (sci >= 2)) return minusOnePlusTiny(rounding, ctxnull); // x <= −100: e^x < 10^-43
+    if (!neg and (sci >= 6)) {
+        return finalize.finalizeOverflow_ctxnull(false, rounding, ctxnull);
+    }
+    if (neg and (sci >= 2)) {
+        return minusOnePlusTiny(rounding, ctxnull); // x <= −100: e^x < 10^-43
+    }
     if (sci < SERIES_SCI_EXP) {
         const r = d48_expm1Series(logd48.d48_fromD128(x, neg));
         if (decide.d48_ambiguous48(r, E_SERIES_D48)) {
             if (sci < decide.TINY_SCI_EXP) {
                 return nudgeD128(x, true, rounding, ctxnull); // x + x²/2: x nudged up
             }
-            if (secondOrder(x, true, rounding, ctxnull)) |v| return v;
+            if (secondOrder(x, true, rounding, ctxnull)) |v| {
+                return v;
+            }
         }
         return decide.d48_forceInexact(decide.finalizeD48_ctxnull(r, rounding, ctxnull), ctxnull);
     }
@@ -259,7 +295,9 @@ fn expM1FNZ(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
 
 /// 10^x − 1 for a finite non-zero x.
 fn exp10M1FNZ(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    if (powm.d128_isExactIntegral(x)) return exp10M1Integer(x, rounding, ctxnull);
+    if (powm.d128_isExactIntegral(x)) {
+        return exp10M1Integer(x, rounding, ctxnull);
+    }
     const neg = d.d128_signFlag(x);
     const xd = logd48.d48_fromD128(x, neg);
     if (!neg and (d48cmp.d48_cmpMag(xd, d48mod.d48_fromInt32(6200)) > 0)) {
@@ -285,9 +323,13 @@ fn expM1Kernel(s: expd48.Scaled, xdOpt: ?D48, rounding: Round, ctxnull: ?*Contex
     const shift = @max(0, d48mod.d48_sciExp(bigS) - d48mod.d48_sciExp(r));
     const e = u320m.add_320_320x320(mulm.mulPow10_320(expd48.E_EXP_D48, shift), U320.fromDw0(1));
     if (decide.d48_ambiguous48(r, e)) {
-        if (d48mod.d48_sciExp(bigS) < decide.TINY_SCI_EXP) return minusOnePlusTiny(rounding, ctxnull);
+        if (d48mod.d48_sciExp(bigS) < decide.TINY_SCI_EXP) {
+            return minusOnePlusTiny(rounding, ctxnull);
+        }
         if (xdOpt) |xd| {
-            if (nearNegativeInteger(xd, rounding, ctxnull)) |v| return v;
+            if (nearNegativeInteger(xd, rounding, ctxnull)) |v| {
+                return v;
+            }
         }
     }
     return decide.d48_forceInexact(decide.finalizeD48_ctxnull(r, rounding, ctxnull), ctxnull);
@@ -302,9 +344,15 @@ fn exp10M1Integer(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
         (if (neg) -1_000_000_000 else 1_000_000_000)
     else
         d48round.d48_toLongOrMin(logd48.d48_fromD128(x, neg));
-    if (k > 6145) return finalize.finalizeOverflow_ctxnull(false, rounding, ctxnull);
-    if (k > 34) return decide.d48_nudge_320(false, k, U320.fromDw0(1), false, rounding, ctxnull);
-    if (k < -34) return minusOnePlusTiny(rounding, ctxnull);
+    if (k > 6145) {
+        return finalize.finalizeOverflow_ctxnull(false, rounding, ctxnull);
+    }
+    if (k > 34) {
+        return decide.d48_nudge_320(false, k, U320.fromDw0(1), false, rounding, ctxnull);
+    }
+    if (k < -34) {
+        return minusOnePlusTiny(rounding, ctxnull);
+    }
     const nines = U128{ .v = std.math.pow(u128, 10, @intCast(@abs(k))) - 1 };
     return if (k > 0) D128.from_sign_qexp_coeff(false, 0, nines) else D128.from_sign_qexp_coeff(true, k, nines);
 }
@@ -313,12 +361,18 @@ fn exp10M1Integer(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
 /// RN_SCI_EXP: 10^x − 1 = (10^k − 1) + 10^k·(10^δ − 1), whose second term is below
 /// D48's resolution; the result is 10^k − 1 nudged by δ's sign. null otherwise.
 fn nearNegativeInteger(xd: D48, rounding: Round, ctxnull: ?*Context) ?D128 {
-    if (!d48mod.d48_signFlag(xd)) return null;
+    if (!d48mod.d48_signFlag(xd)) {
+        return null;
+    }
     const kd = d48round.d48_roundToIntegralTiesToAway(xd);
     const k = d48round.d48_toLongOrMin(kd);
-    if ((k < -34) or (k > -1)) return null;
+    if ((k < -34) or (k > -1)) {
+        return null;
+    }
     const delta = d48addsub.d48_subtract(xd, kd); // exact: x has at most 34 digits
-    if (d48mod.d48_isZero(delta) or (d48mod.d48_sciExp(delta) + k >= RN_SCI_EXP)) return null;
+    if (d48mod.d48_isZero(delta) or (d48mod.d48_sciExp(delta) + k >= RN_SCI_EXP)) {
+        return null;
+    }
     const nines = u320m.sub_320_320x320(mulm.mulPow10_320(U320.fromDw0(1), -k), U320.fromDw0(1));
     return decide.d48_nudge_320(true, k, nines, !d48mod.d48_signFlag(delta), rounding, ctxnull);
 }
@@ -341,14 +395,18 @@ fn nudgeD128(x: D128, up: bool, rounding: Round, ctxnull: ?*Context) D128 {
 /// toward x's sign (the x³ term has x's sign in both). Only such x can put v2 on
 /// a decimal128 point or midpoint. null when the gate fails.
 fn secondOrder(x: D128, isExpm1: bool, rounding: Round, ctxnull: ?*Context) ?D128 {
-    if (d.d128_sciExp(x) >= R2_SCI_EXP) return null;
+    if (d.d128_sciExp(x) >= R2_SCI_EXP) {
+        return null;
+    }
     var c = d.d128_u128(x).v;
     var q = d.d128_qExp(x);
     while (c % 10 == 0) {
         c /= 10;
         q += 1;
     }
-    if (c >= 100_000_000) return null;
+    if (c >= 100_000_000) {
+        return null;
+    }
     // x = c·10^q, x²/2 = 5c²·10^(2q−1): v2 = ±(c·10^(1−q) ± 5c²)·10^(2q−1), with
     // 1 − q = digitLen(c) − sciExp(x) <= 8 + 35, so the lead stays below 10^51.
     const lead = mulm.mulPow10_320(U320.fromDw0(@intCast(c)), 1 - q);

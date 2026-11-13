@@ -117,7 +117,9 @@ pub fn roundToIntegral128_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context, 
         const roundUp = needsRoundUp(rounding, xSign, false, res);
         const z = if (roundUp) d.decimalFNZ_64x64(xSign, 0, 1, 0) else d.d128_zero(xSign, 0);
         if (!suppressInexact) {
-            if (ctxnull) |c| return ctx_mod.ctxSignalInexact_ctxnull(c, z);
+            if (ctxnull) |c| {
+                return ctx_mod.ctxSignalInexact_ctxnull(c, z);
+            }
         }
         return z;
     }
@@ -208,7 +210,9 @@ pub fn d128ConvertToInt64_ctxnull(x: D128, rounding: Round, suppressInexact: boo
                 const roundUp = needsRoundUp(rounding, sign, false, res);
                 const ret: i64 = if (!roundUp) 0 else (shl1(signMask) | 1); // 0→1, −1→−1
                 if (!suppressInexact) {
-                    if (ctxnull) |c| _ = ctx_mod.ctxSignalInexact_ctxnull(c, x);
+                    if (ctxnull) |c| {
+                        _ = ctx_mod.ctxSignalInexact_ctxnull(c, x);
+                    }
                 }
                 return ret;
             }
@@ -225,7 +229,9 @@ pub fn d128ConvertToInt64_ctxnull(x: D128, rounding: Round, suppressInexact: boo
                 if (r0 >= 0 or (r0 == INT64_MIN and sign)) {
                     const ret = (r0 ^ signMask) -% signMask;
                     if (!suppressInexact and (qr.residue != residue.RESIDUE_EXACT)) {
-                        if (ctxnull) |c| _ = ctx_mod.ctxSignalInexact_ctxnull(c, x);
+                        if (ctxnull) |c| {
+                            _ = ctx_mod.ctxSignalInexact_ctxnull(c, x);
+                        }
                     }
                     return ret;
                 }
@@ -238,14 +244,18 @@ pub fn d128ConvertToInt64_ctxnull(x: D128, rounding: Round, suppressInexact: boo
 }
 
 pub fn d128_fitsInt64(x: D128) bool {
-    if (!d.d128_isFinite(x)) return false;
+    if (!d.d128_isFinite(x)) {
+        return false;
+    }
     const lo = d.d128_fromInt64(INT64_MIN);
     const hi = d.d128_fromInt64(INT64_MAX);
     return compare.d128_isLessEqual(lo, x) and compare.d128_isLessEqual(x, hi);
 }
 
 pub fn d128_fitsUInt64(x: D128) bool {
-    if (!d.d128_isFinite(x)) return false;
+    if (!d.d128_isFinite(x)) {
+        return false;
+    }
     const nonNegative = d.d128_isZER(x) or !d.d128_isNegative(x);
     const hi = d.d128_fromUInt64(UINT64_MAX);
     return nonNegative and compare.d128_isLessEqual(x, hi);
@@ -291,7 +301,9 @@ pub fn d128ConvertToUInt64_ctxnull(x: D128, rounding: Round, suppressInexact: bo
     // `isEqual` compares values (not cohorts), so `5.00 -> 5` is exact.
     if (!suppressInexact) {
         if (ctxnull) |c| {
-            if (!compare.d128_isEqual(t, x)) _ = ctx_mod.ctxSignalInexact_ctxnull(c, x);
+            if (!compare.d128_isEqual(t, x)) {
+                _ = ctx_mod.ctxSignalInexact_ctxnull(c, x);
+            }
         }
     }
     const cu = d.d128_u128(t);

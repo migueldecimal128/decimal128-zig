@@ -23,8 +23,12 @@ inline fn imin(a: i64, b: i64) i64 {
 
 pub fn d48_add(x: D48, y: D48) D48 {
     // A zero operand short-circuits (the alignment paths would shred precision).
-    if (d48mod.d48_isZero(y)) return x;
-    if (d48mod.d48_isZero(x)) return y;
+    if (d48mod.d48_isZero(y)) {
+        return x;
+    }
+    if (d48mod.d48_isZero(x)) {
+        return y;
+    }
     if (x.qExpAndSignBit == y.qExpAndSignBit) {
         return d48_addAlignedLikeSign(x, y);
     }

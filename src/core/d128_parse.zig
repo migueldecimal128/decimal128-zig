@@ -48,13 +48,17 @@ const Txt = struct {
     i: usize,
 
     fn nextChar(t: *Txt) u8 {
-        if (t.i >= t.s.len) return 0;
+        if (t.i >= t.s.len) {
+            return 0;
+        }
         const c = t.s[t.i];
         t.i += 1;
         return c;
     }
     fn nextCharLowercase(t: *Txt) u8 {
-        if (t.i >= t.s.len) return 0;
+        if (t.i >= t.s.len) {
+            return 0;
+        }
         const c = t.s[t.i];
         t.i += 1;
         return c | 0x20;
@@ -103,8 +107,12 @@ fn parseFiniteValueText(sign: bool, chFirst: u8, txt: *Txt, maxDigitLen: i64) Fi
             }
             fractionalDigitCount += if (hasDot) 1 else 0;
         } else if (ch == a.ascii_dot) {
-            if (hasDot) return finiteFailure(.DOUBLE_DOT);
-            if (chPrev == a.ascii_underbar) return finiteFailure(.INVALID_UNDERSCORE_LOCATION);
+            if (hasDot) {
+                return finiteFailure(.DOUBLE_DOT);
+            }
+            if (chPrev == a.ascii_underbar) {
+                return finiteFailure(.INVALID_UNDERSCORE_LOCATION);
+            }
             hasDot = true;
         } else if (ch == a.ascii_underbar) {
             if ((chPrev < a.ascii_0) or (chPrev > a.ascii_9)) {
@@ -119,9 +127,13 @@ fn parseFiniteValueText(sign: bool, chFirst: u8, txt: *Txt, maxDigitLen: i64) Fi
     if (!hasCoefficientDigit) {
         return finiteFailure(.NO_COEFFICIENT_DIGIT);
     }
-    if (chPrev == a.ascii_underbar) return finiteFailure(.INVALID_UNDERSCORE_LOCATION);
+    if (chPrev == a.ascii_underbar) {
+        return finiteFailure(.INVALID_UNDERSCORE_LOCATION);
+    }
     if ((ch | 0x20) == a.ascii_e) {
-        if (chPrev == a.ascii_underbar) return finiteFailure(.INVALID_UNDERSCORE_LOCATION);
+        if (chPrev == a.ascii_underbar) {
+            return finiteFailure(.INVALID_UNDERSCORE_LOCATION);
+        }
         chPrev = ch;
         ch = txt.nextChar();
         if ((ch == a.ascii_minus) or (ch == a.ascii_plus)) {
@@ -144,8 +156,12 @@ fn parseFiniteValueText(sign: bool, chFirst: u8, txt: *Txt, maxDigitLen: i64) Fi
             chPrev = ch;
             ch = txt.nextChar();
         }
-        if (chPrev == a.ascii_underbar) return finiteFailure(.INVALID_UNDERSCORE_LOCATION);
-        if (!hasExpDigit) return finiteFailure(.NO_EXPONENT_DIGIT);
+        if (chPrev == a.ascii_underbar) {
+            return finiteFailure(.INVALID_UNDERSCORE_LOCATION);
+        }
+        if (!hasExpDigit) {
+            return finiteFailure(.NO_EXPONENT_DIGIT);
+        }
         if (expSignificantDigitCount > 4) {
             exp = 9999;
         }
@@ -353,9 +369,15 @@ pub fn d48_parse(s: []const u8) D48 {
         const ch = s[i];
         if ((ch >= a.ascii_0) and (ch <= a.ascii_9)) {
             anyDigit = true;
-            if (hasDot) fracDigits += 1;
-            if ((coeff != 0) or (ch != a.ascii_0)) sigDigits += 1;
-            if (sigDigits > 48) impossible("D48 parse: more than 48 significant digits");
+            if (hasDot) {
+                fracDigits += 1;
+            }
+            if ((coeff != 0) or (ch != a.ascii_0)) {
+                sigDigits += 1;
+            }
+            if (sigDigits > 48) {
+                impossible("D48 parse: more than 48 significant digits");
+            }
             coeff = coeff * 10 + (ch - a.ascii_0);
         } else if ((ch == a.ascii_dot) and !hasDot) {
             hasDot = true;
@@ -363,7 +385,9 @@ pub fn d48_parse(s: []const u8) D48 {
             break;
         }
     }
-    if (!anyDigit) impossible("D48 parse error");
+    if (!anyDigit) {
+        impossible("D48 parse error");
+    }
     var exp: i64 = 0;
     if ((i < s.len) and ((s[i] == 'e') or (s[i] == 'E'))) {
         i += 1;
@@ -375,13 +399,23 @@ pub fn d48_parse(s: []const u8) D48 {
         const start = i;
         while ((i < s.len) and (s[i] >= a.ascii_0) and (s[i] <= a.ascii_9)) : (i += 1) {
             exp = exp * 10 + (s[i] - a.ascii_0);
-            if (exp > 1_000_000_000) impossible("D48 parse: exponent out of range");
+            if (exp > 1_000_000_000) {
+                impossible("D48 parse: exponent out of range");
+            }
         }
-        if (i == start) impossible("D48 parse error");
-        if (expSign) exp = -exp;
+        if (i == start) {
+            impossible("D48 parse error");
+        }
+        if (expSign) {
+            exp = -exp;
+        }
     }
-    if (i != s.len) impossible("D48 parse error");
-    if (coeff == 0) return d48mod.D48_ZERO; // the internal domain has no −0
+    if (i != s.len) {
+        impossible("D48 parse error");
+    }
+    if (coeff == 0) {
+        return d48mod.D48_ZERO; // the internal domain has no −0
+    }
     return d48mod.d48_fromSignQExp_160(sign, exp - fracDigits, .{ .v = coeff });
 }
 

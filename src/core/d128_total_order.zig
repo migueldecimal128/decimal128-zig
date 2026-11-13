@@ -46,8 +46,12 @@ fn compareTotalMagNonNaN(x: D128, y: D128) i64 {
     if (d.d128_isINF(y)) {
         return -1;
     }
-    if (d.d128_isFNZ(x)) return 1; // FNZ > ZER in magnitude
-    if (d.d128_isFNZ(y)) return -1;
+    if (d.d128_isFNZ(x)) {
+        return 1; // FNZ > ZER in magnitude
+    }
+    if (d.d128_isFNZ(y)) {
+        return -1;
+    }
     verify(d.d128_isZER(x) and d.d128_isZER(y), "");
     return cmpInt(d.d128_qExp(x), d.d128_qExp(y));
 }
@@ -62,8 +66,12 @@ fn compareTotalMagFnzFnz(x: D128, y: D128) i64 {
 
 fn compareTotalMagNaN(x: D128, y: D128, xNaN: bool, yNaN: bool) i64 {
     verify(xNaN or yNaN, "");
-    if (!xNaN) return -1; // non-NaN < NaN in magnitude
-    if (!yNaN) return 1;
+    if (!xNaN) {
+        return -1; // non-NaN < NaN in magnitude
+    }
+    if (!yNaN) {
+        return 1;
+    }
     // Both NaN. sNaN sorts after qNaN in the positive half (larger magnitude).
     const xSNAN = d.d128_isSNAN(x);
     const ySNAN = d.d128_isSNAN(y);

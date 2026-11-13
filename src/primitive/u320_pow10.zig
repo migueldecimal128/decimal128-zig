@@ -17,13 +17,17 @@ const tables = @import("primitive_tables.zig");
 pub inline fn cmp_int_320_pow10(x: U320, p: i64) i64 {
     verify((p >= 0) and (p <= 96), "");
     if (p <= 38) {
-        if ((x.v >> 128) != 0) return 1;
+        if ((x.v >> 128) != 0) {
+            return 1;
+        }
         const lo: u128 = @truncate(x.v);
         const t = tables.pow10U128(p).v;
         return if (lo < t) -1 else if (lo == t) 0 else 1;
     }
     if (p <= 77) {
-        if ((x.v >> 256) != 0) return 1;
+        if ((x.v >> 256) != 0) {
+            return 1;
+        }
         const i = p - 39;
         const lo: u256 = @truncate(x.v);
         const t: u256 = (@as(u256, @as(u64, @bitCast(tables.pow10_256_dw3(i)))) << 192) |
@@ -39,7 +43,9 @@ pub inline fn cmp_int_320_pow10(x: U320, p: i64) i64 {
 /// estimate picks 10^lo, and the comparison runs at that power's width.
 pub inline fn digitLen_320(x: U320) i64 {
     const bits = u320m.bitLen_int_320(x);
-    if (bits == 0) return 0;
+    if (bits == 0) {
+        return 0;
+    }
     const lo = (bits * 1233) >> 12; // <= 96 for bits <= 320
     return if (cmp_int_320_pow10(x, lo) < 0) lo else lo + 1;
 }
@@ -50,10 +56,16 @@ pub inline fn digitLen_320(x: U320) i64 {
 pub fn residueFromRemainderPow10_320(rem: U320, p: i64) Residue {
     verify((p >= 0) and (p <= 48), "");
     verify(cmp_int_320_pow10(rem, p) < 0, "rem >= 10^p");
-    if (rem.isZero()) return residue.RESIDUE_EXACT;
+    if (rem.isZero()) {
+        return residue.RESIDUE_EXACT;
+    }
     const c = cmp_int_320_pow10(u320m.add_320_320x320(rem, rem), p);
-    if (c < 0) return residue.RESIDUE_LT_HALF;
-    if (c == 0) return residue.RESIDUE_HALF;
+    if (c < 0) {
+        return residue.RESIDUE_LT_HALF;
+    }
+    if (c == 0) {
+        return residue.RESIDUE_HALF;
+    }
     return residue.RESIDUE_GT_HALF;
 }
 
@@ -61,9 +73,15 @@ pub fn residueFromRemainderPow10_320(rem: U320, p: i64) Residue {
 /// 2·rem < 2^320): the D48 divide's remainder.
 pub fn residueFromRemainderDivisor_320(rem: U320, divisor: U320) Residue {
     verify(u320m.isLt_bool_320x320(rem, divisor), "rem >= divisor");
-    if (rem.isZero()) return residue.RESIDUE_EXACT;
+    if (rem.isZero()) {
+        return residue.RESIDUE_EXACT;
+    }
     const c = u320m.cmp_int_320x320(u320m.add_320_320x320(rem, rem), divisor);
-    if (c < 0) return residue.RESIDUE_LT_HALF;
-    if (c == 0) return residue.RESIDUE_HALF;
+    if (c < 0) {
+        return residue.RESIDUE_LT_HALF;
+    }
+    if (c == 0) {
+        return residue.RESIDUE_HALF;
+    }
     return residue.RESIDUE_GT_HALF;
 }

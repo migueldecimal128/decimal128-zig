@@ -29,11 +29,15 @@ pub fn isqrt_320(r: U320) U192 {
     var x: U320 = u320m.shl_320_320(U320{ .v = start + 4 }, half - 20);
     // Near 2^320 the padded start can reach 2^160; the root is below it, so the
     // largest 160-bit value is still a start from above (and a valid divisor).
-    if (u320m.bitLen_int_320(x) > 160) x = U320{ .v = ROOT_MAX };
+    if (u320m.bitLen_int_320(x) > 160) {
+        x = U320{ .v = ROOT_MAX };
+    }
     while (true) {
         const q = divmg.divRem_320_160_mg(r, x.toU192()).quot();
         const y = u320m.shr_320_320(u320m.add_320_320x320(x, q), 1);
-        if (!u320m.isLt_bool_320x320(y, x)) break;
+        if (!u320m.isLt_bool_320x320(y, x)) {
+            break;
+        }
         x = y;
     }
     return x.toU192();

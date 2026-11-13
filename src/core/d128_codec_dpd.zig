@@ -193,7 +193,9 @@ fn declets6FromBin(bin: i64) i64 {
 
 pub fn dpdDecodeDeclet(declet: i64) i64 {
     verify(ucmp(declet, 1023) <= 0, "");
-    if (declet == 0) return 0;
+    if (declet == 0) {
+        return 0;
+    }
 
     const p = ushr(declet, 9) & 1;
     const q = ushr(declet, 8) & 1;
@@ -236,7 +238,9 @@ pub fn dpdDecodeDeclet(declet: i64) i64 {
 
 pub fn dpdEncodeDeclet(n: i64) i64 {
     verify(ucmp(n, 999) <= 0, "");
-    if (n == 0) return 0;
+    if (n == 0) {
+        return 0;
+    }
 
     const q10 = ushr(n * 205, 11); // n / 10
     const q100 = ushr(n * 41, 12); // n / 100

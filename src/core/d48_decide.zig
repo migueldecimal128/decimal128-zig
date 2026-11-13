@@ -36,20 +36,36 @@ const verify = @import("../verify.zig").verify;
 /// is cmp_int_320_pow10. tail ≥ unit − e ⇔ tail + e ≥ 10^drop, and (the unit is
 /// even) |tail − unit/2| ≤ e ⇔ 2·tail − 2e ≤ 10^drop ≤ 2·tail + 2e.
 pub fn d48_ambiguous(coeff: U320, qExp: i64, e: U320) bool {
-    if (coeff.isZero() or e.isZero()) return false;
+    if (coeff.isZero() or e.isZero()) {
+        return false;
+    }
     const len = pow10m.digitLen_320(coeff);
     var drop = len - 34;
-    if (qExp + drop < -6176) drop = -6176 - qExp;
-    if (drop <= 0) return true; // R is representable, the true value is not
-    if (drop > 96) return u320m.cmp_int_320x320(coeff, e) <= 0; // far below half a unit unless ~0
+    if (qExp + drop < -6176) {
+        drop = -6176 - qExp;
+    }
+    if (drop <= 0) {
+        return true; // R is representable, the true value is not
+    }
+    if (drop > 96) {
+        return u320m.cmp_int_320x320(coeff, e) <= 0; // far below half a unit unless ~0
+    }
     const q = recip.divPow10_q320res_320_recipmul(coeff, drop).quot();
     const tail = u320m.sub_320_320x320(coeff, mulm.mulPow10_320(q, drop));
-    if (u320m.cmp_int_320x320(tail, e) <= 0) return true;
-    if (pow10m.cmp_int_320_pow10(u320m.add_320_320x320(tail, e), drop) >= 0) return true;
+    if (u320m.cmp_int_320x320(tail, e) <= 0) {
+        return true;
+    }
+    if (pow10m.cmp_int_320_pow10(u320m.add_320_320x320(tail, e), drop) >= 0) {
+        return true;
+    }
     const twoTail = u320m.add_320_320x320(tail, tail);
     const twoE = u320m.add_320_320x320(e, e);
-    if (pow10m.cmp_int_320_pow10(u320m.add_320_320x320(twoTail, twoE), drop) < 0) return false;
-    if (u320m.cmp_int_320x320(twoTail, twoE) <= 0) return true;
+    if (pow10m.cmp_int_320_pow10(u320m.add_320_320x320(twoTail, twoE), drop) < 0) {
+        return false;
+    }
+    if (u320m.cmp_int_320x320(twoTail, twoE) <= 0) {
+        return true;
+    }
     return pow10m.cmp_int_320_pow10(u320m.sub_320_320x320(twoTail, twoE), drop) <= 0;
 }
 
@@ -62,7 +78,11 @@ pub fn d48_exactWithPreferred(sign: bool, cIn: U128, qIn: i64, preferred: i64, r
     if (preferred < q) {
         const len = digitLen_int_128(c.dw0(), c.dw1());
         var pad = @min(q - preferred, 34 - len);
-        if (q > -6176) pad = @min(pad, q + 6176) else pad = 0;
+        if (q > -6176) {
+            pad = @min(pad, q + 6176);
+        } else {
+            pad = 0;
+        }
         if (pad > 0) {
             c = mulPow10_128_128(c.dw0(), c.dw1(), pad);
             q -= pad;
@@ -74,7 +94,9 @@ pub fn d48_exactWithPreferred(sign: bool, cIn: U128, qIn: i64, preferred: i64, r
 /// Signal Inexact on a result whose D48 value happened to land on a decimal128
 /// point although the true value is not exact (its tail fell below 48 digits).
 pub fn d48_forceInexact(dd: D128, ctxnull: ?*Context) D128 {
-    if (ctxnull) |c| return ctx_mod.ctxSignalInexact_ctxnull(c, dd);
+    if (ctxnull) |c| {
+        return ctx_mod.ctxSignalInexact_ctxnull(c, dd);
+    }
     return dd;
 }
 
@@ -112,7 +134,9 @@ pub fn d48_nudge_320(sign: bool, qExp: i64, coeffIn: U320, up: bool, rounding: R
         q -= 35 - len;
     }
     const magnitudeUp = (up != sign);
-    if (!magnitudeUp) c = u320m.sub_320_320x320(c, U320.fromDw0(1));
+    if (!magnitudeUp) {
+        c = u320m.sub_320_320x320(c, U320.fromDw0(1));
+    }
     verify(c.dw4() == 0, "");
     const r = if (magnitudeUp) residue.RESIDUE_LT_HALF else residue.RESIDUE_GT_HALF;
     return finalize.finalize_256_ctxnull(sign, q, U256.new(c.dw0(), c.dw1(), c.dw2(), c.dw3()), r, rounding, ctxnull);
@@ -122,7 +146,9 @@ pub fn d48_nudge_320(sign: bool, qExp: i64, coeffIn: U320, up: bool, rounding: R
 /// the coefficient is padded to 48 digits first, so the test does not depend on
 /// how many trailing zeros the D48 operation left.
 pub fn d48_ambiguous48(r: D48, e: U320) bool {
-    if (d48mod.d48_isZero(r)) return false;
+    if (d48mod.d48_isZero(r)) {
+        return false;
+    }
     var c = d48mod.d48_u320(r);
     var q = d48mod.d48_qExp(r);
     const len = pow10m.digitLen_320(c);

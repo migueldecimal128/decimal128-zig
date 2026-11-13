@@ -36,16 +36,24 @@ pub fn mulWide_640_320x320(x: U320, y: U320) Wide640 {
 /// 78..96 (region C).
 pub inline fn mulPow10_320(x: U320, k: i64) U320 {
     verify((k >= 0) and (k <= 96), "");
-    if (k == 0) return x;
-    if (k <= 19) return mulTrunc_320(x, @as(u64, @bitCast(tables.pow10_128_dw0(k))));
-    if (k <= 38) return mulTrunc_320(x, tables.pow10U128(k).v);
+    if (k == 0) {
+        return x;
+    }
+    if (k <= 19) {
+        return mulTrunc_320(x, @as(u64, @bitCast(tables.pow10_128_dw0(k))));
+    }
+    if (k <= 38) {
+        return mulTrunc_320(x, tables.pow10U128(k).v);
+    }
     const i = k - 39;
     if (k <= 77) {
         const b: u256 = (@as(u256, @as(u64, @bitCast(tables.pow10_256_dw3(i)))) << 192) |
             (@as(u256, @as(u64, @bitCast(tables.pow10_256_dw2(i)))) << 128) |
             (@as(u256, @as(u64, @bitCast(tables.pow10_256_dw1(i)))) << 64) |
             @as(u256, @as(u64, @bitCast(tables.pow10_256_dw0(i))));
-        if (k <= 57) return mulTrunc_320(x, @as(u192, @truncate(b)));
+        if (k <= 57) {
+            return mulTrunc_320(x, @as(u192, @truncate(b)));
+        }
         return mulTrunc_320(x, b);
     }
     return mulTrunc_320(x, tables.pow10U320(k - 78));

@@ -47,12 +47,16 @@ pub fn d48_finalize_320(sign: bool, qExp: i64, coeff: U320, res: Residue) D48 {
     const qDelta = digitLen - 48;
     // Fast paths for the common drops (Z-6, Swift Phase 5): products of two
     // 48-digit values have 95-96 digits; divide quotients 49.
-    const qr: Quot320Residue = switch (qDelta) {
-        48 => recip.divPow10_q320res_320_recipmul_48(coeff),
-        47 => recip.divPow10_q320res_320_recipmul_47(coeff),
-        1 => recip.divPow10_q320res_320_recipmul_1(coeff),
-        else => recip.divPow10_q320res(coeff, qDelta),
-    };
+    var qr: Quot320Residue = undefined;
+    if (qDelta == 48) {
+        qr = recip.divPow10_q320res_320_recipmul_48(coeff);
+    } else if (qDelta == 47) {
+        qr = recip.divPow10_q320res_320_recipmul_47(coeff);
+    } else if (qDelta == 1) {
+        qr = recip.divPow10_q320res_320_recipmul_1(coeff);
+    } else {
+        qr = recip.divPow10_q320res(coeff, qDelta);
+    }
     const totalResidue = residue.residueMerge(qr.residue, res);
     return d48_scaleDownTail(sign, qExp + qDelta, qr.quot(), totalResidue);
 }

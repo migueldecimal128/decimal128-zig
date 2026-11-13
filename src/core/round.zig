@@ -22,14 +22,19 @@ pub const Round = struct {
     }
 
     pub fn description(self: Round) []const u8 {
-        return switch (self.code) {
-            0 => "tiesToEven",
-            1 => "tiesToAway",
-            2 => "towardZero",
-            3 => "towardPositive",
-            4 => "towardNegative",
-            else => "<< INVALID Round >>",
-        };
+        if (self.code == 0) {
+            return "tiesToEven";
+        } else if (self.code == 1) {
+            return "tiesToAway";
+        } else if (self.code == 2) {
+            return "towardZero";
+        } else if (self.code == 3) {
+            return "towardPositive";
+        } else if (self.code == 4) {
+            return "towardNegative";
+        } else {
+            return "<< INVALID Round >>";
+        }
     }
 };
 
