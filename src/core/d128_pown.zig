@@ -283,9 +283,11 @@ pub fn pown_positiveExactCoeff(cIn: u128, n: u64) bool {
 const POW5_U128: [56]u128 = blk: {
     var t: [56]u128 = undefined;
     var p: u128 = 1;
-    for (0..56) |i| {
+    var i: usize = 0;
+    while (i < 56) {
         t[i] = p;
         if (i < 55) p *= 5;
+        i += 1;
     }
     break :blk t;
 };

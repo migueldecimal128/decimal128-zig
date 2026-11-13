@@ -71,12 +71,14 @@ pub fn divRem_320_160_mg(xIn: U320, yIn: U192) Quot320Rem160 {
             // DIV3BY2's precondition fails; the quotient limb is 2^64 − 1.
             qj = U64_MAX;
             var cy: u64 = 0;
-            for (0..n) |i| {
+            var i: usize = 0;
+            while (i < n) {
                 const p: u128 = @as(u128, qj) * d[i] + cy;
                 const lo: u64 = @truncate(p);
                 cy = @truncate(p >> 64);
                 cy += @intFromBool(u[j + i] < lo);
                 u[j + i] -%= lo;
+                i += 1;
             }
             u[j + n] -%= cy;
             verify(u[j + n] == 0, "");
@@ -87,12 +89,14 @@ pub fn divRem_320_160_mg(xIn: U320, yIn: U192) Quot320Rem160 {
             var r1: u64 = @bitCast(s.remDw1);
             // Subtract qj · d[0 .. n-3] (one limb when n == 3) below the estimate.
             var cy: u64 = 0;
-            for (0..n - 2) |i| {
+            var i: usize = 0;
+            while (i < n - 2) {
                 const p: u128 = @as(u128, qj) * d[i] + cy;
                 const lo: u64 = @truncate(p);
                 cy = @truncate(p >> 64);
                 cy += @intFromBool(u[j + i] < lo);
                 u[j + i] -%= lo;
+                i += 1;
             }
             const b0 = r0 < cy;
             r0 -%= cy;
@@ -102,10 +106,12 @@ pub fn divRem_320_160_mg(xIn: U320, yIn: U192) Quot320Rem160 {
             if (b1) {
                 // qj was one too large: add the divisor back.
                 var c: u64 = 0;
-                for (0..n - 1) |i| {
+                i = 0;
+                while (i < n - 1) {
                     const t: u128 = @as(u128, u[j + i]) + d[i] + c;
                     u[j + i] = @truncate(t);
                     c = @truncate(t >> 64);
+                    i += 1;
                 }
                 r1 +%= d1 +% c;
                 qj -%= 1;
@@ -116,7 +122,11 @@ pub fn divRem_320_160_mg(xIn: U320, yIn: U192) Quot320Rem160 {
         q[j] = qj;
     }
     var rem: u192 = 0;
-    for (0..n) |i| rem |= @as(u192, u[i]) << @intCast(64 * i);
+    var i: usize = 0;
+    while (i < n) {
+        rem |= @as(u192, u[i]) << @intCast(64 * i);
+        i += 1;
+    }
     return Quot320Rem160.new(assemble(q), U192{ .v = rem >> shift });
 }
 

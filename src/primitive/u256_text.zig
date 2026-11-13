@@ -19,7 +19,10 @@ pub fn u256_from_decimal(s: []const u8) U256 {
     var total_significant_digits: i64 = 0;
     var seen_non_zero = false;
 
-    for (s) |byte| {
+    var k: usize = 0;
+    while (k < s.len) {
+        const byte = s[k];
+        k += 1;
         if (byte == 0x5F) { // '_'
             continue;
         }
