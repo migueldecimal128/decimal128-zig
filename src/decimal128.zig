@@ -89,8 +89,7 @@ test {
     _ = @import("primitive/u320.zig");
     _ = @import("primitive/u320_mul.zig");
     _ = @import("primitive/u320_pow10.zig");
-    _ = @import("primitive/quot320_residue.zig");
-    _ = @import("primitive/quot320_rem160.zig");
+    _ = @import("primitive/quot320.zig");
     _ = @import("primitive/u320_test.zig");
     _ = @import("primitive/div_pow10_recipmul320.zig");
     _ = @import("primitive/u320_div_mg.zig");
@@ -135,6 +134,7 @@ test {
     _ = @import("core/d128_to_integral.zig");
     _ = @import("core/d128_logb_scaleb.zig");
     _ = @import("core/d128_next_up_down.zig");
+    _ = @import("core/d128_ctx_min_max.zig");
     _ = @import("core/d128_min_max.zig");
     // Core wave J — §9 transcendental math
     _ = @import("core/d128_log.zig");

@@ -61,19 +61,19 @@ fn fmaSlow_rnd_ctxnull(x: D128, y: D128, av: D128, prod: U256, rounding: Round, 
     // a is INF (and not NaN).
     if (d.d128_isINF(av)) {
         if ((d.d128_isZER(x) and d.d128_isINF(y)) or (d.d128_isINF(x) and d.d128_isZER(y))) {
-            return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .MUL_ZERO_BY_INFINITY);
+            return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .MUL_ZERO_BY_INFINITY, d.D128_QNAN0);
         }
         if (d.d128_isINF(x) or d.d128_isINF(y)) {
             const prodSign = d.d128_signFlag(x) != d.d128_signFlag(y);
             if (prodSign != d.d128_signFlag(av)) {
-                return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .MAGNITUDE_SUBTRACTION_OF_INFINITIES);
+                return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .MAGNITUDE_SUBTRACTION_OF_INFINITIES, d.D128_QNAN0);
             }
         }
         return av;
     }
     // a is FIN past this point.
     if ((d.d128_isZER(x) and d.d128_isINF(y)) or (d.d128_isINF(x) and d.d128_isZER(y))) {
-        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .MUL_ZERO_BY_INFINITY);
+        return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .MUL_ZERO_BY_INFINITY, d.D128_QNAN0);
     }
     if (d.d128_isZER(x) or d.d128_isZER(y)) {
         return fmaZeroProd_ctxnull(x, y, av, rounding, ctxnull);

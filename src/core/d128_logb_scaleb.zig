@@ -87,7 +87,7 @@ pub fn d128_quantize_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*C
         if (xInf and yInf) {
             return d.d128_infinity(d.d128_signFlag(x));
         }
-        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .QUANTIZE_EXACTLY_ONE_OPERAND_IS_INFINITE);
+        return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .QUANTIZE_EXACTLY_ONE_OPERAND_IS_INFINITE, d.D128_QNAN0);
     }
 
     const sign = d.d128_signFlag(x);
@@ -104,7 +104,7 @@ pub fn d128_quantize_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*C
     }
     if (delta > 0) {
         if (calc.digitLen_int_128(coeff.dw0(), coeff.dw1()) + delta > 34) {
-            return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .QUANTIZE_RESULT_WOULD_EXCEED_PRECISION);
+            return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .QUANTIZE_RESULT_WOULD_EXCEED_PRECISION, d.D128_QNAN0);
         }
         const scaled = mulPow10_128_128(coeff.dw0(), coeff.dw1(), delta);
         return finalize.finalize_128_ctxnull(sign, qTarget, scaled, residue.RESIDUE_EXACT, rounding, ctxnull);

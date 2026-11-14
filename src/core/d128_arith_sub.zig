@@ -19,6 +19,7 @@ const tables = @import("../primitive/primitive_tables.zig");
 const residue = @import("../primitive/residue.zig");
 const Residue = residue.Residue;
 const arith = @import("../primitive/u128_arith.zig");
+const addsub256 = @import("../primitive/u256_addsub.zig");
 const calc = @import("../primitive/calc_bit_len_digit_len.zig");
 const ushr_64_64 = @import("../primitive/tier0.zig").ushr_64_64;
 const U128 = @import("../primitive/u128.zig").U128;
@@ -59,7 +60,7 @@ pub inline fn d128_subtract_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnu
             const sum = arith.add_128_128x128(x.ubdLo64, x.ubdHi64, y.ubdLo64, yHi49);
             return D128.new(sum.dw0(), sum.dw1());
         }
-        const ds = arith.subAbs_d128swap_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
+        const ds = addsub256.subAbs_d128swap_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
         if (!arith.isZero_bool_128(ds.diffDw0, ds.diffDw1)) {
             const resultQExpAndSignBit = d.d128_qExpAndSignBit(x) ^ @as(i64, if (ds.swap) 1 else 0);
             return D128.from_qexpsign_coeff(resultQExpAndSignBit, arith.fromLoHi_128_64x64(ds.diffDw0, ds.diffDw1));

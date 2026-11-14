@@ -9,8 +9,8 @@
 
 const std = @import("std");
 const U128 = @import("u128.zig").U128;
-const Diff128Swap = @import("diff128_swap.zig").Diff128Swap;
 const verify = @import("../verify.zig").verify;
+const addsub256 = @import("u256_addsub.zig");
 
 inline fn packv(dw0: i64, dw1: i64) u128 {
     return (@as(u128, @as(u64, @bitCast(dw1))) << 64) | @as(u128, @as(u64, @bitCast(dw0)));
@@ -72,18 +72,6 @@ pub inline fn mul_128_64x64(x: i64, y: i64) U128 {
     return U128{ .v = @as(u128, @as(u64, @bitCast(x))) *% @as(u128, @as(u64, @bitCast(y))) };
 }
 
-/// |x − y| and whether the operands were swapped (y > x); branch-free
-/// conditional negate via the borrow mask (D14).
-pub inline fn subAbs_d128swap_128x128(xDw0: i64, xDw1: i64, yDw0: i64, yDw1: i64) Diff128Swap {
-    const x = packv(xDw0, xDw1);
-    const y = packv(yDw0, yDw1);
-    const diff = x -% y;
-    const swap = x < y;
-    const mask: u128 = if (swap) ~@as(u128, 0) else 0;
-    const r = U128{ .v = (diff ^ mask) -% mask };
-    return Diff128Swap.from_diff(r, swap);
-}
-
 const expectEqual = std.testing.expectEqual;
 
 test "add/sub/mul wrapping" {
@@ -110,10 +98,10 @@ test "cmp unsigned" {
 }
 
 test "subAbs swaps and negates" {
-    const d = subAbs_d128swap_128x128(3, 0, 10, 0);
+    const d = addsub256.subAbs_d128swap_128x128(3, 0, 10, 0);
     try expectEqual(true, d.swap);
     try expectEqual(@as(i64, 7), d.diffDw0);
-    const e = subAbs_d128swap_128x128(10, 0, 3, 0);
+    const e = addsub256.subAbs_d128swap_128x128(10, 0, 3, 0);
     try expectEqual(false, e.swap);
     try expectEqual(@as(i64, 7), e.diffDw0);
 }

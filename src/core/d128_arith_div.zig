@@ -58,7 +58,7 @@ pub fn d128_divide_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Con
             return divFnzFnz_rnd_ctx(x, y, resultSign, rounding, ctxnull);
         }
         if (d.d128_isZER(x) and d.d128_isZER(y)) {
-            return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .DIV_ZERO_BY_ZERO);
+            return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .DIV_ZERO_BY_ZERO, d.D128_QNAN0);
         }
         if (d.d128_isZER(x)) {
             return d.d128_zero(resultSign, d.d128_qExp(x) - d.d128_qExp(y));
@@ -70,7 +70,7 @@ pub fn d128_divide_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Con
     }
     verify(d.d128_isINF(x) or d.d128_isINF(y), "");
     if (d.d128_isINF(x) and d.d128_isINF(y)) {
-        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .DIV_INF_BY_INF);
+        return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .DIV_INF_BY_INF, d.D128_QNAN0);
     }
     if (d.d128_isINF(y)) {
         return d.d128_zero(resultSign, -6176);
@@ -94,13 +94,13 @@ pub fn d128_remainderTrunc_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
         if (d.d128_isZER(x) and d.d128_isNotZER(y)) {
             return d.d128_zero(d.d128_signFlag(x), imin(d.d128_qExp(x), d.d128_qExp(y)));
         }
-        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .DIV_BY_ZERO_IN_REMAINDER_OP);
+        return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .DIV_BY_ZERO_IN_REMAINDER_OP, d.D128_QNAN0);
     }
     if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
         return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
     if (d.d128_isINF(x)) {
-        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .INF_NUMERATOR_IN_REMAINDER_OP);
+        return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .INF_NUMERATOR_IN_REMAINDER_OP, d.D128_QNAN0);
     }
     return x;
 }
@@ -121,13 +121,13 @@ pub fn d128_remainderNear_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
         if (d.d128_isZER(x) and d.d128_isNotZER(y)) {
             return d.d128_zero(d.d128_signFlag(x), imin(d.d128_qExp(x), d.d128_qExp(y)));
         }
-        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .DIV_BY_ZERO_IN_REMAINDER_OP);
+        return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .DIV_BY_ZERO_IN_REMAINDER_OP, d.D128_QNAN0);
     }
     if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
         return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
     if (d.d128_isINF(x)) {
-        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .INF_NUMERATOR_IN_REMAINDER_OP);
+        return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .INF_NUMERATOR_IN_REMAINDER_OP, d.D128_QNAN0);
     }
     return x;
 }
@@ -139,7 +139,7 @@ pub fn d128_divideInteger_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
         }
         const resultSign = d.d128_signFlag(x) != d.d128_signFlag(y);
         if (d.d128_isZER(x) and d.d128_isZER(y)) {
-            return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .DIV_ZERO_BY_ZERO);
+            return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .DIV_ZERO_BY_ZERO, d.D128_QNAN0);
         }
         if (d.d128_isZER(x)) {
             return d.d128_zero(resultSign, 0);
@@ -152,7 +152,7 @@ pub fn d128_divideInteger_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
     const resultSign = d.d128_signFlag(x) != d.d128_signFlag(y);
     verify(d.d128_isINF(x) or d.d128_isINF(y), "");
     if (d.d128_isINF(x) and d.d128_isINF(y)) {
-        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .DIV_INF_BY_INF);
+        return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .DIV_INF_BY_INF, d.D128_QNAN0);
     }
     if (d.d128_isINF(x)) {
         return d.d128_infinity(resultSign);
@@ -247,7 +247,7 @@ fn divIntFnzFnz_rnd_ctx(x: D128, y: D128, ctxnull: ?*Context) D128 {
     const digitLen = d.d128_digitLen(q2);
     const headroom = 34 - digitLen;
     if (headroom < zQ) {
-        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .DIV_INT_OVERFLOWS_COEFFICIENT);
+        return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .DIV_INT_OVERFLOWS_COEFFICIENT, d.D128_QNAN0);
     }
     return d.decimalFNZ_128(d.d128_signFlag(q2), 0, mulPow10_128_128(q2.ubdLo64, d.d128_hi49(q2), zQ));
 }

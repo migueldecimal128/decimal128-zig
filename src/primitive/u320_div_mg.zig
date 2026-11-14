@@ -15,7 +15,7 @@ const demand = @import("../verify.zig").demand;
 const u320m = @import("u320.zig");
 const U192 = u320m.U192;
 const U320 = u320m.U320;
-const Quot320Rem160 = @import("quot320_rem160.zig").Quot320Rem160;
+const Quot320Rem160 = @import("quot320.zig").Quot320Rem160;
 
 const U64_MAX: u64 = ~@as(u64, 0);
 

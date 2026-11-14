@@ -4,6 +4,7 @@
 //! 754 flags on a (possibly null) context, and pack a canonical D128.
 
 const std = @import("std");
+const nud = @import("d128_next_up_down.zig");
 const d128mod = @import("d128.zig");
 const D128 = d128mod.D128;
 const ctx_mod = @import("context.zig");
@@ -164,7 +165,7 @@ pub fn finalizeOverflow_ctxnull(sign: bool, rounding: Round, ctxnull: ?*Context)
     if (round_mod.roundingOverflowsToInfinity(rounding, sign)) {
         z = d128mod.d128_infinity(sign);
     } else {
-        z = maxFiniteMagnitude(sign);
+        z = nud.maxFiniteMagnitude(sign);
     }
     if (ctxnull) |c| {
         return ctx_mod.ctxSignalInexactOverflow_ctxnull(c, z);
@@ -213,7 +214,7 @@ pub fn finalizeUnderflowFullySwamped(sign: bool, rounding: Round, ctxnull: ?*Con
     if (round_mod.roundingUnderflowsToZero(rounding, sign)) {
         z = d128mod.d128_zero(sign, -6176);
     } else {
-        z = minFiniteMagnitude(sign);
+        z = nud.minFiniteMagnitude(sign);
     }
     if (ctxnull) |c| {
         return ctx_mod.ctxSignalInexactUnderflow_ctxnull(c, z);
@@ -225,7 +226,7 @@ fn finalizeUnderflowExactBoundary_ctxnull(sign: bool, res: Residue, rounding: Ro
     var z: D128 = undefined;
     const isOdd = false;
     if (round_mod.needsRoundUp(rounding, sign, isOdd, res)) {
-        z = minFiniteMagnitude(sign);
+        z = nud.minFiniteMagnitude(sign);
     } else {
         z = d128mod.d128_zero(sign, -6176);
     }
@@ -314,15 +315,6 @@ fn finalizeClamping_128(sign: bool, coeffDw0: i64, coeffDw1: i64, qExp: i64) D12
     verify(calc.digitLen_int_128(coeffScaled.dw0(), coeffScaled.dw1()) <= 34, "");
     // Successful clamping does not signal — the value is numerically equal.
     return d128mod.decimalFNZ_64x64(sign, 6111, coeffScaled.dw0(), coeffScaled.dw1());
-}
-
-pub fn maxFiniteMagnitude(sign: bool) D128 {
-    const coeff = arith.sub_128_128x128(tables.pow10_128_dw0(34), tables.pow10_128_dw1(34), 1, 0);
-    return d128mod.decimalFNZ_128(sign, 6111, coeff);
-}
-
-pub fn minFiniteMagnitude(sign: bool) D128 {
-    return d128mod.decimalFNZ_64x64(sign, -6176, 1, 0);
 }
 
 // MARK: - 256-bit finalize (wide products)

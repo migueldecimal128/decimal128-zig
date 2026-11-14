@@ -53,6 +53,10 @@ fn copyLiteral(ascii: []u8, s: []const u8) i64 {
 /// Render x in the given style into out (NUL-terminated; out must hold >= 64
 /// bytes). Returns the string length.
 pub fn d128_format(x: D128, formatStyle: i64, out: []u8) i64 {
+    return d128ToString(x, formatStyle, out);
+}
+
+noinline fn d128ToString(x: D128, formatStyle: i64, out: []u8) i64 {
     var ascii: [64]u8 = undefined;
     ascii[0] = ac.ascii_minus;
     var len: i64 = undefined;
@@ -112,10 +116,10 @@ fn toFiniteString(sign: bool, qExp: i64, u128v: U128, formatStyle: i64, ascii: [
             return toDecimalPointString(sign, qExp, u128v, digitLen, ascii);
         }
         if (formatStyle == FORMAT_ENGINEERING) {
-            return toEngineeringString(sign, qExp, eExp, u128v, digitLen, ascii);
+            return toEngineeringString(sign, eExp, u128v, digitLen, ascii);
         }
     }
-    return toExponentialString(sign, qExp, eExp, u128v, digitLen, ascii);
+    return toExponentialString(sign, eExp, u128v, digitLen, ascii);
 }
 
 fn toIntegerString(sign: bool, u128v: U128, ascii: []u8) i64 {
@@ -159,8 +163,7 @@ fn toDecimalPointString(sign: bool, qExp: i64, u128v: U128, digitLen: i64, ascii
     return totalLen;
 }
 
-fn toExponentialString(sign: bool, qExp: i64, eExp: i64, u128v: U128, digitLen: i64, ascii: []u8) i64 {
-    _ = qExp;
+fn toExponentialString(sign: bool, eExp: i64, u128v: U128, digitLen: i64, ascii: []u8) i64 {
     const eExpMask = eExp >> 63;
     const eExpAbs = (eExp ^ eExpMask) - eExpMask;
     const signLen: i64 = if (sign) 1 else 0;
@@ -182,8 +185,7 @@ fn toExponentialString(sign: bool, qExp: i64, eExp: i64, u128v: U128, digitLen: 
     return totalLen;
 }
 
-fn toEngineeringString(sign: bool, qExp: i64, eExp: i64, u128v: U128, digitLen: i64, ascii: []u8) i64 {
-    _ = qExp;
+fn toEngineeringString(sign: bool, eExp: i64, u128v: U128, digitLen: i64, ascii: []u8) i64 {
     const signLen: i64 = if (sign) 1 else 0;
     const isZero = digitLen == 0;
     var zerExpAdjustment: i64 = 0;

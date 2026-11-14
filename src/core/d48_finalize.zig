@@ -12,7 +12,7 @@ const u320m = @import("../primitive/u320.zig");
 const U320 = u320m.U320;
 const pow10m = @import("../primitive/u320_pow10.zig");
 const recip = @import("../primitive/div_pow10_recipmul320.zig");
-const Quot320Residue = @import("../primitive/quot320_residue.zig").Quot320Residue;
+const Quot320Residue = @import("../primitive/quot320.zig").Quot320Residue;
 
 // 10^47 and 10^48 as literals (Z-3, Swift D-4): the carry check and the carry
 // result; every other power of ten is read at its width.

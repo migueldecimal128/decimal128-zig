@@ -30,7 +30,8 @@ pub const Flags = struct {
         return (self.bits & exception.mask()) != 0;
     }
 
-    /// Raw flag word; for fast "any flags set?" checks and test serialization.
+    /// Raw flag word. Provided for fast "any flags set?" checks
+    /// (`flags.raw() == 0`) and for serialization in test harnesses.
     pub inline fn raw(self: Flags) i64 {
         return self.bits;
     }

@@ -145,47 +145,6 @@ fn compareNumericMagnitude(x: D128, y: D128) i64 {
     return (xInf - yInf) | (yZer - xZer);
 }
 
-// MARK: - ctx variants: record invalidOperation on a signaling-NaN input.
-
-fn signalIfSNan(x: D128, y: D128, ctx: *Context) void {
-    if (d.d128_isSNAN(x) or d.d128_isSNAN(y)) {
-        ctx.flags.set(.INVALID_OPERATION);
-    }
-}
-
-pub fn d128_minimum_ctx(x: D128, y: D128, ctx: *Context) D128 {
-    signalIfSNan(x, y, ctx);
-    return d128_minimum(x, y);
-}
-pub fn d128_maximum_ctx(x: D128, y: D128, ctx: *Context) D128 {
-    signalIfSNan(x, y, ctx);
-    return d128_maximum(x, y);
-}
-pub fn d128_minimumNumber_ctx(x: D128, y: D128, ctx: *Context) D128 {
-    signalIfSNan(x, y, ctx);
-    return d128_minimumNumber(x, y);
-}
-pub fn d128_maximumNumber_ctx(x: D128, y: D128, ctx: *Context) D128 {
-    signalIfSNan(x, y, ctx);
-    return d128_maximumNumber(x, y);
-}
-pub fn d128_minimumMagnitude_ctx(x: D128, y: D128, ctx: *Context) D128 {
-    signalIfSNan(x, y, ctx);
-    return d128_minimumMagnitude(x, y);
-}
-pub fn d128_maximumMagnitude_ctx(x: D128, y: D128, ctx: *Context) D128 {
-    signalIfSNan(x, y, ctx);
-    return d128_maximumMagnitude(x, y);
-}
-pub fn d128_minimumMagnitudeNumber_ctx(x: D128, y: D128, ctx: *Context) D128 {
-    signalIfSNan(x, y, ctx);
-    return d128_minimumMagnitudeNumber(x, y);
-}
-pub fn d128_maximumMagnitudeNumber_ctx(x: D128, y: D128, ctx: *Context) D128 {
-    signalIfSNan(x, y, ctx);
-    return d128_maximumMagnitudeNumber(x, y);
-}
-
 // MARK: - Tests
 
 const expect = std.testing.expect;

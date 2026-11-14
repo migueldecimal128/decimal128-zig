@@ -258,15 +258,3 @@ pub inline fn rmp10_256_s256(k: i64) u32 {
 
 // Dword accessors (ascending significance) over M's four 64-bit dwords; kept for
 // cross-port grep parity with the C/synth dw0..dw3 surface (D50).
-pub inline fn rmp10_256_dw0(k: i64) i64 {
-    return @bitCast(@as(u64, @truncate(rmp10_256_m(k))));
-}
-pub inline fn rmp10_256_dw1(k: i64) i64 {
-    return @bitCast(@as(u64, @truncate(rmp10_256_m(k) >> 64)));
-}
-pub inline fn rmp10_256_dw2(k: i64) i64 {
-    return @bitCast(@as(u64, @truncate(rmp10_256_m(k) >> 128)));
-}
-pub inline fn rmp10_256_dw3(k: i64) i64 {
-    return @bitCast(@as(u64, @truncate(rmp10_256_m(k) >> 192)));
-}

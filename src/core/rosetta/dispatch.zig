@@ -40,6 +40,7 @@ const lsm = @import("../d128_logb_scaleb.zig");
 const nud = @import("../d128_next_up_down.zig");
 const toint = @import("../d128_to_integral.zig");
 const mmx = @import("../d128_min_max.zig");
+const mmxctx = @import("../d128_ctx_min_max.zig");
 const tord = @import("../d128_total_order.zig");
 const stripm = @import("../d128_strip_trailing_zeros.zig");
 const c754 = @import("../comparison754.zig");
@@ -362,19 +363,19 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
     if (eq(op, "remainder")) return binDec(divs.d128_remainderTrunc_ctx, case, ctx, true);
     if (eq(op, "remaindernear")) return binDec(divs.d128_remainderNear_ctx, case, ctx, true);
 
-    if (eq(op, "max")) return numberOp(mmx.d128_maximumNumber_ctx, case, ctx, true);
-    if (eq(op, "min")) return numberOp(mmx.d128_minimumNumber_ctx, case, ctx, false);
-    if (eq(op, "maxmag")) return numberOp(mmx.d128_maximumMagnitudeNumber_ctx, case, ctx, true);
-    if (eq(op, "minmag")) return numberOp(mmx.d128_minimumMagnitudeNumber_ctx, case, ctx, false);
+    if (eq(op, "max")) return numberOp(mmxctx.d128_maximumNumber_ctx, case, ctx, true);
+    if (eq(op, "min")) return numberOp(mmxctx.d128_minimumNumber_ctx, case, ctx, false);
+    if (eq(op, "maxmag")) return numberOp(mmxctx.d128_maximumMagnitudeNumber_ctx, case, ctx, true);
+    if (eq(op, "minmag")) return numberOp(mmxctx.d128_minimumMagnitudeNumber_ctx, case, ctx, false);
 
     if (eq(op, "comparetotal")) return intBin(tord.d128_compareTotal, case, ctx, true);
     if (eq(op, "comparetotmag")) return intBin(tord.d128_compareTotalMag, case, ctx, true);
 
     // Fixed-direction rounding handled above. min/max NaN-propagating (native).
-    if (eq(op, "minimum")) return binDecCtxPlain(mmx.d128_minimum_ctx, case, ctx);
-    if (eq(op, "maximum")) return binDecCtxPlain(mmx.d128_maximum_ctx, case, ctx);
-    if (eq(op, "minimummag")) return binDecCtxPlain(mmx.d128_minimumMagnitude_ctx, case, ctx);
-    if (eq(op, "maximummag")) return binDecCtxPlain(mmx.d128_maximumMagnitude_ctx, case, ctx);
+    if (eq(op, "minimum")) return binDecCtxPlain(mmxctx.d128_minimum_ctx, case, ctx);
+    if (eq(op, "maximum")) return binDecCtxPlain(mmxctx.d128_maximum_ctx, case, ctx);
+    if (eq(op, "minimummag")) return binDecCtxPlain(mmxctx.d128_minimumMagnitude_ctx, case, ctx);
+    if (eq(op, "maximummag")) return binDecCtxPlain(mmxctx.d128_maximumMagnitude_ctx, case, ctx);
 
     // Unary class predicates → Bool, no ctx
     if (eq(op, "isfinite")) return boolUnary(d.d128_isFinite, case, ctx);

@@ -5,7 +5,9 @@
 
 const std = @import("std");
 const U256 = @import("u256.zig").U256;
+const Diff128Swap = @import("diff128_swap.zig").Diff128Swap;
 const Diff256Swap = @import("diff256_swap.zig").Diff256Swap;
+const U128 = @import("u128.zig").U128;
 const impossible = @import("../verify.zig").impossible;
 
 inline fn p128(dw0: i64, dw1: i64) u256 {
@@ -68,6 +70,18 @@ pub fn sub_256_256x256(
         impossible("sub_256_256x256 underflow");
     }
     return U256{ .v = r[0] };
+}
+
+/// |x − y| and whether the operands were swapped (y > x); branch-free
+/// conditional negate via the borrow mask (D14).
+pub inline fn subAbs_d128swap_128x128(xDw0: i64, xDw1: i64, yDw0: i64, yDw1: i64) Diff128Swap {
+    const x = (@as(u128, @as(u64, @bitCast(xDw1))) << 64) | @as(u128, @as(u64, @bitCast(xDw0)));
+    const y = (@as(u128, @as(u64, @bitCast(yDw1))) << 64) | @as(u128, @as(u64, @bitCast(yDw0)));
+    const diff = x -% y;
+    const swap = x < y;
+    const mask: u128 = if (swap) ~@as(u128, 0) else 0;
+    const r = U128{ .v = (diff ^ mask) -% mask };
+    return Diff128Swap.from_diff(r, swap);
 }
 
 // Shared body (§3.4): diff = x − y (mod 2^256), swap = borrow-out; then

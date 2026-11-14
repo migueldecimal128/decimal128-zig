@@ -28,295 +28,30 @@ inline fn imax(x: i64, y: i64) i64 {
     return if (x > y) x else y;
 }
 
-const D128ParseResult = struct { status: ParseStatus, value: D128 };
-const FiniteParseResult = struct { status: ParseStatus, sign: bool, qExp: i64, coeff: U128, res: Residue };
+const D128ParseResult = struct {
+    status: ParseStatus,
+    value: D128,
 
-fn parseSuccess(value: D128) D128ParseResult {
-    return .{ .status = .SUCCESS, .value = value };
-}
-fn parseFailure(status: ParseStatus) D128ParseResult {
-    return .{ .status = status, .value = d.D128_QNAN0 };
-}
-fn finiteFailure(status: ParseStatus) FiniteParseResult {
-    return .{ .status = status, .sign = false, .qExp = 0, .coeff = U128{ .v = 0 }, .res = residue.RESIDUE_EXACT };
-}
-
-// MARK: - Byte cursor (reads past the end return 0)
-
-const Txt = struct {
-    s: []const u8,
-    i: usize,
-
-    fn nextChar(t: *Txt) u8 {
-        if (t.i >= t.s.len) {
-            return 0;
-        }
-        const c = t.s[t.i];
-        t.i += 1;
-        return c;
+    fn success(value: D128) D128ParseResult {
+        return .{ .status = .SUCCESS, .value = value };
     }
-    fn nextCharLowercase(t: *Txt) u8 {
-        if (t.i >= t.s.len) {
-            return 0;
-        }
-        const c = t.s[t.i];
-        t.i += 1;
-        return c | 0x20;
+
+    fn failure(status: ParseStatus) D128ParseResult {
+        return .{ .status = status, .value = d.D128_QNAN0 };
     }
 };
 
-// MARK: - Finite parser
+const FiniteParseResult = struct {
+    status: ParseStatus,
+    sign: bool,
+    qExp: i64,
+    coeff: U128,
+    res: Residue,
 
-fn parseFiniteValueText(sign: bool, chFirst: u8, txt: *Txt, maxDigitLen: i64) FiniteParseResult {
-    var res: Residue = residue.RESIDUE_EXACT;
-    var hasCoefficientDigit = false;
-    var significantDigitCount: i64 = 0;
-    var hasDot = false;
-    var expSign = false;
-
-    var ch = chFirst;
-    verify(ch != 0, "");
-    var chPrev: u8 = 0;
-
-    var fractionalDigitCount: i64 = 0;
-    var exp: i64 = 0;
-    var accumulator: u64 = 0;
-    var first19accumulator: u64 = 0;
-    var remainingDigitCount: i64 = 0;
-
-    while (((ch >= a.ascii_0) and (ch <= a.ascii_9)) or (ch == a.ascii_dot) or (ch == a.ascii_underbar)) {
-        if ((ch >= a.ascii_0) and (ch <= a.ascii_9)) {
-            const digit: i64 = ch - a.ascii_0;
-            hasCoefficientDigit = true;
-            significantDigitCount += if ((significantDigitCount + digit) == 0) 0 else 1;
-            if (significantDigitCount < maxDigitLen + 1) {
-                if (significantDigitCount < 20) {
-                    accumulator = accumulator * 10 + @as(u64, @intCast(digit));
-                } else if (significantDigitCount == 20) {
-                    first19accumulator = accumulator;
-                    accumulator = @intCast(digit);
-                    remainingDigitCount = 1;
-                } else {
-                    accumulator = accumulator * 10 + @as(u64, @intCast(digit));
-                    remainingDigitCount += 1;
-                }
-            } else if (significantDigitCount == maxDigitLen + 1) {
-                res = residue.residueFromDecimalDigit(digit);
-            } else {
-                res = residue.residueMerge(res, residue.residueFromDecimalDigit(digit));
-            }
-            fractionalDigitCount += if (hasDot) 1 else 0;
-        } else if (ch == a.ascii_dot) {
-            if (hasDot) {
-                return finiteFailure(.DOUBLE_DOT);
-            }
-            if (chPrev == a.ascii_underbar) {
-                return finiteFailure(.INVALID_UNDERSCORE_LOCATION);
-            }
-            hasDot = true;
-        } else if (ch == a.ascii_underbar) {
-            if ((chPrev < a.ascii_0) or (chPrev > a.ascii_9)) {
-                return finiteFailure(.INVALID_UNDERSCORE_LOCATION);
-            }
-        } else {
-            impossible("cannot be here");
-        }
-        chPrev = ch;
-        ch = txt.nextChar();
+    fn failure(status: ParseStatus) FiniteParseResult {
+        return .{ .status = status, .sign = false, .qExp = 0, .coeff = U128{ .v = 0 }, .res = residue.RESIDUE_EXACT };
     }
-    if (!hasCoefficientDigit) {
-        return finiteFailure(.NO_COEFFICIENT_DIGIT);
-    }
-    if (chPrev == a.ascii_underbar) {
-        return finiteFailure(.INVALID_UNDERSCORE_LOCATION);
-    }
-    if ((ch | 0x20) == a.ascii_e) {
-        if (chPrev == a.ascii_underbar) {
-            return finiteFailure(.INVALID_UNDERSCORE_LOCATION);
-        }
-        chPrev = ch;
-        ch = txt.nextChar();
-        if ((ch == a.ascii_minus) or (ch == a.ascii_plus)) {
-            expSign = ch == a.ascii_minus;
-            ch = txt.nextChar();
-        }
-        var hasExpDigit = false;
-        var expSignificantDigitCount: i64 = 0;
-        while (((ch >= a.ascii_0) and (ch <= a.ascii_9)) or (ch == a.ascii_underbar)) {
-            if ((ch >= a.ascii_0) and (ch <= a.ascii_9)) {
-                hasExpDigit = true;
-                const eDigit: i64 = ch - a.ascii_0;
-                expSignificantDigitCount += if ((expSignificantDigitCount | eDigit) == 0) 0 else 1;
-                exp = exp *% 10 +% eDigit; // wrapping: value discarded when > 4 digits
-            } else {
-                if ((chPrev < a.ascii_0) or (chPrev > a.ascii_9)) {
-                    return finiteFailure(.INVALID_UNDERSCORE_LOCATION);
-                }
-            }
-            chPrev = ch;
-            ch = txt.nextChar();
-        }
-        if (chPrev == a.ascii_underbar) {
-            return finiteFailure(.INVALID_UNDERSCORE_LOCATION);
-        }
-        if (!hasExpDigit) {
-            return finiteFailure(.NO_EXPONENT_DIGIT);
-        }
-        if (expSignificantDigitCount > 4) {
-            exp = 9999;
-        }
-    }
-    if (ch != 0) {
-        return finiteFailure(.UNEXPECTED_CHAR);
-    }
-
-    const signedExp: i64 = if (expSign) -exp else exp;
-    const qExp = signedExp - fractionalDigitCount + imax(0, significantDigitCount - maxDigitLen);
-
-    var coeff: U128 = undefined;
-    if (first19accumulator == 0) {
-        coeff = U128{ .v = accumulator };
-    } else {
-        coeff = mulPow10_128_128(@bitCast(first19accumulator), 0, remainingDigitCount);
-        coeff = arith.add_128_128x128(coeff.dw0(), coeff.dw1(), @bitCast(accumulator), 0);
-    }
-
-    return .{ .status = .SUCCESS, .sign = sign, .qExp = qExp, .coeff = coeff, .res = res };
-}
-
-// MARK: - Infinity / NaN parsers
-
-const infinityBytes: i64 = @as(i64, a.ascii_i) | (@as(i64, a.ascii_n) << 8) | (@as(i64, a.ascii_f) << 16) |
-    (@as(i64, a.ascii_i) << 24) | (@as(i64, a.ascii_n) << 32) | (@as(i64, a.ascii_i) << 40) |
-    (@as(i64, a.ascii_t) << 48) | (@as(i64, a.ascii_y) << 56);
-
-fn parseInfinityText(sign: bool, chFirst: u8, txt: *Txt) D128ParseResult {
-    var ch = chFirst | 0x20;
-    var chPrev: u8 = 0;
-    var i: i64 = 0;
-    while (i < 8) {
-        const target: u8 = @intCast(ushr_64_64(infinityBytes, i << 3) & 0x7F);
-        if (ch != target) {
-            if (ch == 0) {
-                break;
-            } else {
-                return parseFailure(.FAILURE_PARSING_INFINITY);
-            }
-        }
-        chPrev = ch;
-        ch = txt.nextCharLowercase();
-        i += 1;
-    }
-    if ((ch != 0) or ((chPrev != a.ascii_f) and (chPrev != a.ascii_y))) {
-        return parseFailure(.FAILURE_PARSING_INFINITY);
-    }
-    return parseSuccess(d.d128_infinity(sign));
-}
-
-// Parse "NaN", "qNaN" or "sNaN" (case-insensitive) with an optional decimal
-// payload. The payload may be written bare (NaN123) or parenthesised
-// (NaN(123)); the two spellings produce bit-identical values.
-//
-// The parenthesised form is positional and balanced: the '(' must follow the
-// word immediately, at least one digit must appear, and the ')' must be the
-// last character of the input. So "NaN()", "NaN(1", "NaN(1]", "NaN(1)2(3)"
-// and "NaN (1)" are all rejected, and "NaN[1]" / "NaN{1}" are not this form
-// at all. The payload alphabet stays decimal digits -- this is a
-// paren-tolerant spelling of our own payload syntax, not C strtod's
-// NAN(n-char-sequence), which reads letters and underscores too.
-//
-// Rendering never emits parentheses: NaN(123) prints back as NaN123.
-fn parseNanText(sign: bool, chFirst: u8, txt: *Txt) D128ParseResult {
-    var ch = chFirst | 0x20;
-    const hasS = ch == a.ascii_s;
-    const hasQ = ch == a.ascii_q;
-    if (hasS or hasQ) {
-        ch = txt.nextCharLowercase();
-    }
-    if ((ch != a.ascii_n) or (txt.nextCharLowercase() != a.ascii_a) or (txt.nextCharLowercase() != a.ascii_n)) {
-        return parseFailure(.FAILURE_PARSING_NAN);
-    }
-    var accumulator: u64 = 0;
-    var first19accumulator: u64 = 0;
-    var remainingDigitCount: i64 = 0;
-    ch = txt.nextChar();
-    const hasParen = ch == a.ascii_lParen;
-    if (hasParen) {
-        ch = txt.nextChar();
-    }
-    var payloadDigitCount: i64 = 0;
-    // The loop stops ON the first non-digit rather than failing there, so the
-    // terminating character is available to the balance check below.
-    while ((ch >= a.ascii_0) and (ch <= a.ascii_9)) {
-        if (payloadDigitCount < 33) {
-            const digit: u64 = ch - a.ascii_0;
-            if (payloadDigitCount < 19) {
-                accumulator = accumulator * 10 + digit;
-            } else if (payloadDigitCount == 19) {
-                first19accumulator = accumulator;
-                accumulator = digit;
-                remainingDigitCount = 1;
-            } else {
-                accumulator = accumulator * 10 + digit;
-                remainingDigitCount += 1;
-            }
-        } else {
-            accumulator = 0;
-            first19accumulator = 0;
-            remainingDigitCount = 0;
-        }
-        payloadDigitCount += 1;
-        ch = txt.nextChar();
-    }
-    if (hasParen) {
-        // at least one digit, and the ')' must be the last character of the input
-        if ((payloadDigitCount == 0) or (ch != a.ascii_rParen) or (txt.nextChar() != 0)) {
-            return parseFailure(.FAILURE_PARSING_NAN);
-        }
-    } else if (ch != 0) {
-        // unchanged: a bare payload runs to end of input
-        return parseFailure(.FAILURE_PARSING_NAN);
-    }
-    var payload: U128 = undefined;
-    if (first19accumulator == 0) {
-        payload = U128{ .v = accumulator };
-    } else {
-        payload = mulPow10_128_128(@bitCast(first19accumulator), 0, remainingDigitCount);
-        payload = arith.add_128_128x128(payload.dw0(), payload.dw1(), @bitCast(accumulator), 0);
-    }
-    return parseSuccess(d.d128_nan_64x64(sign, hasS, payload.dw0(), payload.dw1()));
-}
-
-// MARK: - Top-level dispatch
-
-fn parseDec34_ctxnull(txt: *Txt, ctxnull: ?*Context) D128ParseResult {
-    const chFirst = txt.nextChar();
-    var ch = chFirst;
-    const sign = ch == a.ascii_minus;
-    if ((ch == a.ascii_plus) or (ch == a.ascii_minus)) {
-        ch = txt.nextChar();
-    }
-    if (((ch >= a.ascii_0) and (ch <= a.ascii_9)) or (ch == a.ascii_dot)) {
-        const r = parseFiniteValueText(sign, ch, txt, 34);
-        if (r.status == .SUCCESS) {
-            const rounding: Round = if (ctxnull) |c| c.round else Round.ROUND_TIES_TO_EVEN;
-            const value = finalize.finalize_128_ctxnull(r.sign, r.qExp, r.coeff, r.res, rounding, ctxnull);
-            return parseSuccess(value);
-        }
-        return parseFailure(r.status);
-    }
-    const chLower = ch | 0x20;
-    if (chLower == a.ascii_i) {
-        return parseInfinityText(sign, ch, txt);
-    }
-    if ((chLower == a.ascii_n) or (chLower == a.ascii_s) or (chLower == a.ascii_q)) {
-        return parseNanText(sign, ch, txt);
-    }
-    if (chFirst == 0) {
-        return parseFailure(.EMPTY_STRING);
-    }
-    return parseFailure(.INVALID_FORMAT);
-}
+};
 
 // MARK: - Boundary API
 
@@ -328,7 +63,7 @@ pub fn d128_parse_ctxnull(s: []const u8, ctxnull: ?*Context, out: *D128) bool {
         return true;
     }
     verify(d.d128_isNAN(r.value), "");
-    _ = ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .PARSE_MALFORMED);
+    _ = ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .PARSE_MALFORMED, d.D128_QNAN0);
     return false;
 }
 
@@ -417,6 +152,283 @@ pub fn d48_parse(s: []const u8) D48 {
         return d48mod.D48_ZERO; // the internal domain has no −0
     }
     return d48mod.d48_fromSignQExp_160(sign, exp - fracDigits, .{ .v = coeff });
+}
+
+// MARK: - Byte cursor (reads past the end return 0)
+
+const Txt = struct {
+    s: []const u8,
+    i: usize,
+
+    fn nextChar(self: *Txt) u8 {
+        if (self.i >= self.s.len) {
+            return 0;
+        }
+        const c = self.s[self.i];
+        self.i += 1;
+        return c;
+    }
+    fn nextCharLowercase(self: *Txt) u8 {
+        if (self.i >= self.s.len) {
+            return 0;
+        }
+        const c = self.s[self.i];
+        self.i += 1;
+        return c | 0x20;
+    }
+};
+
+// MARK: - Top-level dispatch
+
+fn parseDec34_ctxnull(txt: *Txt, ctxnull: ?*Context) D128ParseResult {
+    const chFirst = txt.nextChar();
+    var ch = chFirst;
+    const sign = ch == a.ascii_minus;
+    if ((ch == a.ascii_plus) or (ch == a.ascii_minus)) {
+        ch = txt.nextChar();
+    }
+    if (((ch >= a.ascii_0) and (ch <= a.ascii_9)) or (ch == a.ascii_dot)) {
+        const r = parseFiniteValueText(sign, ch, txt, 34);
+        if (r.status == .SUCCESS) {
+            const rounding: Round = if (ctxnull) |c| c.round else Round.ROUND_TIES_TO_EVEN;
+            const value = finalize.finalize_128_ctxnull(r.sign, r.qExp, r.coeff, r.res, rounding, ctxnull);
+            return D128ParseResult.success(value);
+        }
+        return D128ParseResult.failure(r.status);
+    }
+    const chLower = ch | 0x20;
+    if (chLower == a.ascii_i) {
+        return parseInfinityText(sign, ch, txt);
+    }
+    if ((chLower == a.ascii_n) or (chLower == a.ascii_s) or (chLower == a.ascii_q)) {
+        return parseNanText(sign, ch, txt);
+    }
+    if (chFirst == 0) {
+        return D128ParseResult.failure(.EMPTY_STRING);
+    }
+    return D128ParseResult.failure(.INVALID_FORMAT);
+}
+
+// MARK: - Infinity / NaN parsers
+
+const infinityBytes: i64 = @as(i64, a.ascii_i) | (@as(i64, a.ascii_n) << 8) | (@as(i64, a.ascii_f) << 16) |
+    (@as(i64, a.ascii_i) << 24) | (@as(i64, a.ascii_n) << 32) | (@as(i64, a.ascii_i) << 40) |
+    (@as(i64, a.ascii_t) << 48) | (@as(i64, a.ascii_y) << 56);
+
+fn parseInfinityText(sign: bool, chFirst: u8, txt: *Txt) D128ParseResult {
+    var ch = chFirst | 0x20;
+    var chPrev: u8 = 0;
+    var i: i64 = 0;
+    while (i < 8) {
+        const target: u8 = @intCast(ushr_64_64(infinityBytes, i << 3) & 0x7F);
+        if (ch != target) {
+            if (ch == 0) {
+                break;
+            } else {
+                return D128ParseResult.failure(.FAILURE_PARSING_INFINITY);
+            }
+        }
+        chPrev = ch;
+        ch = txt.nextCharLowercase();
+        i += 1;
+    }
+    if ((ch != 0) or ((chPrev != a.ascii_f) and (chPrev != a.ascii_y))) {
+        return D128ParseResult.failure(.FAILURE_PARSING_INFINITY);
+    }
+    return D128ParseResult.success(d.d128_infinity(sign));
+}
+
+// Parse "NaN", "qNaN" or "sNaN" (case-insensitive) with an optional decimal
+// payload. The payload may be written bare (NaN123) or parenthesised
+// (NaN(123)); the two spellings produce bit-identical values.
+//
+// The parenthesised form is positional and balanced: the '(' must follow the
+// word immediately, at least one digit must appear, and the ')' must be the
+// last character of the input. So "NaN()", "NaN(1", "NaN(1]", "NaN(1)2(3)"
+// and "NaN (1)" are all rejected, and "NaN[1]" / "NaN{1}" are not this form
+// at all. The payload alphabet stays decimal digits -- this is a
+// paren-tolerant spelling of our own payload syntax, not C strtod's
+// NAN(n-char-sequence), which reads letters and underscores too.
+//
+// Rendering never emits parentheses: NaN(123) prints back as NaN123.
+fn parseNanText(sign: bool, chFirst: u8, txt: *Txt) D128ParseResult {
+    var ch = chFirst | 0x20;
+    const hasS = ch == a.ascii_s;
+    const hasQ = ch == a.ascii_q;
+    if (hasS or hasQ) {
+        ch = txt.nextCharLowercase();
+    }
+    if ((ch != a.ascii_n) or (txt.nextCharLowercase() != a.ascii_a) or (txt.nextCharLowercase() != a.ascii_n)) {
+        return D128ParseResult.failure(.FAILURE_PARSING_NAN);
+    }
+    var accumulator: u64 = 0;
+    var first19accumulator: u64 = 0;
+    var remainingDigitCount: i64 = 0;
+    ch = txt.nextChar();
+    const hasParen = ch == a.ascii_lParen;
+    if (hasParen) {
+        ch = txt.nextChar();
+    }
+    var payloadDigitCount: i64 = 0;
+    // The loop stops ON the first non-digit rather than failing there, so the
+    // terminating character is available to the balance check below.
+    while ((ch >= a.ascii_0) and (ch <= a.ascii_9)) {
+        if (payloadDigitCount < 33) {
+            const digit: u64 = ch - a.ascii_0;
+            if (payloadDigitCount < 19) {
+                accumulator = accumulator * 10 + digit;
+            } else if (payloadDigitCount == 19) {
+                first19accumulator = accumulator;
+                accumulator = digit;
+                remainingDigitCount = 1;
+            } else {
+                accumulator = accumulator * 10 + digit;
+                remainingDigitCount += 1;
+            }
+        } else {
+            accumulator = 0;
+            first19accumulator = 0;
+            remainingDigitCount = 0;
+        }
+        payloadDigitCount += 1;
+        ch = txt.nextChar();
+    }
+    if (hasParen) {
+        // at least one digit, and the ')' must be the last character of the input
+        if ((payloadDigitCount == 0) or (ch != a.ascii_rParen) or (txt.nextChar() != 0)) {
+            return D128ParseResult.failure(.FAILURE_PARSING_NAN);
+        }
+    } else if (ch != 0) {
+        // unchanged: a bare payload runs to end of input
+        return D128ParseResult.failure(.FAILURE_PARSING_NAN);
+    }
+    var payload: U128 = undefined;
+    if (first19accumulator == 0) {
+        payload = U128{ .v = accumulator };
+    } else {
+        payload = mulPow10_128_128(@bitCast(first19accumulator), 0, remainingDigitCount);
+        payload = arith.add_128_128x128(payload.dw0(), payload.dw1(), @bitCast(accumulator), 0);
+    }
+    return D128ParseResult.success(d.d128_nan_64x64(sign, hasS, payload.dw0(), payload.dw1()));
+}
+
+// MARK: - Finite parser
+
+fn parseFiniteValueText(sign: bool, chFirst: u8, txt: *Txt, maxDigitLen: i64) FiniteParseResult {
+    var res: Residue = residue.RESIDUE_EXACT;
+    var hasCoefficientDigit = false;
+    var significantDigitCount: i64 = 0;
+    var hasDot = false;
+    var expSign = false;
+
+    var ch = chFirst;
+    verify(ch != 0, "");
+    var chPrev: u8 = 0;
+
+    var fractionalDigitCount: i64 = 0;
+    var exp: i64 = 0;
+    var accumulator: u64 = 0;
+    var first19accumulator: u64 = 0;
+    var remainingDigitCount: i64 = 0;
+
+    while (((ch >= a.ascii_0) and (ch <= a.ascii_9)) or (ch == a.ascii_dot) or (ch == a.ascii_underbar)) {
+        if ((ch >= a.ascii_0) and (ch <= a.ascii_9)) {
+            const digit: i64 = ch - a.ascii_0;
+            hasCoefficientDigit = true;
+            significantDigitCount += if ((significantDigitCount + digit) == 0) 0 else 1;
+            if (significantDigitCount < maxDigitLen + 1) {
+                if (significantDigitCount < 20) {
+                    accumulator = accumulator * 10 + @as(u64, @intCast(digit));
+                } else if (significantDigitCount == 20) {
+                    first19accumulator = accumulator;
+                    accumulator = @intCast(digit);
+                    remainingDigitCount = 1;
+                } else {
+                    accumulator = accumulator * 10 + @as(u64, @intCast(digit));
+                    remainingDigitCount += 1;
+                }
+            } else if (significantDigitCount == maxDigitLen + 1) {
+                res = residue.residueFromDecimalDigit(digit);
+            } else {
+                res = residue.residueMerge(res, residue.residueFromDecimalDigit(digit));
+            }
+            fractionalDigitCount += if (hasDot) 1 else 0;
+        } else if (ch == a.ascii_dot) {
+            if (hasDot) {
+                return FiniteParseResult.failure(.DOUBLE_DOT);
+            }
+            if (chPrev == a.ascii_underbar) {
+                return FiniteParseResult.failure(.INVALID_UNDERSCORE_LOCATION);
+            }
+            hasDot = true;
+        } else if (ch == a.ascii_underbar) {
+            if ((chPrev < a.ascii_0) or (chPrev > a.ascii_9)) {
+                return FiniteParseResult.failure(.INVALID_UNDERSCORE_LOCATION);
+            }
+        } else {
+            impossible("cannot be here");
+        }
+        chPrev = ch;
+        ch = txt.nextChar();
+    }
+    if (!hasCoefficientDigit) {
+        return FiniteParseResult.failure(.NO_COEFFICIENT_DIGIT);
+    }
+    if (chPrev == a.ascii_underbar) {
+        return FiniteParseResult.failure(.INVALID_UNDERSCORE_LOCATION);
+    }
+    if ((ch | 0x20) == a.ascii_e) {
+        if (chPrev == a.ascii_underbar) {
+            return FiniteParseResult.failure(.INVALID_UNDERSCORE_LOCATION);
+        }
+        chPrev = ch;
+        ch = txt.nextChar();
+        if ((ch == a.ascii_minus) or (ch == a.ascii_plus)) {
+            expSign = ch == a.ascii_minus;
+            ch = txt.nextChar();
+        }
+        var hasExpDigit = false;
+        var expSignificantDigitCount: i64 = 0;
+        while (((ch >= a.ascii_0) and (ch <= a.ascii_9)) or (ch == a.ascii_underbar)) {
+            if ((ch >= a.ascii_0) and (ch <= a.ascii_9)) {
+                hasExpDigit = true;
+                const eDigit: i64 = ch - a.ascii_0;
+                expSignificantDigitCount += if ((expSignificantDigitCount | eDigit) == 0) 0 else 1;
+                exp = exp *% 10 +% eDigit; // wrapping: value discarded when > 4 digits
+            } else {
+                if ((chPrev < a.ascii_0) or (chPrev > a.ascii_9)) {
+                    return FiniteParseResult.failure(.INVALID_UNDERSCORE_LOCATION);
+                }
+            }
+            chPrev = ch;
+            ch = txt.nextChar();
+        }
+        if (chPrev == a.ascii_underbar) {
+            return FiniteParseResult.failure(.INVALID_UNDERSCORE_LOCATION);
+        }
+        if (!hasExpDigit) {
+            return FiniteParseResult.failure(.NO_EXPONENT_DIGIT);
+        }
+        if (expSignificantDigitCount > 4) {
+            exp = 9999;
+        }
+    }
+    if (ch != 0) {
+        return FiniteParseResult.failure(.UNEXPECTED_CHAR);
+    }
+
+    const signedExp: i64 = if (expSign) -exp else exp;
+    const qExp = signedExp - fractionalDigitCount + imax(0, significantDigitCount - maxDigitLen);
+
+    var coeff: U128 = undefined;
+    if (first19accumulator == 0) {
+        coeff = U128{ .v = accumulator };
+    } else {
+        coeff = mulPow10_128_128(@bitCast(first19accumulator), 0, remainingDigitCount);
+        coeff = arith.add_128_128x128(coeff.dw0(), coeff.dw1(), @bitCast(accumulator), 0);
+    }
+
+    return .{ .status = .SUCCESS, .sign = sign, .qExp = qExp, .coeff = coeff, .res = res };
 }
 
 // MARK: - Tests

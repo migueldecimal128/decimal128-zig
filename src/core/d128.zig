@@ -110,14 +110,6 @@ pub inline fn d128_digitLen(x: D128) i64 {
     return calc.digitLen_int_128(x.ubdLo64, d128_hi49(x));
 }
 
-// The passed digitLen is recomputed internally (mirrors the Swift overload).
-pub fn d128_sciExp_withDigitLen(x: D128, _digitLen: i64) i64 {
-    _ = _digitLen;
-    const bit_len = calc.bitLen_int_128(x.ubdLo64, d128_hi49(x));
-    const digit_len = calc.digitLen_int_128_withBitLen(x.ubdLo64, d128_hi49(x), bit_len);
-    return d128_qExp(x) + digit_len + ((-bit_len) >> 63);
-}
-
 pub fn d128_sciExp(x: D128) i64 {
     const digit_len = d128_digitLen(x);
     return d128_qExp(x) + digit_len + ((-digit_len) >> 63);
@@ -180,11 +172,11 @@ pub inline fn d128_isNotSNAN(x: D128) bool {
 }
 
 pub fn d128_isSubnormal(x: D128) bool {
-    return d128_isFNZ(x) and (d128_sciExp_withDigitLen(x, d128_digitLen(x)) < -6143);
+    return d128_isFNZ(x) and (d128_sciExp(x) < -6143);
 }
 
 pub fn d128_isNormal(x: D128) bool {
-    return d128_isFNZ(x) and (d128_sciExp_withDigitLen(x, d128_digitLen(x)) >= -6143);
+    return d128_isFNZ(x) and (d128_sciExp(x) >= -6143);
 }
 
 pub fn d128_isCanonical(x: D128) bool {

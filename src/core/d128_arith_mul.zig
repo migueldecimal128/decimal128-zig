@@ -74,7 +74,7 @@ pub noinline fn d128_multiply_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round
     }
     verify(d.d128_isINF(x) or d.d128_isINF(y), "");
     if ((d.d128_isINF(x) and d.d128_isZER(y)) or (d.d128_isINF(y) and d.d128_isZER(x))) {
-        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .MUL_ZERO_BY_INFINITY);
+        return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .MUL_ZERO_BY_INFINITY, d.D128_QNAN0);
     }
     return d.d128_infinity(prodSignFlag);
 }

@@ -49,7 +49,7 @@ fn logDispatch(x: D128, isLog10: bool, rounding: Round, ctxnull: ?*Context) D128
             return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, true); // log(±0) = −inf
         }
         if (d.d128_signFlag(x)) {
-            return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .LOG_OF_NEG_NUMBER);
+            return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .LOG_OF_NEG_NUMBER, d.D128_QNAN0);
         }
         if (isLog10 and isExactPowerOf10(x)) {
             return D128.from_value(d.d128_sciExp(x)); // log10(10^n) = n exactly
@@ -61,7 +61,7 @@ fn logDispatch(x: D128, isLog10: bool, rounding: Round, ctxnull: ?*Context) D128
     }
     verify(d.d128_isINF(x), "");
     if (d.d128_signFlag(x)) {
-        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .LOG_OF_NEG_NUMBER);
+        return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .LOG_OF_NEG_NUMBER, d.D128_QNAN0);
     }
     return d.D128_POS_INFINITY; // log(+inf) = +inf
 }

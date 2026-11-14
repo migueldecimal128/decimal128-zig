@@ -14,7 +14,7 @@ const u320m = @import("u320.zig");
 const U320 = u320m.U320;
 const mulm = @import("u320_mul.zig");
 const pow10m = @import("u320_pow10.zig");
-const Quot320Residue = @import("quot320_residue.zig").Quot320Residue;
+const Quot320Residue = @import("quot320.zig").Quot320Residue;
 const tables = @import("div_pow10_recipmul320_tables.zig");
 
 /// BCE mask for the 128-entry RMP10_320 tables.

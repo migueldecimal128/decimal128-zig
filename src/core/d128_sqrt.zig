@@ -35,7 +35,7 @@ pub fn d128_sqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 
             return d.d128_zero(d.d128_signFlag(x), d.d128_qExp(x) >> 1);
         }
         if (d.d128_signFlag(x)) {
-            return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .SQUARE_ROOT_OF_NEG_FINITE_NON_ZERO);
+            return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .SQUARE_ROOT_OF_NEG_FINITE_NON_ZERO, d.D128_QNAN0);
         }
         return sqrtMagnitudeFnz_ctxnull(x, rounding, ctxnull);
     }
@@ -44,7 +44,7 @@ pub fn d128_sqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 
     }
     verify(d.d128_isINF(x), "");
     if (d.d128_signFlag(x)) {
-        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .SQUARE_ROOT_OF_NEG_INFINITY);
+        return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .SQUARE_ROOT_OF_NEG_INFINITY, d.D128_QNAN0);
     }
     return d.D128_POS_INFINITY;
 }

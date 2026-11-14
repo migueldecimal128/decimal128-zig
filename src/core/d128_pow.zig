@@ -133,7 +133,7 @@ fn powFnzInf(x: D128, y: D128) D128 {
 
 fn powFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (d.d128_signFlag(x)) {
-        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .POWER_OF_NEG_BASE_NON_INTEGER_EXPONENT);
+        return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .POWER_OF_NEG_BASE_NON_INTEGER_EXPONENT, d.D128_QNAN0);
     }
     // GDAS preferred exponent ⌊y·Q(x)⌋, taken by exact results only.
     const preferred = powPreferredQExp(x, y);

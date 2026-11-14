@@ -19,6 +19,7 @@ const tables = @import("../primitive/primitive_tables.zig");
 const residue = @import("../primitive/residue.zig");
 const Residue = residue.Residue;
 const arith = @import("../primitive/u128_arith.zig");
+const addsub256 = @import("../primitive/u256_addsub.zig");
 const calc = @import("../primitive/calc_bit_len_digit_len.zig");
 const ushr_64_64 = @import("../primitive/tier0.zig").ushr_64_64;
 const U128 = @import("../primitive/u128.zig").U128;
@@ -82,7 +83,7 @@ pub noinline fn d128_add_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctx
     const hi49Sum = xHi49 + yHi49;
     if ((ushr_64_64(hi49Sum, 48) == 0) and (d.d128_qExp(x) == d.d128_qExp(y))) {
         verify(d.d128_signFlag(x) != d.d128_signFlag(y), "");
-        const ds = arith.subAbs_d128swap_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
+        const ds = addsub256.subAbs_d128swap_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
         if (arith.isZero_bool_128(ds.diffDw0, ds.diffDw1)) {
             return d.d128_zero(isTowardNeg(rounding), d.d128_qExp(x));
         }
@@ -121,7 +122,7 @@ pub noinline fn addFnzFnz_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull
             resultSign = d.d128_signFlag(x);
             resultCoeff = arith.add_128_128x128(xCoeffAligned.dw0(), xCoeffAligned.dw1(), yCoeffAligned.dw0(), yCoeffAligned.dw1());
         } else {
-            const ds = arith.subAbs_d128swap_128x128(xCoeffAligned.dw0(), xCoeffAligned.dw1(), yCoeffAligned.dw0(), yCoeffAligned.dw1());
+            const ds = addsub256.subAbs_d128swap_128x128(xCoeffAligned.dw0(), xCoeffAligned.dw1(), yCoeffAligned.dw0(), yCoeffAligned.dw1());
             if (arith.isZero_bool_128(ds.diffDw0, ds.diffDw1)) {
                 return d.d128_zero(isTowardNeg(rounding), qAligned);
             }
@@ -218,7 +219,7 @@ fn addNonFinite_rnd_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
     if (d.d128_signFlag(x) == d.d128_signFlag(y)) {
         return x;
     }
-    return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .MAGNITUDE_SUBTRACTION_OF_INFINITIES);
+    return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .MAGNITUDE_SUBTRACTION_OF_INFINITIES, d.D128_QNAN0);
 }
 
 // MARK: - Shared helpers

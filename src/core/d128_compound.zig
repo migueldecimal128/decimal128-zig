@@ -59,7 +59,7 @@ pub fn d128_compound_rnd_ctxnull(x: D128, n: i64, rounding: Round, ctxnull: ?*Co
     }
     verify(d.d128_isINF(x), "");
     if (d.d128_signFlag(x)) {
-        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .COMPOUND_X_LT_NEG_ONE); // −inf < −1
+        return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .COMPOUND_X_LT_NEG_ONE, d.D128_QNAN0); // −inf < −1
     }
     if (n > 0) {
         return d.D128_POS_INFINITY;
@@ -77,7 +77,7 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
         if (d.d128_signFlag(x)) {
             const cmp = compare.cmpMagFnzFnz(x, d.d128_fromInt64(1));
             if (cmp > 0) {
-                return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .COMPOUND_X_LT_NEG_ONE); // x < −1
+                return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .COMPOUND_X_LT_NEG_ONE, d.D128_QNAN0); // x < −1
             }
             if (cmp == 0) {
                 return compoundMinusOne(x, n, ctxnull);
@@ -91,7 +91,7 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
         // 1 + x is an exact D128: the add below never rounds.
         const t = add.d128_add_rnd_ctxnull(d.d128_fromInt64(1), x, rounding, ctxnull);
         if (d.d128_signFlag(t) and !d.d128_isZER(t)) {
-            return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .COMPOUND_X_LT_NEG_ONE); // x < −1
+            return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .COMPOUND_X_LT_NEG_ONE, d.D128_QNAN0); // x < −1
         }
         if (n == 0) {
             return d.d128_fromInt64(1);
@@ -105,7 +105,7 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     // non-zero sum zero, so the sign and zero tests below are exact.
     var t = addsub48.d48_add(d48mod.d48_fromInt32(1), logd48.d48_fromD128(x, d.d128_signFlag(x)));
     if (d48mod.d48_signFlag(t) and !d48mod.d48_isZero(t)) {
-        return ctx_mod.ctxSignalInvalidOperationQNan(ctxnull, .COMPOUND_X_LT_NEG_ONE); // x < −1
+        return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .COMPOUND_X_LT_NEG_ONE, d.D128_QNAN0); // x < −1
     }
     if (n == 0) {
         return d.d128_fromInt64(1);

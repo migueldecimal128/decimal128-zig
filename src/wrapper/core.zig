@@ -233,6 +233,7 @@ pub const d128_toInt64TowardNegativeSignalInexact_ctxnull = tointmod.d128_toInt6
 // MARK: - Min / max (NaN-propagating + NaN-ignoring Number forms)
 
 const mmxmod = @import("../core/d128_min_max.zig");
+const mmxmodctx = @import("../core/d128_ctx_min_max.zig");
 pub const d128_minimum = mmxmod.d128_minimum;
 pub const d128_maximum = mmxmod.d128_maximum;
 pub const d128_minimumMagnitude = mmxmod.d128_minimumMagnitude;
@@ -241,14 +242,14 @@ pub const d128_minimumNumber = mmxmod.d128_minimumNumber;
 pub const d128_maximumNumber = mmxmod.d128_maximumNumber;
 pub const d128_minimumMagnitudeNumber = mmxmod.d128_minimumMagnitudeNumber;
 pub const d128_maximumMagnitudeNumber = mmxmod.d128_maximumMagnitudeNumber;
-pub const d128_minimumNumber_ctx = mmxmod.d128_minimumNumber_ctx;
-pub const d128_maximumNumber_ctx = mmxmod.d128_maximumNumber_ctx;
-pub const d128_minimumMagnitudeNumber_ctx = mmxmod.d128_minimumMagnitudeNumber_ctx;
-pub const d128_maximumMagnitudeNumber_ctx = mmxmod.d128_maximumMagnitudeNumber_ctx;
-pub const d128_minimum_ctx = mmxmod.d128_minimum_ctx;
-pub const d128_maximum_ctx = mmxmod.d128_maximum_ctx;
-pub const d128_minimumMagnitude_ctx = mmxmod.d128_minimumMagnitude_ctx;
-pub const d128_maximumMagnitude_ctx = mmxmod.d128_maximumMagnitude_ctx;
+pub const d128_minimumNumber_ctx = mmxmodctx.d128_minimumNumber_ctx;
+pub const d128_maximumNumber_ctx = mmxmodctx.d128_maximumNumber_ctx;
+pub const d128_minimumMagnitudeNumber_ctx = mmxmodctx.d128_minimumMagnitudeNumber_ctx;
+pub const d128_maximumMagnitudeNumber_ctx = mmxmodctx.d128_maximumMagnitudeNumber_ctx;
+pub const d128_minimum_ctx = mmxmodctx.d128_minimum_ctx;
+pub const d128_maximum_ctx = mmxmodctx.d128_maximum_ctx;
+pub const d128_minimumMagnitude_ctx = mmxmodctx.d128_minimumMagnitude_ctx;
+pub const d128_maximumMagnitude_ctx = mmxmodctx.d128_maximumMagnitude_ctx;
 
 // MARK: - Total order
 

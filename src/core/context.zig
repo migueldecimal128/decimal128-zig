@@ -53,6 +53,13 @@ pub const Context = struct {
     pub inline fn exceptionLetters(self: *const Context, out: []u8) usize {
         return self.flags.exceptionLetters(out);
     }
+    /// The raised exception flags as the raw `Int` bit word, bit positions per
+    /// `Exception754` (`INVALID_OPERATION=0 … INEXACT=4`). This is the Int-typed
+    /// boundary the wrapper reads to build its public `DecimalFlags` OptionSet
+    /// (CrossPlatformArchitecture.md §6.4); only the low 5 bits are ever set.
+    pub inline fn exceptionFlagsInt(self: *const Context) i64 {
+        return self.flags.raw();
+    }
 };
 
 pub inline fn isRoundTowardNegative(ctx: *const Context) bool {
@@ -130,21 +137,7 @@ pub fn ctxNanOperand1_ctxnull(ctxnull: ?*Context, x: D128) D128 {
 }
 
 /// Convenience: signal INVALID_OPERATION yielding a default quiet NaN.
-pub inline fn ctxSignalInvalidOperationQNan(ctxnull: ?*Context, cause: InvalidCause) D128 {
-    return ctxSignalInvalidOperation_ctxnull(ctxnull, cause, d128mod.D128_QNAN0);
-}
-
 // MARK: - Quiet-path counterparts (no context, no flags)
-
-pub inline fn signalInvalidOperation_quiet(invalidCause: InvalidCause) D128 {
-    _ = invalidCause;
-    return d128mod.D128_QNAN0;
-}
-
-pub inline fn signalInvalidOperationWithNaN_quiet(invalidCause: InvalidCause, theNaN: D128) D128 {
-    _ = invalidCause;
-    return theNaN;
-}
 
 pub inline fn signalDivByZero_quiet(resultSign: bool) D128 {
     return if (resultSign) d128mod.D128_NEG_INFINITY else d128mod.D128_POS_INFINITY;
@@ -184,7 +177,7 @@ test "context threads flags through a shared sink" {
 test "ctxnull helpers tolerate a null context" {
     const inf = ctxSignalDivByZero_ctxnull(null, true);
     try expect(d128mod.d128_isINF(inf) and d128mod.d128_isNegative(inf));
-    const q = ctxSignalInvalidOperationQNan(null, .OTHER);
+    const q = ctxSignalInvalidOperation_ctxnull(null, .OTHER, d128mod.D128_QNAN0);
     try expect(d128mod.d128_isQNAN(q));
 }
 

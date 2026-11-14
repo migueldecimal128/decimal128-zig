@@ -15,6 +15,15 @@ inline fn imin(a: i64, b: i64) i64 {
     return if (a < b) a else b;
 }
 
+pub fn maxFiniteMagnitude(sign: bool) D128 {
+    const coeff = arith.sub_128_128x128(tables.pow10_128_dw0(34), tables.pow10_128_dw1(34), 1, 0);
+    return d.decimalFNZ_128(sign, 6111, coeff);
+}
+
+pub fn minFiniteMagnitude(sign: bool) D128 {
+    return d.decimalFNZ_64x64(sign, -6176, 1, 0);
+}
+
 pub fn d128_nextUp_ctxnull(x: D128, ctxnull: ?*Context) D128 {
     return nextUpOrDown_ctxnull(x, true, ctxnull);
 }
@@ -27,7 +36,7 @@ fn nextUpOrDown_ctxnull(x: D128, isUp: bool, ctxnull: ?*Context) D128 {
     const signX = d.d128_signFlag(x);
     if (d.d128_isFIN(x)) {
         if (d.d128_isZER(x)) {
-            return finalize.minFiniteMagnitude(!isUp);
+            return minFiniteMagnitude(!isUp);
         }
         if (signX == isUp) {
             return nextFnzTowardZero(x);
@@ -36,7 +45,7 @@ fn nextUpOrDown_ctxnull(x: D128, isUp: bool, ctxnull: ?*Context) D128 {
     }
     if (d.d128_isINF(x)) {
         if (signX == isUp) {
-            return finalize.maxFiniteMagnitude(signX);
+            return maxFiniteMagnitude(signX);
         }
         return x;
     }
