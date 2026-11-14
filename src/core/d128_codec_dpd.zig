@@ -14,7 +14,7 @@ const divRem_q128r64_128x64 = @import("../primitive/u128_divrem.zig").divRem_q12
 const U128 = @import("../primitive/u128.zig").U128;
 const verify = @import("../verify.zig").verify;
 
-const ushr = tier0.ushr_64_64;
+const ushr_64_64 = tier0.ushr_64_64;
 const ucmp = tier0.ucmp_int_64x64;
 const umulHi = tier0.umulHi_64_64x64;
 const udiv = tier0.udiv_64_64x64;
@@ -35,8 +35,8 @@ pub fn dpd128Decode(dpdHi: i64, dpdLo: i64) D128 {
     const w5: i64 = 17;
     const t: i64 = 110;
 
-    const sign = ushr(dpdHi, 63) != 0;
-    const combination = ushr(dpdHi, t - 64) & 0x1FFFF;
+    const sign = ushr_64_64(dpdHi, 63) != 0;
+    const combination = ushr_64_64(dpdHi, t - 64) & 0x1FFFF;
     const expContinuation = combination & 0x0FFF;
 
     var d0: i64 = undefined;
@@ -62,7 +62,7 @@ pub fn dpd128Decode(dpdHi: i64, dpdLo: i64) D128 {
         qExp = 0;
     }
 
-    const decletsHi6 = shl(d0, 50) | shl(dpdHi & 0x3FFFFFFFFFFF, 4) | ushr(dpdLo, 60);
+    const decletsHi6 = shl(d0, 50) | shl(dpdHi & 0x3FFFFFFFFFFF, 4) | ushr_64_64(dpdLo, 60);
     const decletsLo6 = dpdLo & 0x0FFFFFFFFFFFFFFF; // 60 bits
 
     const binHi = binFromDecletsUpTo7(decletsHi6);
@@ -130,7 +130,7 @@ pub fn dpd128Encode(dd: D128) U128 {
     const declets6Lo = declets6FromBin(binLo);
     const signCombo = encodeSignAndGCombinationFieldDpd128(dd, mostSigBcd4);
     const dpdLo = shl(declets5Hi, 60) | declets6Lo;
-    const dpdHi = shl(signCombo, 46) | ushr(declets5Hi, 4);
+    const dpdHi = shl(signCombo, 46) | ushr_64_64(declets5Hi, 4);
     return arith.fromLoHi_128_64x64(dpdLo, dpdHi);
 }
 
@@ -170,7 +170,7 @@ fn binFromDecletsUpTo7(declets7: i64) i64 {
         const bin1 = dpdDecodeDeclet(declet);
         bin = bin + (bin1 * multiplier);
         multiplier = multiplier * 1000;
-        decletsT = ushr(decletsT, 10);
+        decletsT = ushr_64_64(decletsT, 10);
     }
     return bin;
 }
@@ -181,7 +181,7 @@ fn declets6FromBin(bin: i64) i64 {
     var declets6: i64 = 0;
     var shift: i64 = 0;
     while (t != 0) {
-        const q = ushr(umulHi(t, 0x020C49BA5E353F7D), 3); // t / 1000
+        const q = ushr_64_64(umulHi(t, 0x020C49BA5E353F7D), 3); // t / 1000
         const r = t - (q * 1000);
         const declet = dpdEncodeDeclet(r);
         declets6 |= shl(declet, shift);
@@ -197,15 +197,15 @@ pub fn dpdDecodeDeclet(declet: i64) i64 {
         return 0;
     }
 
-    const p = ushr(declet, 9) & 1;
-    const q = ushr(declet, 8) & 1;
-    const r = ushr(declet, 7) & 1;
-    const s = ushr(declet, 6) & 1;
-    const t = ushr(declet, 5) & 1;
-    const u = ushr(declet, 4) & 1;
-    const v = ushr(declet, 3) & 1;
-    const w = ushr(declet, 2) & 1;
-    const x = ushr(declet, 1) & 1;
+    const p = ushr_64_64(declet, 9) & 1;
+    const q = ushr_64_64(declet, 8) & 1;
+    const r = ushr_64_64(declet, 7) & 1;
+    const s = ushr_64_64(declet, 6) & 1;
+    const t = ushr_64_64(declet, 5) & 1;
+    const u = ushr_64_64(declet, 4) & 1;
+    const v = ushr_64_64(declet, 3) & 1;
+    const w = ushr_64_64(declet, 2) & 1;
+    const x = ushr_64_64(declet, 1) & 1;
     const y = declet & 1;
 
     const ns = s ^ 1;
@@ -242,26 +242,26 @@ pub fn dpdEncodeDeclet(n: i64) i64 {
         return 0;
     }
 
-    const q10 = ushr(n * 205, 11); // n / 10
-    const q100 = ushr(n * 41, 12); // n / 100
+    const q10 = ushr_64_64(n * 205, 11); // n / 10
+    const q100 = ushr_64_64(n * 41, 12); // n / 100
 
     const d2 = q100;
     const d1 = q10 - (q100 * 10);
     const d0 = n - (q10 * 10);
 
-    const a = ushr(d2, 3) & 1;
-    const b = ushr(d2, 2) & 1;
-    const c = ushr(d2, 1) & 1;
+    const a = ushr_64_64(d2, 3) & 1;
+    const b = ushr_64_64(d2, 2) & 1;
+    const c = ushr_64_64(d2, 1) & 1;
     const dd = d2 & 1;
 
-    const e = ushr(d1, 3) & 1;
-    const f = ushr(d1, 2) & 1;
-    const g = ushr(d1, 1) & 1;
+    const e = ushr_64_64(d1, 3) & 1;
+    const f = ushr_64_64(d1, 2) & 1;
+    const g = ushr_64_64(d1, 1) & 1;
     const h = d1 & 1;
 
-    const i = ushr(d0, 3) & 1;
-    const j = ushr(d0, 2) & 1;
-    const k = ushr(d0, 1) & 1;
+    const i = ushr_64_64(d0, 3) & 1;
+    const j = ushr_64_64(d0, 2) & 1;
+    const k = ushr_64_64(d0, 1) & 1;
     const m = d0 & 1;
 
     const na = a ^ 1;
@@ -300,8 +300,8 @@ pub fn dpd64Decode(dpd64: i64) D128 {
     const w5: i64 = 13;
     const t: i64 = 50;
 
-    const sign = ushr(dpd64, 63) != 0;
-    const combination = ushr(dpd64, t) & 0x1FFF;
+    const sign = ushr_64_64(dpd64, 63) != 0;
+    const combination = ushr_64_64(dpd64, t) & 0x1FFF;
     const coeffT = dpd64 & ((@as(i64, 1) << t) - 1);
     const expContinuation = combination & 0xFF;
 

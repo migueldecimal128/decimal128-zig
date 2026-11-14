@@ -8,7 +8,7 @@ const ac = @import("d128_constants.zig");
 const tier0 = @import("../primitive/tier0.zig");
 const U128 = @import("../primitive/u128.zig").U128;
 
-const ushr = tier0.ushr_64_64;
+const ushr_64_64 = tier0.ushr_64_64;
 const umulHi = tier0.umulHi_64_64x64;
 const hi32_64 = tier0.hi32_64;
 
@@ -39,7 +39,7 @@ pub fn u64ToASCII(digitPrintCount: i64, value: i64, ascii: []u8, off: i64) void 
     var ich = off + digitsRemaining;
     var t = value;
     while (digitsRemaining >= 8) {
-        const q = ushr(umulHi(t, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
+        const q = ushr_64_64(umulHi(t, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
         const r = t -% q *% DIVISOR_1E8;
         t = q;
         render8DigitsBeforeIndex(r, ascii, ich);
@@ -60,13 +60,13 @@ pub fn u128ToASCII(digitPrintCount: i64, value: U128, ascii: []u8, off: i64) voi
 
     while (hi != 0) {
         // Schoolbook division of (hi, lo) by 1e8, eight digits at a time.
-        const q2 = ushr(umulHi(hi, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
+        const q2 = ushr_64_64(umulHi(hi, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
         const r2 = hi -% q2 *% DIVISOR_1E8;
         const s2: i64 = @bitCast((u(r2) << 32) | u(hi32_64(lo)));
-        const q1 = ushr(umulHi(s2, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
+        const q1 = ushr_64_64(umulHi(s2, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
         const r1 = s2 -% q1 *% DIVISOR_1E8;
         const s1: i64 = @bitCast((u(r1) << 32) | u(lo & mask32));
-        const q0 = ushr(umulHi(s1, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
+        const q0 = ushr_64_64(umulHi(s1, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
         const r0 = s1 -% q0 *% DIVISOR_1E8;
 
         // q1<<32 may exceed the signed range: assemble via the u64 bit pattern.
@@ -77,7 +77,7 @@ pub fn u128ToASCII(digitPrintCount: i64, value: U128, ascii: []u8, off: i64) voi
         remainingDigitCount -= 8;
     }
     while (remainingDigitCount >= 8) {
-        const q = ushr(umulHi(lo, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
+        const q = ushr_64_64(umulHi(lo, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
         const r = lo -% q *% DIVISOR_1E8;
         lo = q;
         render8DigitsBeforeIndex(r, ascii, ich);
@@ -90,21 +90,21 @@ pub fn u128ToASCII(digitPrintCount: i64, value: U128, ascii: []u8, off: i64) voi
 }
 
 fn render8DigitsBeforeIndex(dw: i64, ascii: []u8, offMaxx: i64) void {
-    const abcd = ushr(umulHi(dw, M_U64_DIV_1E4), S_U64_DIV_1E4_HI);
+    const abcd = ushr_64_64(umulHi(dw, M_U64_DIV_1E4), S_U64_DIV_1E4_HI);
     const efgh = dw -% abcd *% 10000;
 
-    const ab = ushr(abcd *% M_U32_DIV_1E2, S_U32_DIV_1E2);
+    const ab = ushr_64_64(abcd *% M_U32_DIV_1E2, S_U32_DIV_1E2);
     const cd = abcd -% ab *% 100;
-    const ef = ushr(efgh *% M_U32_DIV_1E2, S_U32_DIV_1E2);
+    const ef = ushr_64_64(efgh *% M_U32_DIV_1E2, S_U32_DIV_1E2);
     const gh = efgh -% ef *% 100;
 
-    const a = ushr(ab *% M_U32_DIV_1E1, S_U32_DIV_1E1);
+    const a = ushr_64_64(ab *% M_U32_DIV_1E1, S_U32_DIV_1E1);
     const b = ab -% a *% 10;
-    const c = ushr(cd *% M_U32_DIV_1E1, S_U32_DIV_1E1);
+    const c = ushr_64_64(cd *% M_U32_DIV_1E1, S_U32_DIV_1E1);
     const d = cd -% c *% 10;
-    const e = ushr(ef *% M_U32_DIV_1E1, S_U32_DIV_1E1);
+    const e = ushr_64_64(ef *% M_U32_DIV_1E1, S_U32_DIV_1E1);
     const f = ef -% e *% 10;
-    const g = ushr(gh *% M_U32_DIV_1E1, S_U32_DIV_1E1);
+    const g = ushr_64_64(gh *% M_U32_DIV_1E1, S_U32_DIV_1E1);
     const h = gh -% g *% 10;
 
     setDigit(ascii, offMaxx - 8, a);
@@ -123,14 +123,14 @@ pub fn renderTailDigitsBeforeIndex(renderDigitCount: i64, value: i64, ascii: []u
     var ib = offMaxx;
 
     while (remainingDigitCount >= 4) {
-        const t0 = ushr(umulHi(t, M_U64_DIV_1E4), S_U64_DIV_1E4_HI);
+        const t0 = ushr_64_64(umulHi(t, M_U64_DIV_1E4), S_U64_DIV_1E4_HI);
         const abcd = t -% t0 *% 10000;
         t = t0;
-        const ab = ushr(abcd *% M_U32_DIV_1E2, S_U32_DIV_1E2);
+        const ab = ushr_64_64(abcd *% M_U32_DIV_1E2, S_U32_DIV_1E2);
         const cd = abcd -% ab *% 100;
-        const a = ushr(ab *% M_U32_DIV_1E1, S_U32_DIV_1E1);
+        const a = ushr_64_64(ab *% M_U32_DIV_1E1, S_U32_DIV_1E1);
         const b = ab -% a *% 10;
-        const c = ushr(cd *% M_U32_DIV_1E1, S_U32_DIV_1E1);
+        const c = ushr_64_64(cd *% M_U32_DIV_1E1, S_U32_DIV_1E1);
         const d = cd -% c *% 10;
         setDigit(ascii, ib - 4, a);
         setDigit(ascii, ib - 3, b);
@@ -140,7 +140,7 @@ pub fn renderTailDigitsBeforeIndex(renderDigitCount: i64, value: i64, ascii: []u
         remainingDigitCount -= 4;
     }
     while (remainingDigitCount > 0) {
-        const divTen = ushr(t *% 0xCCCCCCCD, 35);
+        const divTen = ushr_64_64(t *% 0xCCCCCCCD, 35);
         const digit = t -% divTen *% 10;
         ib -= 1;
         setDigit(ascii, ib, digit);

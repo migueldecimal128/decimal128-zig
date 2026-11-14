@@ -10,7 +10,7 @@ const arith = @import("../primitive/u128_arith.zig");
 const U128 = @import("../primitive/u128.zig").U128;
 const verify = @import("../verify.zig").verify;
 
-const ushr = tier0.ushr_64_64;
+const ushr_64_64 = tier0.ushr_64_64;
 const ucmp = tier0.ucmp_int_64x64;
 
 inline fn shl(v: i64, n: i64) i64 {
@@ -41,7 +41,7 @@ pub fn bid128Encode(dd: D128) U128 {
     }
 
     const coeffHi64 = coeff.dw1();
-    const mostSigBits3 = ushr(coeffHi64, 110 - 64) & 0x07;
+    const mostSigBits3 = ushr_64_64(coeffHi64, 110 - 64) & 0x07;
 
     const signCombo = encodeSignAndGCombinationFieldBid128(dd, mostSigBits3);
 
@@ -79,8 +79,8 @@ pub fn bid128Decode(bidHi: i64, bidLo: i64) D128 {
     const w5: i64 = 17;
     const t: i64 = 110;
 
-    const sign = ushr(bidHi, 63) != 0;
-    const combination = ushr(bidHi, t - 64) & 0x1FFFF;
+    const sign = ushr_64_64(bidHi, 63) != 0;
+    const combination = ushr_64_64(bidHi, t - 64) & 0x1FFFF;
     const coeffTHi = bidHi & ((@as(i64, 1) << (t - 64)) - 1); // lower 46 bits
 
     const top2 = combination >> (w5 - 2);
@@ -139,8 +139,8 @@ pub fn bid64Decode(bid64: i64) D128 {
     const w5: i64 = 13;
     const t: i64 = 50;
 
-    const sign = ushr(bid64, 63) != 0;
-    const combination = ushr(bid64, t) & 0x1FFF;
+    const sign = ushr_64_64(bid64, 63) != 0;
+    const combination = ushr_64_64(bid64, t) & 0x1FFF;
     const coeffT = bid64 & ((@as(i64, 1) << t) - 1);
 
     const top2 = combination >> (w5 - 2);
