@@ -28,7 +28,7 @@ pub fn d128_logB_ctxnull(x: D128, ctxnull: ?*Context) D128 {
         return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, true);
     }
     if (d.d128_isFNZ(x)) {
-        return D128.from_value(d.d128_sciExp(x));
+        return d.d128_fromInt64(d.d128_sciExp(x));
     }
     if (d.d128_isINF(x)) {
         return d.D128_POS_INFINITY;
