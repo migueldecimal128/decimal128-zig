@@ -23,6 +23,7 @@ const compare = @import("d128_arith_compare.zig");
 const divmod = @import("d128_arith_div.zig");
 const mul = @import("d128_arith_mul.zig");
 const tables = @import("../primitive/primitive_tables.zig");
+const arith = @import("../primitive/u128_arith.zig");
 const verify = @import("../verify.zig").verify;
 const d48mod = @import("d48.zig");
 const logd48 = @import("d128_log_d48.zig");
@@ -34,6 +35,13 @@ const U320 = @import("../primitive/u320.zig").U320;
 const addsub48 = @import("d48_addsub.zig");
 const d48fma = @import("d48_fma.zig");
 const lc = @import("d48_log_constants.zig");
+
+inline fn imin(a: i64, b: i64) i64 {
+    return if (a < b) a else b;
+}
+inline fn imax(a: i64, b: i64) i64 {
+    return if (a > b) a else b;
+}
 const expd48 = @import("d128_exp_d48.zig");
 
 const POWN_QEXP_OVER: i64 = 6200;
@@ -82,7 +90,7 @@ fn pownINF(x: D128, n: i64) D128 {
 fn pownZER(x: D128, n: i64, ctxnull: ?*Context) D128 {
     const resultSign = d.d128_signFlag(x) and ((n & 1) != 0);
     if (n > 0) {
-        const pClamp: i64 = if (n < 9999) n else 9999;
+        const pClamp = imin(n, 9999);
         return d.d128_zero(resultSign, d.d128_qExp(x) * pClamp);
     }
     if (n < 0) {
@@ -107,8 +115,11 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     // |x| == 1: ±1 carrying the preferred exponent n·Q(x), clamped to [−33, 0]
     // (the product in i128: n may be minInt(i64)).
     if (compare.cmpMagFnzFnz(x, d.d128_fromInt64(1)) == 0) {
-        const prod: i128 = @as(i128, n) * d.d128_qExp(x);
-        return d128_oneWithQExp(negative, @intCast(std.math.clamp(prod, -33, 0)));
+        const q: i64 = d.d128_qExp(x);
+        const pr = @mulWithOverflow(n, q);
+        const nq: i64 = if (pr[1] != 0) (if ((n < 0) == (q < 0)) std.math.maxInt(i64) else std.math.minInt(i64)) else pr[0];
+        const resultQExp = imax(imin(nq, 0), -33);
+        return d128_oneWithQExp(negative, resultQExp);
     }
 
     // |x| == 10: an exact power of ten.
@@ -120,21 +131,15 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
             return finalize.finalizeUnderflowFullySwamped(negative, rounding, ctxnull);
         }
         const preferredQExpLong = n * d.d128_qExp(x); // |n| <= 6176 here
-        var minPreferredQExp = n - 33;
-        if (minPreferredQExp < -32) {
-            minPreferredQExp = -32;
-        }
-        if (minPreferredQExp > 0) {
-            minPreferredQExp = 0;
-        }
-        const preferredQExp = if (preferredQExpLong > minPreferredQExp) preferredQExpLong else minPreferredQExp;
+        const minPreferredQExp = imin(imax(n - 33, -32), 0);
+        const preferredQExp = imax(preferredQExpLong, minPreferredQExp);
         return tenPowN(negative, n, preferredQExp, rounding, ctxnull);
     }
 
     // |n| > 2^31: 10^(n·log1p(ε)/ln10) with ε = |x| − 1, whose error does not grow
     // with n (pown_largeN).
     if (@abs(n) > POWN_LARGE_N) {
-        const eps = addsub48.d48_subtract(logd48.d48_fromD128(x, false), d48mod.d48_fromInt32(1));
+        const eps = addsub48.d48_subtract(logd48.d48_fromD128(x, false), lc.D48_ONE);
         return pown_largeN(eps, n, negative, false, rounding, ctxnull);
     }
 
@@ -144,8 +149,18 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     if (n < -1) {
         return pownFNZ_negative_d48(x, @abs(n), rounding, ctxnull);
     }
+    // n = −1: raise to |n| then reciprocate. Choosing raise-first vs
+    // reciprocate-first by the estimated result exponent avoids a spurious
+    // subnormal underflow on the intermediate.
     if (n < 0) {
-        return divmod.d128_divide_rnd_ctxnull(d.d128_fromInt64(1), x, rounding, ctxnull);
+        const absPow = -n;
+        const estimatedResultExp = d.d128_sciExp(x) * absPow;
+        if (estimatedResultExp < 6100) {
+            const raised = pownFNZ(x, absPow, rounding, ctxnull);
+            return divmod.d128_divide_rnd_ctxnull(d.d128_fromInt64(1), raised, rounding, ctxnull);
+        }
+        const reciprocal = divmod.d128_divide_rnd_ctxnull(d.d128_fromInt64(1), x, rounding, ctxnull);
+        return pownFNZ(reciprocal, absPow, rounding, ctxnull);
     }
     return pownFNZ_powGE3(x, @intCast(n), rounding, ctxnull);
 }
@@ -305,20 +320,6 @@ pub fn pown_positiveExactCoeff(cIn: u128, n: u64) bool {
     return true;
 }
 
-const POW5_U128: [56]u128 = blk: {
-    var t: [56]u128 = undefined;
-    var p: u128 = 1;
-    var i: usize = 0;
-    while (i < 56) {
-        t[i] = p;
-        if (i < 55) {
-            p *= 5;
-        }
-        i += 1;
-    }
-    break :blk t;
-};
-
 fn saturate(v: i128) i64 {
     const lim: i128 = 1_000_000_000;
     return @intCast(@max(-lim, @min(lim, v)));
@@ -339,19 +340,14 @@ fn pownNegativeExact(x: D128, m: u64, rounding: Round, ctxnull: ?*Context) ?D128
 /// trailing zeros were stripped).
 pub fn pown_negativeExactCoeff(xSign: bool, c: u128, qExp: i64, preferredBaseQExp: i64, m: u64, rounding: Round, ctxnull: ?*Context) ?D128 {
     const p2: u7 = @intCast(@ctz(c));
-    const odd = c >> p2;
-    // odd must be a power of five; 5^j has about 2.32·j bits.
-    const bits: i64 = 128 - @as(i64, @clz(odd));
-    var q5: i64 = -1;
-    var j: i64 = @max(0, @divTrunc((bits - 1) * 3, 7) - 1);
-    while ((j < 56) and (j <= @divTrunc((bits - 1) * 3, 7) + 2)) : (j += 1) {
-        if (POW5_U128[@intCast(j)] == odd) {
-            q5 = j;
-            break;
-        }
+    var odd = c >> p2;
+    var q5: i64 = 0;
+    while (odd % 5 == 0) {
+        odd /= 5;
+        q5 += 1;
     }
-    if (q5 < 0) {
-        return null;
+    if (odd != 1) {
+        return null; // c' has a prime factor other than 2 and 5
     }
     const t = @min(@as(i64, p2), q5);
     const a = @as(i64, p2) - t; // power of two left after stripping tens
@@ -364,7 +360,10 @@ pub fn pown_negativeExactCoeff(xSign: bool, c: u128, qExp: i64, preferredBaseQEx
         if (a * mi > 48) {
             return null;
         }
-        coeff = POW5_U128[@intCast(a * mi)];
+        var i: i128 = 0;
+        while (i < a * mi) : (i += 1) {
+            coeff *= 5;
+        }
         k = a * mi;
     } else if (b > 0) {
         if (b * mi > 112) {
@@ -388,13 +387,16 @@ fn pownFNZ_negative_d48(x: D128, n: u64, rounding: Round, ctxnull: ?*Context) D1
 
 // ±1 carrying quantum exponent qExp (in [−33, 0]); coefficient is 10^(−qExp).
 pub fn d128_oneWithQExp(sign: bool, qExp: i64) D128 {
-    return D128.from_sign_qexp_coeff(sign, qExp, tables.pow10U128(-qExp));
+    const p = -qExp;
+    const coeff = arith.fromLoHi_128_64x64(tables.pow10_128_dw0(p), tables.pow10_128_dw1(p));
+    return D128.from_sign_qexp_coeff(sign, qExp, coeff);
 }
 
 fn tenPowN(sign: bool, n: i64, preferredQExp: i64, rounding: Round, ctxnull: ?*Context) D128 {
     const coeffExp = n - preferredQExp;
     if ((coeffExp <= 0) or (coeffExp > 33)) {
-        return finalize.finalize_128_ctxnull(sign, n, tables.pow10U128(0), residue.RESIDUE_EXACT, rounding, ctxnull);
+        return finalize.finalize_128_ctxnull(sign, n, arith.fromLoHi_128_64x64(1, 0), residue.RESIDUE_EXACT, rounding, ctxnull);
     }
-    return finalize.finalize_128_ctxnull(sign, preferredQExp, tables.pow10U128(coeffExp), residue.RESIDUE_EXACT, rounding, ctxnull);
+    const coeff = arith.fromLoHi_128_64x64(tables.pow10_128_dw0(coeffExp), tables.pow10_128_dw1(coeffExp));
+    return finalize.finalize_128_ctxnull(sign, preferredQExp, coeff, residue.RESIDUE_EXACT, rounding, ctxnull);
 }

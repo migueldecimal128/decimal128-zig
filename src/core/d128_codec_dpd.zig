@@ -15,9 +15,6 @@ const U128 = @import("../primitive/u128.zig").U128;
 const verify = @import("../verify.zig").verify;
 
 const ushr_64_64 = tier0.ushr_64_64;
-const ucmp = tier0.ucmp_int_64x64;
-const umulHi = tier0.umulHi_64_64x64;
-const udiv = tier0.udiv_64_64x64;
 
 const EIGHTEEN_NINES: i64 = 999999999999999999; // 10^18 - 1
 const TEN_POW_15_U64: i64 = 1000000000000000;
@@ -110,13 +107,13 @@ pub fn dpd128Encode(dd: D128) U128 {
         binLo = qr.remDw0;
         verify(qr.quotDw1 == 0, "");
         var binHi = qr.quotDw0;
-        if (ucmp(binHi, TEN_POW_15_U64) >= 0) {
-            const tq = udiv(binHi, TEN_POW_15_U64);
+        if (tier0.ucmp_int_64x64(binHi, TEN_POW_15_U64) >= 0) {
+            const tq = tier0.udiv_64_64x64(binHi, TEN_POW_15_U64);
             binHi = binHi - (tq * TEN_POW_15_U64);
             mostSigBcd4 = tq;
             verify((mostSigBcd4 >= 0) and (mostSigBcd4 <= 9), "");
         }
-        verify(ucmp(binHi, TEN_POW_15_U64) < 0, "");
+        verify(tier0.ucmp_int_64x64(binHi, TEN_POW_15_U64) < 0, "");
         declets5Hi = declets6FromBin(binHi);
     } else {
         verify(coeff.dw1() == 0, "");
@@ -172,12 +169,12 @@ fn binFromDecletsUpTo7(declets7: i64) i64 {
 }
 
 fn declets6FromBin(bin: i64) i64 {
-    verify(ucmp(bin, EIGHTEEN_NINES) <= 0, "");
+    verify(tier0.ucmp_int_64x64(bin, EIGHTEEN_NINES) <= 0, "");
     var t = bin;
     var declets6: i64 = 0;
     var shift: i64 = 0;
     while (t != 0) {
-        const q = ushr_64_64(umulHi(t, 0x020C49BA5E353F7D), 3); // t / 1000
+        const q = ushr_64_64(tier0.umulHi_64_64x64(t, 0x020C49BA5E353F7D), 3); // t / 1000
         const r = t - (q * 1000);
         const declet = dpdEncodeDeclet(r);
         declets6 |= (declet << @intCast(shift));
@@ -188,7 +185,7 @@ fn declets6FromBin(bin: i64) i64 {
 }
 
 pub fn dpdDecodeDeclet(declet: i64) i64 {
-    verify(ucmp(declet, 1023) <= 0, "");
+    verify(tier0.ucmp_int_64x64(declet, 1023) <= 0, "");
     if (declet == 0) {
         return 0;
     }
@@ -233,7 +230,7 @@ pub fn dpdDecodeDeclet(declet: i64) i64 {
 }
 
 pub fn dpdEncodeDeclet(n: i64) i64 {
-    verify(ucmp(n, 999) <= 0, "");
+    verify(tier0.ucmp_int_64x64(n, 999) <= 0, "");
     if (n == 0) {
         return 0;
     }

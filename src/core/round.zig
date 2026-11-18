@@ -60,7 +60,7 @@ inline fn ulpBias(roundingCode: Round, isOdd: bool, residue: Residue) i64 {
 /// negative sign; the three sign-symmetric rules are unchanged.
 pub inline fn forMagnitude(roundingCode: Round, sign: bool) Round {
     const magnitude_map: i64 = 0x0003_4210_0004_3210;
-    const index = (@as(i64, @intFromBool(sign)) << 3) | roundingCode.code;
+    const index = (if (sign) @as(i64, 8) else 0) | roundingCode.code;
     const shift = index << 2; // index * 4
     const result = (magnitude_map >> @intCast(shift)) & 0xF;
     return Round.from_code(result);

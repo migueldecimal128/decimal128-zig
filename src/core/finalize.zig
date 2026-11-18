@@ -152,10 +152,8 @@ fn finalizeZero_ctxnull(sign: bool, qExp: i64, res: Residue, rounding: Round, ct
     } else {
         z = d128mod.d128_zero(sign, qExp);
     }
-    if ((res != residue.RESIDUE_EXACT)) {
-        if (ctxnull) |c| {
-            return ctx_mod.ctxSignalInexact_ctxnull(c, z);
-        }
+    if ((res != residue.RESIDUE_EXACT) and (ctxnull != null)) {
+        return ctx_mod.ctxSignalInexact_ctxnull(ctxnull.?, z);
     }
     return z;
 }
@@ -256,10 +254,8 @@ fn finalizeSubnormal_ctxnull(sign: bool, coeffDw0: i64, coeffDw1: i64, res: Resi
     }
     const z = d128mod.decimalFNZ_64x64(sign, qExpT, coeffT0, coeffT1);
     // IEEE 754 7.5: an exact rounded result does not raise underflow.
-    if ((res != residue.RESIDUE_EXACT)) {
-        if (ctxnull) |c| {
-            return ctx_mod.ctxSignalInexactUnderflow_ctxnull(c, z);
-        }
+    if ((res != residue.RESIDUE_EXACT) and (ctxnull != null)) {
+        return ctx_mod.ctxSignalInexactUnderflow_ctxnull(ctxnull.?, z);
     }
     return z;
 }
@@ -296,10 +292,8 @@ fn roundAndPack_128_ctxnull(sign: bool, qExpIn: i64, coeffDw0: i64, coeffDw1: i6
         }
     }
     const z = d128mod.decimalFNZ_64x64(sign, qExp, coeff0, coeff1);
-    if (applyRounding) {
-        if (ctxnull) |c| {
-            return ctx_mod.ctxSignalInexact_ctxnull(c, z);
-        }
+    if ((applyRounding) and (ctxnull != null)) {
+        return ctx_mod.ctxSignalInexact_ctxnull(ctxnull.?, z);
     }
     return z;
 }

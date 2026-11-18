@@ -29,12 +29,6 @@ const verify = verifymod.verify;
 const demand = verifymod.demand;
 
 // Short aliases for the core ops these compositions lean on.
-const add = addmod.d128_add_tte;
-const sub = submod.d128_subtract_tte;
-const mul = muls.d128_multiply_tte;
-const div = divs.d128_divide_tte;
-const compound = compoundm.d128_compound_tte;
-const rootn = rootnm.d128_rootn_tte;
 
 const FIN_ONE = d.d128_fromInt64(1);
 
@@ -42,18 +36,18 @@ const FIN_ONE = d.d128_fromInt64(1);
 
 /// Simple interest earned over `periods` periods: principal × rate × periods.
 pub fn d128_simpleInterest_tte(principal: D128, rate: D128, periods: D128) D128 {
-    return mul(mul(principal, rate), periods);
+    return muls.d128_multiply_tte(muls.d128_multiply_tte(principal, rate), periods);
 }
 
 /// Future value with compound interest: principal × (1 + rate)^numPeriods.
 pub fn d128_compoundInterest_tte(principal: D128, rate: D128, numPeriods: i64) D128 {
-    return mul(principal, compound(rate, numPeriods));
+    return muls.d128_multiply_tte(principal, compoundm.d128_compound_tte(rate, numPeriods));
 }
 
 /// Effective annual rate: (1 + nominalRate / timesPerYear)^timesPerYear − 1.
 pub fn d128_effectiveAnnualRate_tte(nominalRate: D128, timesPerYear: i64) D128 {
-    const perPeriod = div(nominalRate, d.d128_fromInt64(timesPerYear));
-    return sub(compound(perPeriod, timesPerYear), FIN_ONE);
+    const perPeriod = divs.d128_divide_tte(nominalRate, d.d128_fromInt64(timesPerYear));
+    return submod.d128_subtract_tte(compoundm.d128_compound_tte(perPeriod, timesPerYear), FIN_ONE);
 }
 
 // MARK: - Mortgage / annuity payment
@@ -62,12 +56,12 @@ pub fn d128_effectiveAnnualRate_tte(nominalRate: D128, timesPerYear: i64) D128 {
 /// r = 0 → PV / n (interest-free loan).
 pub fn d128_mortgagePayment_tte(principal: D128, periodicRate: D128, numPayments: i64) D128 {
     if (d.d128_isZER(periodicRate)) {
-        return div(principal, d.d128_fromInt64(numPayments));
+        return divs.d128_divide_tte(principal, d.d128_fromInt64(numPayments));
     }
-    const factor = compound(periodicRate, numPayments); // (1+r)^n
-    const num = mul(mul(principal, periodicRate), factor);
-    const denom = sub(factor, FIN_ONE);
-    return div(num, denom);
+    const factor = compoundm.d128_compound_tte(periodicRate, numPayments); // (1+r)^n
+    const num = muls.d128_multiply_tte(muls.d128_multiply_tte(principal, periodicRate), factor);
+    const denom = submod.d128_subtract_tte(factor, FIN_ONE);
+    return divs.d128_divide_tte(num, denom);
 }
 
 /// One row in an amortization schedule.
@@ -86,14 +80,14 @@ pub fn d128_amortizationSchedule_tte(a: std.mem.Allocator, principal: D128, peri
     demand(numPayments <= 100_000, "amortizationSchedule: numPayments exceeds 100000");
     const payment = d128_mortgagePayment_tte(principal, periodicRate, numPayments);
     const halfCent = parsem.d128_parseOrNaN("0.005");
-    const count: usize = if (numPayments > 0) @intCast(numPayments) else 0;
+    const count: usize = @intCast(@max(0, numPayments));
     const rows = a.alloc(AmortizationRow, count) catch @panic("oom: amortizationSchedule");
     var balance = principal;
     var p: i64 = 1;
     while (p <= numPayments) : (p += 1) {
-        const interest = mul(balance, periodicRate);
-        const principalPaid = sub(payment, interest);
-        balance = sub(balance, principalPaid);
+        const interest = muls.d128_multiply_tte(balance, periodicRate);
+        const principalPaid = submod.d128_subtract_tte(payment, interest);
+        balance = submod.d128_subtract_tte(balance, principalPaid);
         if ((p == numPayments) and cmp.d128_isLess(nc.d128_abs(balance), halfCent)) {
             balance = D128_ZERO;
         }
@@ -113,40 +107,40 @@ pub fn d128_amortizationSchedule_tte(a: std.mem.Allocator, principal: D128, peri
 /// Present value of an ordinary annuity: PMT × (1 − (1+r)^−n) / r. r = 0 → PMT × n.
 pub fn d128_presentValueAnnuity_tte(payment: D128, periodicRate: D128, numPeriods: i64) D128 {
     if (d.d128_isZER(periodicRate)) {
-        return mul(payment, d.d128_fromInt64(numPeriods));
+        return muls.d128_multiply_tte(payment, d.d128_fromInt64(numPeriods));
     }
-    const discount = div(FIN_ONE, compound(periodicRate, numPeriods));
-    const oneMinus = sub(FIN_ONE, discount);
-    return div(mul(payment, oneMinus), periodicRate);
+    const discount = divs.d128_divide_tte(FIN_ONE, compoundm.d128_compound_tte(periodicRate, numPeriods));
+    const oneMinus = submod.d128_subtract_tte(FIN_ONE, discount);
+    return divs.d128_divide_tte(muls.d128_multiply_tte(payment, oneMinus), periodicRate);
 }
 
 /// Future value of an ordinary annuity: PMT × ((1+r)^n − 1) / r. r = 0 → PMT × n.
 pub fn d128_futureValueAnnuity_tte(payment: D128, periodicRate: D128, numPeriods: i64) D128 {
     if (d.d128_isZER(periodicRate)) {
-        return mul(payment, d.d128_fromInt64(numPeriods));
+        return muls.d128_multiply_tte(payment, d.d128_fromInt64(numPeriods));
     }
-    const growth = sub(compound(periodicRate, numPeriods), FIN_ONE);
-    return div(mul(payment, growth), periodicRate);
+    const growth = submod.d128_subtract_tte(compoundm.d128_compound_tte(periodicRate, numPeriods), FIN_ONE);
+    return divs.d128_divide_tte(muls.d128_multiply_tte(payment, growth), periodicRate);
 }
 
 // MARK: - Single cash-flow helpers
 
 /// Present value of a single future cash flow: FV / (1+r)^n.
 pub fn d128_presentValue_tte(futureValue: D128, rate: D128, numPeriods: i64) D128 {
-    return div(futureValue, compound(rate, numPeriods));
+    return divs.d128_divide_tte(futureValue, compoundm.d128_compound_tte(rate, numPeriods));
 }
 
 /// Future value of a single present cash flow: PV × (1+r)^n.
 pub fn d128_futureValue_tte(presentValue: D128, rate: D128, numPeriods: i64) D128 {
-    return mul(presentValue, compound(rate, numPeriods));
+    return muls.d128_multiply_tte(presentValue, compoundm.d128_compound_tte(rate, numPeriods));
 }
 
 /// Compound annual growth rate: (FV/PV)^(1/n) − 1. PV and FV must be positive.
 pub fn d128_cagr_tte(presentValue: D128, futureValue: D128, numPeriods: i64) D128 {
     verify(cmp.d128_isGreater(presentValue, D128_ZERO), "cagr: presentValue must be positive");
     verify(cmp.d128_isGreater(futureValue, D128_ZERO), "cagr: futureValue must be positive");
-    const ratio = div(futureValue, presentValue);
-    return sub(rootn(ratio, numPeriods), FIN_ONE);
+    const ratio = divs.d128_divide_tte(futureValue, presentValue);
+    return submod.d128_subtract_tte(rootnm.d128_rootn_tte(ratio, numPeriods), FIN_ONE);
 }
 
 // MARK: - NPV / IRR / MIRR
@@ -157,8 +151,8 @@ pub fn d128_npv_tte(rate: D128, cashFlows: []const D128) D128 {
     var result = D128_ZERO;
     var t: i64 = 0;
     while (@as(usize, @intCast(t)) < cashFlows.len) : (t += 1) {
-        const factor = compound(rate, t); // (1+rate)^t
-        result = add(result, div(cashFlows[@intCast(t)], factor));
+        const factor = compoundm.d128_compound_tte(rate, t); // (1+rate)^t
+        result = addmod.d128_add_tte(result, divs.d128_divide_tte(cashFlows[@intCast(t)], factor));
     }
     return result;
 }
@@ -174,24 +168,24 @@ pub fn d128_irr_tte(cashFlows: []const D128, guess: D128, tolerance: D128, maxIt
         var npvVal = D128_ZERO;
         var npvDeriv = D128_ZERO;
         var divisor = FIN_ONE;
-        const onePlusR = add(FIN_ONE, rate);
+        const onePlusR = addmod.d128_add_tte(FIN_ONE, rate);
         var t: i64 = 0;
         while (@as(usize, @intCast(t)) < cashFlows.len) : (t += 1) {
             const cf = cashFlows[@intCast(t)];
-            npvVal = add(npvVal, div(cf, divisor));
+            npvVal = addmod.d128_add_tte(npvVal, divs.d128_divide_tte(cf, divisor));
             if (t > 0) {
                 // derivative term: −t · CF_t / (divisor · (1+r))
-                const cfT = mul(cf, d.d128_fromInt64(t));
-                const denom = mul(divisor, onePlusR);
-                npvDeriv = sub(npvDeriv, div(cfT, denom));
+                const cfT = muls.d128_multiply_tte(cf, d.d128_fromInt64(t));
+                const denom = muls.d128_multiply_tte(divisor, onePlusR);
+                npvDeriv = submod.d128_subtract_tte(npvDeriv, divs.d128_divide_tte(cfT, denom));
             }
-            divisor = mul(divisor, onePlusR);
+            divisor = muls.d128_multiply_tte(divisor, onePlusR);
         }
         if (d.d128_isZER(npvDeriv)) {
             return D128_QNAN0;
         }
-        const step = div(npvVal, npvDeriv);
-        rate = sub(rate, step);
+        const step = divs.d128_divide_tte(npvVal, npvDeriv);
+        rate = submod.d128_subtract_tte(rate, step);
         if (cmp.d128_isLess(nc.d128_abs(step), tolerance)) {
             return rate;
         }
@@ -210,12 +204,12 @@ pub fn d128_mirr_tte(cashFlows: []const D128, financeRate: D128, reinvestRate: D
     while (t < n) : (t += 1) {
         const cf = cashFlows[@intCast(t)];
         if (cmp.d128_isLess(cf, D128_ZERO)) {
-            pvNeg = add(pvNeg, div(cf, compound(financeRate, t)));
+            pvNeg = addmod.d128_add_tte(pvNeg, divs.d128_divide_tte(cf, compoundm.d128_compound_tte(financeRate, t)));
         } else if (cmp.d128_isGreater(cf, D128_ZERO)) {
-            fvPos = add(fvPos, mul(cf, compound(reinvestRate, n - 1 - t)));
+            fvPos = addmod.d128_add_tte(fvPos, muls.d128_multiply_tte(cf, compoundm.d128_compound_tte(reinvestRate, n - 1 - t)));
         }
     }
     verify(!d.d128_isZER(pvNeg), "mirr: no negative cash flows found");
-    const ratio = div(fvPos, nc.d128_negate(pvNeg));
-    return sub(rootn(ratio, n - 1), FIN_ONE);
+    const ratio = divs.d128_divide_tte(fvPos, nc.d128_negate(pvNeg));
+    return submod.d128_subtract_tte(rootnm.d128_rootn_tte(ratio, n - 1), FIN_ONE);
 }

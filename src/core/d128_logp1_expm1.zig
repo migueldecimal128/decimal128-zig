@@ -22,6 +22,8 @@ const Round = @import("round.zig").Round;
 const finalize = @import("finalize.zig");
 const residue = @import("../primitive/residue.zig");
 const U128 = @import("../primitive/u128.zig").U128;
+const arith = @import("../primitive/u128_arith.zig");
+const tables = @import("../primitive/primitive_tables.zig");
 const u320m = @import("../primitive/u320.zig");
 const U320 = u320m.U320;
 const mulm = @import("../primitive/u320_mul.zig");
@@ -188,7 +190,7 @@ fn expM1NonFinite(x: D128, ctxnull: ?*Context) D128 {
 fn logP1FNZ(x: D128, base: i64, rounding: Round, ctxnull: ?*Context) D128 {
     const xd = logd48.d48_fromD128(x, d.d128_signFlag(x));
     const series = d.d128_sciExp(x) < SERIES_SCI_EXP;
-    const t = if (series) d48mod.d48_fromInt32(0) else d48addsub.d48_add(lc.D48_ONE, xd); // 1 + x, kernel path only
+    const t = if (series) d48mod.D48_ZERO else d48addsub.d48_add(lc.D48_ONE, xd); // 1 + x, kernel path only
     const l = if (series) pownm.d48_log1pSeries(xd) else logd48.d48_logMagnitude(t, false);
     if (base == LOGP1_BASE_E) {
         // The kernel path has no rule after it, so (as ln) it skips the test.
@@ -209,7 +211,7 @@ fn logP1FNZ(x: D128, base: i64, rounding: Round, ctxnull: ?*Context) D128 {
         if (d.d128_sciExp(x) < 34) {
             // 1 + x is exact (t); every exact case is below 10^34.
             if (logP1ExactPower(t, base)) |k| {
-                return D128.from_value(k);
+                return d.d128_fromInt64(k);
             }
         } else if ((base == LOGP1_BASE_10) and logm.isExactPowerOf10(x)) {
             // RP: log10(10^k + 1) = k + 1/(10^k·ln10) − …: k nudged up.
@@ -234,7 +236,7 @@ fn logP1ExactPower(t: D48, base: i64) ?i64 {
     if ((c.dw2() | c.dw3() | c.dw4()) != 0) {
         return null; // c' >= 2^128: neither 1, 2^k (k <= 112) nor 5^k (k <= 34)
     }
-    const u: u128 = @truncate(c.v);
+    const u: u128 = arith.fromLoHi_128_64x64(c.dw0(), c.dw1()).v;
     if (base == LOGP1_BASE_10) {
         return if ((u == 1) and (q != 0)) q else null;
     }
@@ -353,7 +355,7 @@ fn exp10M1Integer(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (k < -34) {
         return minusOnePlusTiny(rounding, ctxnull);
     }
-    const nines = U128{ .v = std.math.pow(u128, 10, @intCast(@abs(k))) - 1 };
+    const nines = U128{ .v = arith.fromLoHi_128_64x64(tables.pow10_128_dw0(@intCast(@abs(k))), tables.pow10_128_dw1(@intCast(@abs(k)))).v - 1 };
     return if (k > 0) D128.from_sign_qexp_coeff(false, 0, nines) else D128.from_sign_qexp_coeff(true, k, nines);
 }
 

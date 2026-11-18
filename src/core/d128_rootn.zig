@@ -177,13 +177,18 @@ fn rootnExactGeneral(x: D128, n: i64, cy: u128, qy: i64, rounding: Round, ctxnul
         }
     } else {
         const k = std.math.sub(i64, nqy, xs.q) catch return null;
-        const fy = twoFive(ys.c) orelse return null;
-        const fx = twoFive(xs.c) orelse return null;
+        const fyOpt = twoFive(ys.c);
+        const fxOpt = twoFive(xs.c);
+        if ((fyOpt == null) or (fxOpt == null)) {
+            return null;
+        }
+        const fy = fyOpt.?;
+        const fx = fxOpt.?;
         // cx·cy^m = 2^(fx.a + m·fy.a) · 5^(fx.b + m·fy.b); both exponents must be k.
+        const m: u64 = @abs(n);
         var a = fx.a;
         var b = fx.b;
         if (ys.c != 1) {
-            const m: u64 = @abs(n);
             if (m > 400) {
                 return null; // cy >= 2: cy^m would dwarf any 10^k in range
             }
@@ -194,7 +199,12 @@ fn rootnExactGeneral(x: D128, n: i64, cy: u128, qy: i64, rounding: Round, ctxnul
             return null;
         }
     }
-    return decide.d48_exactWithPreferred(d.d128_signFlag(x), U128{ .v = ys.c }, ys.q, @divFloor(d.d128_qExp(x), n), rounding, ctxnull);
+    const q = d.d128_qExp(x);
+    var preferred = @divTrunc(q, n);
+    if ((@rem(q, n) != 0) and ((q < 0) != (n < 0))) {
+        preferred -= 1; // ⌊Q(x)/n⌋
+    }
+    return decide.d48_exactWithPreferred(d.d128_signFlag(x), U128{ .v = ys.c }, ys.q, preferred, rounding, ctxnull);
 }
 
 /// x^(±1/2^shifts) for x > 0 over D48, rounded once. The boundary test

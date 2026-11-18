@@ -37,6 +37,7 @@ inline fn imax(a: i64, b: i64) i64 {
 }
 const recip320 = @import("../primitive/div_pow10_recipmul320.zig");
 const residue = @import("../primitive/residue.zig");
+const arith = @import("../primitive/u128_arith.zig");
 const verify = @import("../verify.zig").verify;
 
 pub fn d128_compound_tte(x: D128, n: i64) D128 {
@@ -160,15 +161,14 @@ fn compoundPowerD48(t: D48, tExact: bool, n: i64, rounding: Round, ctxnull: ?*Co
         s = compoundStripToU128(t);
         rulesApply = (s.coeffDw2 == 0);
     }
-    const sc: u128 = (@as(u128, @as(u64, @bitCast(s.coeffDw1))) << 64) | @as(u64, @bitCast(s.coeffDw0));
     if (n > 0) {
-        const exact = rulesApply and pown.pown_positiveExactCoeff(sc, @intCast(n));
+        const exact = rulesApply and pown.pown_positiveExactCoeff(arith.fromLoHi_128_64x64(s.coeffDw0, s.coeffDw1).v, @intCast(n));
         return pown.pown_d48Positive(t, @intCast(n), exact, rounding, ctxnull);
     }
-    const absPow: u64 = @abs(n);
+    const absPow: u64 = @intCast(-n);
     if (rulesApply) {
         // The preferred exponent is −absPow·Q(t), from t before stripping.
-        if (pown.pown_negativeExactCoeff(false, sc, d48mod.d48_qExp(s), d48mod.d48_qExp(t), absPow, rounding, ctxnull)) |exact| {
+        if (pown.pown_negativeExactCoeff(false, arith.fromLoHi_128_64x64(s.coeffDw0, s.coeffDw1).v, d48mod.d48_qExp(s), d48mod.d48_qExp(t), absPow, rounding, ctxnull)) |exact| {
             return exact;
         }
     }

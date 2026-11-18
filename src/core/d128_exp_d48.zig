@@ -29,8 +29,6 @@ const U320 = @import("../primitive/u320.zig").U320;
 
 const INT64_MIN: i64 = std.math.minInt(i64);
 
-const forceInexact = decide.d48_forceInexact;
-
 /// A D48 value z scaled by 10^n (exp/exp10 results before the final rounding).
 pub const Scaled = struct { z: D48, n: i64 };
 
@@ -78,7 +76,7 @@ pub fn exp10Scaled_d48(xd: D48) Scaled {
 pub fn finalizeScaled(sign: bool, e: D48, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     const c = d48mod.d48_u320(e);
     const result = finalize.finalize_256_ctxnull(sign, d48mod.d48_qExp(e) + n, U256.new(c.dw0(), c.dw1(), c.dw2(), 0), residue.RESIDUE_EXACT, rounding, ctxnull);
-    return forceInexact(result, ctxnull);
+    return decide.d48_forceInexact(result, ctxnull);
 }
 
 pub fn ambiguousScaled(s: Scaled, e: U320) bool {
@@ -128,7 +126,7 @@ pub fn expImplFNZ_d48(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     }
     const s = expScaled_d48(x);
     if (ambiguousScaled(s, E_EXP_D48) and (d.d128_sciExp(x) < decide.TINY_SCI_EXP)) {
-        return forceInexact(decide.d48_onePlusTiny(!d.d128_signFlag(x), rounding, ctxnull), ctxnull);
+        return decide.d48_forceInexact(decide.d48_onePlusTiny(!d.d128_signFlag(x), rounding, ctxnull), ctxnull);
     }
     return finalizeScaled(false, s.z, s.n, rounding, ctxnull);
 }
@@ -150,7 +148,7 @@ pub fn exp10ImplFNZ_d48(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     }
     const s = exp10Scaled_d48(xd);
     if (ambiguousScaled(s, E_EXP_D48) and (d.d128_sciExp(x) < decide.TINY_SCI_EXP - 1)) {
-        return forceInexact(decide.d48_onePlusTiny(!d.d128_signFlag(x), rounding, ctxnull), ctxnull);
+        return decide.d48_forceInexact(decide.d48_onePlusTiny(!d.d128_signFlag(x), rounding, ctxnull), ctxnull);
     }
     return finalizeScaled(false, s.z, s.n, rounding, ctxnull);
 }

@@ -151,14 +151,8 @@ fn powPreferredQExp(x: D128, y: D128) i64 {
     // y·Q(x) is exact in D48 (34 + 5 digits).
     const prod = d48mod.d48_multiply(logd48.d48_fromD128(y, d.d128_signFlag(y)), d48mod.d48_fromInt32(qX));
     const floored = d48round.d48_roundToIntegralTowardNegative(prod);
-    var l = d48round.d48_toLongOrMin(floored);
-    if (l > Q_MAX) {
-        l = Q_MAX;
-    }
-    if (l < Q_TINY) {
-        l = Q_TINY;
-    }
-    return l;
+    const l = d48round.d48_toLongOrMin(floored);
+    return imax(imin(l, Q_MAX), Q_TINY);
 }
 
 /// pow(x, y) = 10^u, u = y·log10(x), over D48, rounded once. The D48
@@ -237,7 +231,11 @@ fn powExact(x: D128, y: D128, preferred: i64, rounding: Round, ctxnull: ?*Contex
     if ((a2 > 20) or (a5 > 10)) {
         return null;
     }
-    const n: i64 = (@as(i64, 1) << @intCast(a2)) * std.math.pow(i64, 5, a5);
+    var n: i64 = @as(i64, 1) << @intCast(a2);
+    var i: i64 = 0;
+    while (i < a5) : (i += 1) {
+        n *= 5;
+    }
 
     // x = 2^A·5^B·w.
     var cx: u128 = d.d128_u128(x).v;
@@ -260,20 +258,20 @@ fn powExact(x: D128, y: D128, preferred: i64, rounding: Round, ctxnull: ?*Contex
             return null;
         }
         var r = cx;
-        var j: i64 = 0;
-        while (j < a5) : (j += 1) {
+        i = 0;
+        while (i < a5) : (i += 1) {
             r = iroot5(r) orelse return null;
         }
-        j = 0;
-        while (j < a2) : (j += 1) {
+        i = 0;
+        while (i < a2) : (i += 1) {
             const sq: u128 = std.math.sqrt(r);
             if (sq * sq != r) {
                 return null;
             }
             r = sq;
         }
-        var i: u128 = 0;
-        while (i < m) : (i += 1) {
+        var j: u128 = 0;
+        while (j < m) : (j += 1) {
             const t = @mulWithOverflow(rm, r);
             if ((t[1] != 0) or (t[0] >= POW10_34)) {
                 return null;
@@ -295,7 +293,15 @@ fn powExact(x: D128, y: D128, preferred: i64, rounding: Round, ctxnull: ?*Contex
     if ((e < -6176 - 40) or (e > 6144 + 40)) {
         return null; // fully out of range: the D48 path decides
     }
-    const f: u128 = if (dd >= 0) @as(u128, 1) << @intCast(dd) else std.math.pow(u128, 5, @intCast(-dd));
+    var f: u128 = 1;
+    if (dd >= 0) {
+        f = @as(u128, 1) << @intCast(dd);
+    } else {
+        i = 0;
+        while (i < -dd) : (i += 1) {
+            f *= 5;
+        }
+    }
     const t = @mulWithOverflow(rm, f);
     if ((t[1] != 0) or (t[0] >= POW10_34)) {
         return null;
@@ -310,14 +316,17 @@ fn iroot5(v: u128) ?u128 {
     if (v >= POW10_34) {
         return null; // r^5 < 10^34 keeps r below 7·10^6
     }
-    const est: u128 = @intFromFloat(@round(std.math.pow(f64, @floatFromInt(v), 0.2)));
-    var r: u128 = if (est > 0) est - 1 else 0;
-    while (r <= est + 1) : (r += 1) {
-        if (r * r * r * r * r == v) {
-            return r;
+    var lo: u128 = 0;
+    var hi: u128 = 7_000_000;
+    while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (mid * mid * mid * mid * mid <= v) {
+            lo = mid;
+        } else {
+            hi = mid - 1;
         }
     }
-    return null;
+    return if (lo * lo * lo * lo * lo == v) lo else null;
 }
 
 pub fn d128_isExactIntegral(x: D128) bool {
@@ -355,3 +364,10 @@ fn d128_isOddIntegral(x: D128) bool {
 // MARK: - Tests
 
 const print = @import("d128_print.zig");
+
+inline fn imin(a: i64, b: i64) i64 {
+    return if (a < b) a else b;
+}
+inline fn imax(a: i64, b: i64) i64 {
+    return if (a > b) a else b;
+}

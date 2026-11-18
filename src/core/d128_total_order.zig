@@ -21,7 +21,9 @@ pub fn d128_compareTotal(x: D128, y: D128) i64 {
     const xSignMask = d.d128_signMask(x); // 0 or −1
     const ySignMask = d.d128_signMask(y);
     if (xSignMask != ySignMask) {
-        return if (xSignMask == 0) 1 else -1;
+        // x negative, y non-negative -> x first (-1)
+        // x non-negative, y negative -> y first (+1)
+        return (xSignMask << 1) + 1;
     }
     const cmpMag = d128_compareTotalMag(x, y);
     return negateForSign(cmpMag, xSignMask);
@@ -84,12 +86,18 @@ fn compareTotalMagNaN(x: D128, y: D128, xNaN: bool, yNaN: bool) i64 {
 }
 
 inline fn cmpInt(a: i64, b: i64) i64 {
-    return if (a < b) -1 else if (a > b) 1 else 0;
+    if (a < b) {
+        return -1;
+    }
+    if (a > b) {
+        return 1;
+    }
+    return 0;
 }
 
 // (cmp ^ signMask) − signMask: cmp when signMask==0, −cmp when signMask==−1.
 inline fn negateForSign(cmp: i64, signMask: i64) i64 {
-    return if (signMask == 0) cmp else -cmp;
+    return (cmp ^ signMask) -% signMask;
 }
 // MARK: - Tests
 

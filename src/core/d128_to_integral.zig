@@ -112,10 +112,8 @@ pub fn roundToIntegral128_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context, 
         }
         const roundUp = needsRoundUp(rounding, xSign, false, res);
         const z = if (roundUp) d.decimalFNZ_64x64(xSign, 0, 1, 0) else d.d128_zero(xSign, 0);
-        if (!suppressInexact) {
-            if (ctxnull) |c| {
-                return ctx_mod.ctxSignalInexact_ctxnull(c, z);
-            }
+        if (!suppressInexact and (ctxnull != null)) {
+            return ctx_mod.ctxSignalInexact_ctxnull(ctxnull.?, z);
         }
         return z;
     }
@@ -205,10 +203,8 @@ pub fn d128ConvertToInt64_ctxnull(x: D128, rounding: Round, suppressInexact: boo
                 }
                 const roundUp = needsRoundUp(rounding, sign, false, res);
                 const ret: i64 = if (!roundUp) 0 else ((signMask << 1) | 1); // 0→1, −1→−1
-                if (!suppressInexact) {
-                    if (ctxnull) |c| {
-                        _ = ctx_mod.ctxSignalInexact_ctxnull(c, x);
-                    }
+                if (!suppressInexact and (ctxnull != null)) {
+                    _ = ctx_mod.ctxSignalInexact_ctxnull(ctxnull.?, x);
                 }
                 return ret;
             }
@@ -224,10 +220,8 @@ pub fn d128ConvertToInt64_ctxnull(x: D128, rounding: Round, suppressInexact: boo
 
                 if (r0 >= 0 or (r0 == INT64_MIN and sign)) {
                     const ret = (r0 ^ signMask) -% signMask;
-                    if (!suppressInexact and (qr.residue != residue.RESIDUE_EXACT)) {
-                        if (ctxnull) |c| {
-                            _ = ctx_mod.ctxSignalInexact_ctxnull(c, x);
-                        }
+                    if ((!suppressInexact and (qr.residue != residue.RESIDUE_EXACT)) and (ctxnull != null)) {
+                        _ = ctx_mod.ctxSignalInexact_ctxnull(ctxnull.?, x);
                     }
                     return ret;
                 }
@@ -295,12 +289,8 @@ pub fn d128ConvertToUInt64_ctxnull(x: D128, rounding: Round, suppressInexact: bo
     // In range. For the `Exact` variants, signal `inexact` iff a fraction was
     // discarded — i.e. the integral result differs in value from the operand.
     // `isEqual` compares values (not cohorts), so `5.00 -> 5` is exact.
-    if (!suppressInexact) {
-        if (ctxnull) |c| {
-            if (!compare.d128_isEqual(t, x)) {
-                _ = ctx_mod.ctxSignalInexact_ctxnull(c, x);
-            }
-        }
+    if (!suppressInexact and (ctxnull != null) and !compare.d128_isEqual(t, x)) {
+        _ = ctx_mod.ctxSignalInexact_ctxnull(ctxnull.?, x);
     }
     const cu = d.d128_u128(t);
     const qExp = d.d128_qExp(t);

@@ -11,7 +11,6 @@ const U128 = @import("../primitive/u128.zig").U128;
 const verify = @import("../verify.zig").verify;
 
 const ushr_64_64 = tier0.ushr_64_64;
-const ucmp = tier0.ucmp_int_64x64;
 
 const QTINY_NEG_6176: i64 = -6176;
 const QMAX_6111: i64 = 6111;
@@ -99,7 +98,7 @@ pub fn bid128Decode(bidHi: i64, bidLo: i64) D128 {
         const isSignaling = ((combination >> (w5 - 6)) & 1) != 0;
         var payloadCanonLo: i64 = undefined;
         var payloadCanonHi: i64 = undefined;
-        if ((ucmp(coeffTHi, PAYLOAD_MAX_HI) > 0) or ((coeffTHi == PAYLOAD_MAX_HI) and (ucmp(bidLo, PAYLOAD_MAX_LO) > 0))) {
+        if ((tier0.ucmp_int_64x64(coeffTHi, PAYLOAD_MAX_HI) > 0) or ((coeffTHi == PAYLOAD_MAX_HI) and (tier0.ucmp_int_64x64(bidLo, PAYLOAD_MAX_LO) > 0))) {
             payloadCanonLo = 0;
             payloadCanonHi = 0;
         } else {
@@ -112,7 +111,7 @@ pub fn bid128Decode(bidHi: i64, bidLo: i64) D128 {
     const dw1Bits = (coeffHiPrefix << @intCast(t - 64)) | coeffTHi;
     const dw0Bits = bidLo;
 
-    if (arith.isZero_bool_128(dw0Bits, dw1Bits) or (ucmp(dw1Bits, COEFF_MAX_HI) > 0) or ((dw1Bits == COEFF_MAX_HI) and (ucmp(dw0Bits, COEFF_MAX_LO) > 0))) {
+    if (arith.isZero_bool_128(dw0Bits, dw1Bits) or (tier0.ucmp_int_64x64(dw1Bits, COEFF_MAX_HI) > 0) or ((dw1Bits == COEFF_MAX_HI) and (tier0.ucmp_int_64x64(dw0Bits, COEFF_MAX_LO) > 0))) {
         return d.d128_zero(sign, qExp);
     }
     return d.decimalFNZ_64x64(sign, qExp, dw0Bits, dw1Bits);
@@ -157,13 +156,13 @@ pub fn bid64Decode(bid64: i64) D128 {
     } else {
         verify(top5 == 0x1F, "");
         const isSignaling = ((combination >> (w5 - 6)) & 1) != 0;
-        const payloadCanon: i64 = if (ucmp(coeffT, PAYLOAD64_MAX) > 0) 0 else coeffT;
+        const payloadCanon: i64 = if (tier0.ucmp_int_64x64(coeffT, PAYLOAD64_MAX) > 0) 0 else coeffT;
         return d.d128_nan_64x64(sign, isSignaling, payloadCanon, 0);
     }
 
     const coeff = (coeffPrefix << @intCast(t)) | coeffT;
 
-    if ((coeff == 0) or (ucmp(coeff, COEFF64_MAX) > 0)) {
+    if ((coeff == 0) or (tier0.ucmp_int_64x64(coeff, COEFF64_MAX) > 0)) {
         return d.d128_zero(sign, qExp);
     }
     return d.decimalFNZ_64x64(sign, qExp, coeff, 0);

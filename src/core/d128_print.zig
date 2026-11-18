@@ -209,9 +209,20 @@ fn toEngineeringString(sign: bool, eExp: i64, u128v: U128, digitLen: i64, ascii:
     const adjustedExpAbs = (adjustedExp ^ adjustedExpMask) - adjustedExpMask;
     const expSign: u8 = if (adjustedExp < 0) ac.ascii_minus else ac.ascii_plus;
     const expDigitLen = imax(calc.digitLen_int_32(adjustedExpAbs), 1);
-    var i: i64 = undefined;
+    const i: i64 = if (isZero) signLen + 1 + (if (zerExpAdjustment == 0) @as(i64, 0) else 1 + zerExpAdjustment) else blk: {
+        const leftOfRadixPointCount = 1 + fnzExpAdjustment;
+        const decimalPointLen: i64 = if (digitLen > leftOfRadixPointCount) 1 else 0;
+        const expAlignZeroCount = imin(imax(0, 1 + fnzExpAdjustment - digitLen), 2);
+        break :blk signLen + decimalPointLen + digitLen + expAlignZeroCount;
+    };
+
+    const totalLen = i + (if (adjustedExp == 0) @as(i64, 0) else 1 + 1 + expDigitLen);
+
+    if (sign) {
+        ascii[0] = ac.ascii_minus;
+    }
     if (isZero) {
-        ascii[@intCast(signLen + 0)] = ac.ascii_0;
+        ascii[@intCast(signLen)] = ac.ascii_0;
         if (zerExpAdjustment > 0) {
             ascii[@intCast(signLen + 1)] = ac.ascii_dot;
             ascii[@intCast(signLen + 2)] = ac.ascii_0;
@@ -219,22 +230,21 @@ fn toEngineeringString(sign: bool, eExp: i64, u128v: U128, digitLen: i64, ascii:
                 ascii[@intCast(signLen + 3)] = ac.ascii_0;
             }
         }
-        i = signLen + 1 + (if (zerExpAdjustment == 0) @as(i64, 0) else 1 + zerExpAdjustment);
     } else {
-        const expAlignZeroCount = imin(imax(0, 1 + fnzExpAdjustment - digitLen), 2);
         const leftOfRadixPointCount = 1 + fnzExpAdjustment;
         const decimalPointLen: i64 = if (digitLen > leftOfRadixPointCount) 1 else 0;
+        const expAlignZeroCount = imin(imax(0, 1 + fnzExpAdjustment - digitLen), 2);
 
         ipp.u128ToASCII(digitLen, u128v, ascii, signLen + decimalPointLen);
-        i = signLen + decimalPointLen + digitLen;
 
         if (expAlignZeroCount >= 1) {
+            const startZeroIdx = signLen + decimalPointLen + digitLen;
             if (expAlignZeroCount > 1) {
-                ascii[@intCast(i)] = ac.ascii_0;
-                i += 1;
+                ascii[@intCast(startZeroIdx)] = ac.ascii_0;
+                ascii[@intCast(startZeroIdx + 1)] = ac.ascii_0;
+            } else {
+                ascii[@intCast(startZeroIdx)] = ac.ascii_0;
             }
-            ascii[@intCast(i)] = ac.ascii_0;
-            i += 1;
         } else if (digitLen > leftOfRadixPointCount) {
             var j: i64 = 0;
             while (j < leftOfRadixPointCount) : (j += 1) {
@@ -243,15 +253,13 @@ fn toEngineeringString(sign: bool, eExp: i64, u128v: U128, digitLen: i64, ascii:
             ascii[@intCast(signLen + leftOfRadixPointCount)] = ac.ascii_dot;
         }
     }
-    if (adjustedExp == 0) {
-        return i;
+
+    if (adjustedExp != 0) {
+        ascii[@intCast(i)] = ac.ascii_E;
+        ascii[@intCast(i + 1)] = expSign;
+        ipp.uIntToASCII(expDigitLen, adjustedExpAbs, ascii, i + 2);
     }
-    ascii[@intCast(i)] = ac.ascii_E;
-    i += 1;
-    ascii[@intCast(i)] = expSign;
-    i += 1;
-    ipp.uIntToASCII(expDigitLen, adjustedExpAbs, ascii, i);
-    return i + expDigitLen;
+    return totalLen;
 }
 
 fn toCoefficientQExpString(sign: bool, qExp: i64, u128v: U128, digitLen: i64, ascii: []u8) i64 {
