@@ -149,7 +149,7 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     // (pownFNZ_negative_d48). n = -1 is a single correctly rounded divide, so it
     // keeps the D128 path below.
     if (n < -1) {
-        return pownFNZ_negative_d48(x, @abs(n), rounding, ctxnull);
+        return pownFNZ_negative_d48(x, n, rounding, ctxnull);
     }
     // n = −1: raise to |n| then reciprocate. Choosing raise-first vs
     // reciprocate-first by the estimated result exponent avoids a spurious
@@ -378,13 +378,14 @@ pub fn pown_negativeExactCoeff(xSign: bool, c: u128, qExp: i64, preferredBaseQEx
     return decide.d48_exactWithPreferred(sign, U128{ .v = coeff }, saturate(-k - e * mi), saturate(-mi * preferredBaseQExp), rounding, ctxnull);
 }
 
-/// pown for n <= −2, absPow = |n| as u64: the exact rule, else pown_d48Negative.
-fn pownFNZ_negative_d48(x: D128, n: u64, rounding: Round, ctxnull: ?*Context) D128 {
-    verify(n >= 2, "");
-    if (pownNegativeExact(x, n, rounding, ctxnull)) |exact| {
+/// pown for n <= −2: the exact rule, else pown_d48Negative.
+fn pownFNZ_negative_d48(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
+    verify(n <= -2, "");
+    const absPow: u64 = @intCast(-n);
+    if (pownNegativeExact(x, absPow, rounding, ctxnull)) |exact| {
         return exact;
     }
-    return pown_d48Negative(logd48.d48_fromD128(x, d.d128_signFlag(x)), n, rounding, ctxnull);
+    return pown_d48Negative(logd48.d48_fromD128(x, d.d128_signFlag(x)), absPow, rounding, ctxnull);
 }
 
 // ±1 carrying quantum exponent qExp (in [−33, 0]); coefficient is 10^(−qExp).
