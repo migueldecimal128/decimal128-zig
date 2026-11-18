@@ -45,6 +45,9 @@ const powm = @import("d128_pow.zig");
 const pownm = @import("d128_pown.zig");
 const cmpm = @import("d128_arith_compare.zig");
 const verify = @import("../verify.zig").verify;
+const D48_EXP10M1_MINUS_ONE = d48mod.d48_fromInt32(50);
+const D128_LOGP1_ONE = d.d128_fromInt64(1);
+const D48_EXP10M1_OVERFLOW = d48mod.d48_fromInt32(6200);
 
 // Ambiguity bounds, in units of the D48 result's 48th digit (§2; Phase 0 maxima:
 // series 6, log kernel 570, exp kernel 45 units of S). The +1 is the divide by
@@ -155,7 +158,7 @@ fn logP1Dispatch(x: D128, base: i64, rounding: Round, ctxnull: ?*Context) D128 {
             return x; // ±0, sign and exponent kept
         }
         if (d.d128_signFlag(x)) {
-            const cmp = cmpm.cmpMagFnzFnz(x, D128.from_value(1));
+            const cmp = cmpm.cmpMagFnzFnz(x, D128_LOGP1_ONE);
             if (cmp == 0) {
                 return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, true);
             }
@@ -181,7 +184,7 @@ fn expM1NonFinite(x: D128, ctxnull: ?*Context) D128 {
         return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
     }
     verify(d.d128_isINF(x), "");
-    return if (d.d128_signFlag(x)) D128.from_value(-1) else d.D128_POS_INFINITY;
+    return if (d.d128_signFlag(x)) d.d128_fromInt64(-1) else d.D128_POS_INFINITY;
 }
 
 // MARK: - Log family
@@ -302,10 +305,10 @@ fn exp10M1FNZ(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     }
     const neg = d.d128_signFlag(x);
     const xd = logd48.d48_fromD128(x, neg);
-    if (!neg and (d48cmp.d48_cmpMag(xd, d48mod.d48_fromInt32(6200)) > 0)) {
+    if (!neg and (d48cmp.d48_cmpMag(xd, D48_EXP10M1_OVERFLOW) > 0)) {
         return finalize.finalizeOverflow_ctxnull(false, rounding, ctxnull); // x > 6200
     }
-    if (neg and (d48cmp.d48_cmpMag(xd, d48mod.d48_fromInt32(50)) > 0)) {
+    if (neg and (d48cmp.d48_cmpMag(xd, D48_EXP10M1_MINUS_ONE) > 0)) {
         return minusOnePlusTiny(rounding, ctxnull); // x < −50
     }
     if (d.d128_sciExp(x) < SERIES_SCI_EXP) {

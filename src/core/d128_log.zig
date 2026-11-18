@@ -52,7 +52,7 @@ fn logDispatch(x: D128, isLog10: bool, rounding: Round, ctxnull: ?*Context) D128
             return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .LOG_OF_NEG_NUMBER, d.D128_QNAN0);
         }
         if (isLog10 and isExactPowerOf10(x)) {
-            return D128.from_value(d.d128_sciExp(x)); // log10(10^n) = n exactly
+            return d.d128_fromInt64(d.d128_sciExp(x)); // log10(10^n) = n exactly
         }
         return logImplFNZ(x, isLog10, rounding, ctxnull);
     }

@@ -43,6 +43,8 @@ inline fn imax(a: i64, b: i64) i64 {
     return if (a > b) a else b;
 }
 const expd48 = @import("d128_exp_d48.zig");
+const D128_TEN = d.d128_fromInt64(10);
+const D128_ONE = d.d128_fromInt64(1);
 
 const POWN_QEXP_OVER: i64 = 6200;
 const POWN_QEXP_UNDER: i64 = -6250;
@@ -114,7 +116,7 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
 
     // |x| == 1: ±1 carrying the preferred exponent n·Q(x), clamped to [−33, 0]
     // (the product in i128: n may be minInt(i64)).
-    if (compare.cmpMagFnzFnz(x, d.d128_fromInt64(1)) == 0) {
+    if (compare.cmpMagFnzFnz(x, D128_ONE) == 0) {
         const q: i64 = d.d128_qExp(x);
         const pr = @mulWithOverflow(n, q);
         const nq: i64 = if (pr[1] != 0) (if ((n < 0) == (q < 0)) std.math.maxInt(i64) else std.math.minInt(i64)) else pr[0];
@@ -123,7 +125,7 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     }
 
     // |x| == 10: an exact power of ten.
-    if (compare.cmpMagFnzFnz(x, d.d128_fromInt64(10)) == 0) {
+    if (compare.cmpMagFnzFnz(x, D128_TEN) == 0) {
         if (n > 6144) {
             return finalize.finalizeOverflow_ctxnull(negative, rounding, ctxnull);
         }
@@ -157,9 +159,9 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
         const estimatedResultExp = d.d128_sciExp(x) * absPow;
         if (estimatedResultExp < 6100) {
             const raised = pownFNZ(x, absPow, rounding, ctxnull);
-            return divmod.d128_divide_rnd_ctxnull(d.d128_fromInt64(1), raised, rounding, ctxnull);
+            return divmod.d128_divide_rnd_ctxnull(D128_ONE, raised, rounding, ctxnull);
         }
-        const reciprocal = divmod.d128_divide_rnd_ctxnull(d.d128_fromInt64(1), x, rounding, ctxnull);
+        const reciprocal = divmod.d128_divide_rnd_ctxnull(D128_ONE, x, rounding, ctxnull);
         return pownFNZ(reciprocal, absPow, rounding, ctxnull);
     }
     return pownFNZ_powGE3(x, @intCast(n), rounding, ctxnull);

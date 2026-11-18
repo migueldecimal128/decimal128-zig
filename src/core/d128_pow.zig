@@ -57,7 +57,7 @@ pub fn d128_pow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Contex
 
     if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
         // pow(1, qNaN) = 1 with no exception (IEEE 754-2019 §9.2).
-        if (d.d128_isFNZ(x) and !d.d128_signFlag(x) and d.d128_isQNAN(y) and (compare.cmpMagFnzFnz(x, d.d128_fromInt64(1)) == 0)) {
+        if (d.d128_isFNZ(x) and !d.d128_signFlag(x) and d.d128_isQNAN(y) and (compare.cmpMagFnzFnz(x, D128_POW_ONE) == 0)) {
             return d.d128_fromInt64(1);
         }
         return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
@@ -101,7 +101,7 @@ fn powHugeIntegerY(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
         return if (yNeg) d.d128_zero(neg, 0) else d.d128_infinity(neg);
     }
     // |x| == 1: pown's cohort, clamp(y·Q(x), −33, 0); |y| >= 2^31 and Q(x) <= 0.
-    if (compare.cmpMagFnzFnz(x, d.d128_fromInt64(1)) == 0) {
+    if (compare.cmpMagFnzFnz(x, D128_POW_ONE) == 0) {
         const q: i64 = if ((d.d128_qExp(x) < 0) and !yNeg) -33 else 0;
         return pown.d128_oneWithQExp(neg, q);
     }
@@ -123,7 +123,7 @@ fn powInfFnz(y: D128) D128 {
 }
 
 fn powFnzInf(x: D128, y: D128) D128 {
-    if (d.d128_isFNZ(x) and (compare.cmpMagFnzFnz(x, d.d128_fromInt64(1)) == 0)) {
+    if (d.d128_isFNZ(x) and (compare.cmpMagFnzFnz(x, D128_POW_ONE) == 0)) {
         return d.d128_fromInt64(1);
     }
     const xLessThanOne = d.d128_isFNZ(x) and (d.d128_sciExp(x) < 0);
@@ -364,6 +364,7 @@ fn d128_isOddIntegral(x: D128) bool {
 // MARK: - Tests
 
 const print = @import("d128_print.zig");
+const D128_POW_ONE = d.d128_fromInt64(1);
 
 inline fn imin(a: i64, b: i64) i64 {
     return if (a < b) a else b;

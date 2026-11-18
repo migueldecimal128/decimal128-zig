@@ -31,6 +31,7 @@ const demand = verifymod.demand;
 // Short aliases for the core ops these compositions lean on.
 
 const FIN_ONE = d.d128_fromInt64(1);
+const FIN_HALF_CENT = D128{ .ubdLo64 = 5, .ubdHi64 = @bitCast(@as(u64, 0xFFF4_0000_0000_0000)) }; // 0.005
 
 // MARK: - Simple & compound interest
 
@@ -79,7 +80,6 @@ pub const AmortizationRow = struct {
 pub fn d128_amortizationSchedule_tte(a: std.mem.Allocator, principal: D128, periodicRate: D128, numPayments: i64) []AmortizationRow {
     demand(numPayments <= 100_000, "amortizationSchedule: numPayments exceeds 100000");
     const payment = d128_mortgagePayment_tte(principal, periodicRate, numPayments);
-    const halfCent = parsem.d128_parseOrNaN("0.005");
     const count: usize = @intCast(@max(0, numPayments));
     const rows = a.alloc(AmortizationRow, count) catch @panic("oom: amortizationSchedule");
     var balance = principal;
@@ -88,7 +88,7 @@ pub fn d128_amortizationSchedule_tte(a: std.mem.Allocator, principal: D128, peri
         const interest = muls.d128_multiply_tte(balance, periodicRate);
         const principalPaid = submod.d128_subtract_tte(payment, interest);
         balance = submod.d128_subtract_tte(balance, principalPaid);
-        if ((p == numPayments) and cmp.d128_isLess(nc.d128_abs(balance), halfCent)) {
+        if ((p == numPayments) and cmp.d128_isLess(nc.d128_abs(balance), FIN_HALF_CENT)) {
             balance = D128_ZERO;
         }
         rows[@intCast(p - 1)] = .{

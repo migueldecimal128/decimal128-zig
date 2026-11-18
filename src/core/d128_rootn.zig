@@ -100,7 +100,7 @@ fn rootnFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
             z = if (i == shifts - 1) sqrtmod.d128_sqrt_rnd_ctxnull(z, rounding, ctxnull) else sqrtmod.d128_sqrt_tte(z);
         }
         if (n < 0) {
-            z = divmod.d128_divide_rnd_ctxnull(d.d128_fromInt64(1), z, rounding, ctxnull);
+            z = divmod.d128_divide_rnd_ctxnull(D128_ROOTN_ONE, z, rounding, ctxnull);
         }
         return z;
     }
@@ -330,3 +330,4 @@ fn rootnExact(x: D128, shifts: i64, invert: bool, candidate: D128, rounding: Rou
 // MARK: - Tests
 
 const print = @import("d128_print.zig");
+const D128_ROOTN_ONE = d.d128_fromInt64(1);

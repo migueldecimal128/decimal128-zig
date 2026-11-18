@@ -83,7 +83,7 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     // t = 1 + x nor round-to-odd (PownLargeNWorkOrder.md LN-4).
     if (@abs(n) > pown.POWN_LARGE_N) {
         if (d.d128_signFlag(x)) {
-            const cmp = compare.cmpMagFnzFnz(x, d.d128_fromInt64(1));
+            const cmp = compare.cmpMagFnzFnz(x, D128_COMPOUND_ONE);
             if (cmp > 0) {
                 return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .COMPOUND_X_LT_NEG_ONE, d.D128_QNAN0); // x < −1
             }
@@ -97,7 +97,7 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     const span = compoundOnePlusXSpan(x);
     if (span <= 34) {
         // 1 + x is an exact D128: the add below never rounds.
-        const t = add.d128_add_rnd_ctxnull(d.d128_fromInt64(1), x, rounding, ctxnull);
+        const t = add.d128_add_rnd_ctxnull(D128_COMPOUND_ONE, x, rounding, ctxnull);
         if (d.d128_signFlag(t) and !d.d128_isZER(t)) {
             return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .COMPOUND_X_LT_NEG_ONE, d.D128_QNAN0); // x < −1
         }
@@ -111,7 +111,7 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     }
     // t = 1 + x in D48. Rounding to 48 digits never changes the sign or makes a
     // non-zero sum zero, so the sign and zero tests below are exact.
-    var t = addsub48.d48_add(d48mod.d48_fromInt32(1), logd48.d48_fromD128(x, d.d128_signFlag(x)));
+    var t = addsub48.d48_add(D48_COMPOUND_ONE, logd48.d48_fromD128(x, d.d128_signFlag(x)));
     if (d48mod.d48_signFlag(t) and !d48mod.d48_isZero(t)) {
         return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .COMPOUND_X_LT_NEG_ONE, d.D128_QNAN0); // x < −1
     }
@@ -122,7 +122,7 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
         return compoundMinusOne(x, n, ctxnull);
     }
     if (n == 1) {
-        return add.d128_add_rnd_ctxnull(d.d128_fromInt64(1), x, rounding, ctxnull); // one rounding already
+        return add.d128_add_rnd_ctxnull(D128_COMPOUND_ONE, x, rounding, ctxnull); // one rounding already
     }
     if (span > d48mod.D48_DIGITS) {
         t = compoundRoundToOdd(x, t);
@@ -192,7 +192,7 @@ fn compoundOnePlusXSpan(x: D128) i64 {
 /// (t − 1 has at most 34 digits); the outer one only needs its sign, which
 /// rounding keeps.
 fn compoundRoundToOdd(x: D128, t48: D48) D48 {
-    const one = d48mod.d48_fromInt32(1);
+    const one = D48_COMPOUND_ONE;
     const x48 = logd48.d48_fromD128(x, d.d128_signFlag(x));
     const r = if (d.d128_sciExp(x) >= d48mod.D48_DIGITS)
         addsub48.d48_subtract(one, addsub48.d48_subtract(t48, x48))
@@ -236,3 +236,5 @@ fn compoundStripToU128(t: D48) D48 {
 // MARK: - Tests
 
 const print = @import("d128_print.zig");
+const D48_COMPOUND_ONE = d48mod.d48_fromInt32(1);
+const D128_COMPOUND_ONE = d.d128_fromInt64(1);
