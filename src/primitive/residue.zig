@@ -42,7 +42,7 @@ pub fn residueSubtractionInverse(residue: Residue) Residue {
 
 pub fn residueFromRemainderDivisor_256(remainder: U256, divisor: U256) Residue {
     if ((remainder.dw3() >> 63) == 0) {
-        if (remainder.v == 0) {
+        if (arith.isZero_bool_128(remainder.dw2() | remainder.dw0(), remainder.dw3() | remainder.dw1())) {
             return RESIDUE_EXACT;
         }
         const doubled = u256mod.shl1_256_256(remainder.dw0(), remainder.dw1(), remainder.dw2(), remainder.dw3());

@@ -252,35 +252,62 @@ fn rootnExact(x: D128, shifts: i64, invert: bool, candidate: D128, rounding: Rou
     }
     const ys = stripTens(d.d128_u128(candidate).v, d.d128_qExp(candidate));
     const xs = stripTens(d.d128_u128(x).v, d.d128_qExp(x));
-    // P = y_s^(2^s), abandoned once it can no longer match x (> 2^768 bits).
-    var p: u768 = ys.c;
-    var j: i64 = 0;
-    while (j < shifts) : (j += 1) {
-        if (@clz(p) < 384) {
-            return null;
-        }
-        p *= p;
+    // ys.q · 2^shifts, shifts <= 63 (|n| <= 2^63). An exact root has |ys.q · 2^shifts|
+    // within a few thousand, so a product that doesn't fit i64 is not exact: `<<` would
+    // drop its high bits silently, hence the round-trip check.
+    const sh: u6 = @intCast(shifts);
+    const qPow = ys.q << sh;
+    if ((qPow >> sh) != ys.q) {
+        return null;
     }
-    const qPow: i128 = @as(i128, ys.q) << @intCast(shifts);
     if (!invert) {
+        var p = ys.c;
+        var j: i64 = 0;
+        while (j < shifts) {
+            const t = @mulWithOverflow(p, p);
+            if (t[1] != 0) {
+                return null;
+            }
+            p = t[0];
+            j += 1;
+        }
         if ((p != xs.c) or (qPow != xs.q)) {
             return null;
         }
     } else {
         // y^(2^s) · x = P·c_x · 10^(qPow + q_x) must equal 1.
-        const k = -(qPow + xs.q);
-        if ((k < 0) or (k > 231)) {
+        const qSum = @addWithOverflow(qPow, xs.q);
+        if (qSum[1] != 0) {
             return null;
         }
-        if (@clz(p) < 128) {
+        const k = @subWithOverflow(@as(i64, 0), qSum[0]);
+        if (k[1] != 0) {
             return null;
         }
-        if (p * xs.c != std.math.pow(u768, 10, @intCast(k))) {
+        if ((k[0] < 0) or (k[0] > 231)) {
+            return null;
+        }
+        const fyOpt = twoFive(ys.c);
+        const fxOpt = twoFive(xs.c);
+        if ((fyOpt == null) or (fxOpt == null)) {
+            return null;
+        }
+        const fy = fyOpt.?;
+        const fx = fxOpt.?;
+        // fy.a, fy.b <= 113 (cy < 2^113): past k <= 231 once shifted, unless they are 0.
+        const ya = fy.a << sh;
+        const yb = fy.b << sh;
+        if (((ya >> sh) != fy.a) or ((yb >> sh) != fy.b)) {
+            return null;
+        }
+        const a = @addWithOverflow(ya, fx.a);
+        const b = @addWithOverflow(yb, fx.b);
+        if ((a[1] != 0) or (b[1] != 0) or (a[0] != k[0]) or (b[0] != k[0])) {
             return null;
         }
     }
     var preferred = d.d128_qExp(x);
-    j = 0;
+    var j: i64 = 0;
     while (j < shifts) : (j += 1) {
         preferred = @divFloor(preferred, 2);
     }

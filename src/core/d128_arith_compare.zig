@@ -55,7 +55,7 @@ pub fn d128_comparePartialSignaling(x: D128, y: D128) i64 {
 
 pub fn cmpMagFnzFnz(x: D128, y: D128) i64 {
     verify(d.d128_isFNZ(x) and d.d128_isFNZ(y), "");
-    var qDelta = d.d128_qExp(x) - d.d128_qExp(y);
+    const qDelta = d.d128_qExp(x) - d.d128_qExp(y);
     if (qDelta >= 34) {
         return 1;
     }
@@ -74,7 +74,9 @@ pub fn cmpMagFnzFnz(x: D128, y: D128) i64 {
     }
     var xAligned = xCoeff;
     var yAligned = yCoeff;
-    qDelta = d.d128_qExp(x) - d.d128_qExp(y);
+    // |qDelta| is bounded by digitLen_max (34 for decimal128) because sciExps
+    // match, so qDelta = digitLen_y - digitLen_x. The binary-bracket pre-check
+    // makes typical qDelta small but doesn't tighten this worst-case bound.
     if (qDelta > 0) {
         xAligned = mulPow10_128_128(xAligned.dw0(), xAligned.dw1(), qDelta);
     } else if (qDelta < 0) {

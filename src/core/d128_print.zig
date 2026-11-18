@@ -80,6 +80,15 @@ fn toNonFiniteString(x: D128, ascii: []u8) i64 {
     if (arith.isZero_bool_128(nanPayload.dw0(), nanPayload.dw1())) {
         return copyLiteral(ascii, nanStr);
     }
+
+    const nanPrefLen: i64 = if (snanBit == 1) 4 else 3;
+    const prefLen = signBit + nanPrefLen;
+    const digitLen = calc.digitLen_int_128(nanPayload.dw0(), nanPayload.dw1());
+    const totalLen = prefLen + digitLen;
+
+    if (signBit == 1) {
+        ascii[0] = ac.ascii_minus;
+    }
     var i = signBit;
     if (snanBit == 1) {
         ascii[@intCast(i)] = ac.ascii_s;
@@ -91,8 +100,7 @@ fn toNonFiniteString(x: D128, ascii: []u8) i64 {
     i += 1;
     ascii[@intCast(i)] = ac.ascii_N;
     i += 1;
-    const digitLen = calc.digitLen_int_128(nanPayload.dw0(), nanPayload.dw1());
-    const totalLen = i + digitLen;
+
     ipp.u128ToASCII(digitLen, nanPayload, ascii, i);
     return totalLen;
 }
@@ -124,8 +132,10 @@ fn toIntegerString(sign: bool, u128v: U128, ascii: []u8) i64 {
         const i = raw & SMALL_INTEGER_BCE;
         return copyLiteral(ascii, SMALL_INTEGER_STRINGS[@intCast(i)]);
     }
-    verify(ascii[0] == ac.ascii_minus, "");
     const digitLen = calc.digitLen_int_128(u128v.dw0(), u128v.dw1());
+    if (sign) {
+        ascii[0] = ac.ascii_minus;
+    }
     ipp.u128ToASCII(digitLen, u128v, ascii, signBit);
     return signBit + digitLen;
 }
@@ -135,7 +145,9 @@ fn toDecimalPointString(sign: bool, qExp: i64, u128v: U128, digitLen: i64, ascii
     const leadingZeroCount = imax(1 + digitsRightOfDecimal - digitLen, 0);
     const signLen: i64 = if (sign) 1 else 0;
     const totalLen = signLen + leadingZeroCount + 1 + digitLen;
-    verify(ascii[0] == ac.ascii_minus, "");
+    if (sign) {
+        ascii[0] = ac.ascii_minus;
+    }
 
     if (leadingZeroCount > 0) {
         ascii[@intCast(signLen)] = ac.ascii_0;
@@ -167,7 +179,9 @@ fn toExponentialString(sign: bool, eExp: i64, u128v: U128, digitLen: i64, ascii:
     const expSignByte: u8 = if (eExp < 0) ac.ascii_minus else ac.ascii_plus;
     const expDigitLen = imax(calc.digitLen_int_32(eExpAbs), 1);
     const totalLen = signLen + decimalPointLen + printedDigitLen + 1 + 1 + expDigitLen;
-    verify(ascii[0] == ac.ascii_minus, "");
+    if (sign) {
+        ascii[0] = ac.ascii_minus;
+    }
     ipp.u128ToASCII(printedDigitLen, u128v, ascii, signLen + decimalPointLen);
     if (decimalPointLen > 0) {
         ascii[@intCast(signLen)] = ascii[@intCast(signLen + 1)];
@@ -247,7 +261,9 @@ fn toCoefficientQExpString(sign: bool, qExp: i64, u128v: U128, digitLen: i64, as
     const expSignByte: u8 = if (qExp < 0) ac.ascii_minus else ac.ascii_plus;
     const expDigitLen = imax(calc.digitLen_int_32(qExpAbs), 1);
     const totalLen = signLen + printedDigitLen + 1 + 1 + expDigitLen;
-    verify(ascii[0] == ac.ascii_minus, "");
+    if (sign) {
+        ascii[0] = ac.ascii_minus;
+    }
     var i = signLen;
     ipp.u128ToASCII(printedDigitLen, u128v, ascii, signLen);
     i += printedDigitLen;

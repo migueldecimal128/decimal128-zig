@@ -28,6 +28,13 @@ const logd48 = @import("d128_log_d48.zig");
 const U320 = @import("../primitive/u320.zig").U320;
 const u320mul = @import("../primitive/u320_mul.zig");
 const u320pow10 = @import("../primitive/u320_pow10.zig");
+
+inline fn imin(a: i64, b: i64) i64 {
+    return if (a < b) a else b;
+}
+inline fn imax(a: i64, b: i64) i64 {
+    return if (a > b) a else b;
+}
 const recip320 = @import("../primitive/div_pow10_recipmul320.zig");
 const residue = @import("../primitive/residue.zig");
 const verify = @import("../verify.zig").verify;
@@ -128,17 +135,17 @@ fn compoundMinusOne(x: D128, n: i64, ctxnull: ?*Context) D128 {
     if (n < 0) {
         return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, false); // +inf
     }
-    const nCapped: i64 = if (n < 10000) n else 10000;
-    const qx = d.d128_qExp(x);
-    return d.d128_zero(false, nCapped * (if (qx < 0) qx else 0));
+    const nCapped = imin(n, 10_000); // keep the product inside i64
+    return d.d128_zero(false, nCapped * imin(0, d.d128_qExp(x)));
 }
 
 /// A zero power takes the preferred exponent ⌊|n|·min(0, Q(x))⌋.
 fn compoundZeroResult(x: D128, n: i64, result: D128) D128 {
     if (d.d128_isZER(result)) {
-        const qx = d.d128_qExp(x);
-        const qp: i128 = @as(i128, @abs(n)) * @as(i128, if (qx < 0) qx else 0);
-        return d.d128_zero(false, @intCast(std.math.clamp(qp, -6176, 6111)));
+        // |n| capped so the product stays in range; Q(x) <= -1 already gives <= -10^4.
+        const absN: i64 = @intCast(@min(@abs(n), 10_000));
+        const qPreferred = imax(imin(absN * imin(0, d.d128_qExp(x)), 6111), -6176);
+        return d.d128_zero(false, qPreferred);
     }
     return result;
 }
@@ -173,9 +180,7 @@ fn compoundPowerD48(t: D48, tExact: bool, n: i64, rounding: Round, ctxnull: ?*Co
 /// that needs |x| < 10^−14 or x >= 10^48, where nothing cancels. (Cancellation only
 /// shortens span-35 sums, x in (−1, −0.1] with qExp −34; they take the D48 path.)
 fn compoundOnePlusXSpan(x: D128) i64 {
-    const se = d.d128_sciExp(x);
-    const q = d.d128_qExp(x);
-    return @max(se, 0) - @min(q, 0) + 1;
+    return imax(d.d128_sciExp(x), 0) - imin(d.d128_qExp(x), 0) + 1;
 }
 
 /// 1 + x rounded to odd at 48 digits, from t = 1 + x rounded ties-to-even (span >
