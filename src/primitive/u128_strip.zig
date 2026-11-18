@@ -10,14 +10,6 @@ const add_128_128x128 = @import("u128_arith.zig").add_128_128x128;
 const tables = @import("primitive_tables.zig");
 const verify = @import("../verify.zig").verify;
 
-// dw0's trailing-zero count, with ctz(0) == 64 (matching Swift's
-// trailingZeroBitCount). @ctz on a u64 zero returns the bit width, 64.
-inline fn ctz64(v: u64) i64 {
-    return @ctz(v);
-}
-
-const StripTail = struct { t: u64, ntzd: i64 };
-
 pub fn strip_s128sc_128(cDw0: i64, cDw1: i64, maxToStrip: i64) Stripped128StripCount {
     verify((cDw0 | cDw1) != 0, "");
     var s0 = cDw0;
@@ -26,7 +18,9 @@ pub fn strip_s128sc_128(cDw0: i64, cDw1: i64, maxToStrip: i64) Stripped128StripC
     var stripCount128: i64 = 0;
 
     while (true) {
-        const ntzBits = ctz64(@bitCast(s0));
+        // dw0's trailing-zero count is 64 when dw0 == 0 (@ctz on a u64 zero returns
+        // the bit width); it exceeds BARRETT_POW10_MAX, so the chunk is unaffected.
+        const ntzBits: i64 = @ctz(@as(u64, @bitCast(s0)));
         if ((ntzBits == 0) or (remaining == 0)) {
             return Stripped128StripCount.new(s0, s1, stripCount128);
         }
@@ -38,9 +32,9 @@ pub fn strip_s128sc_128(cDw0: i64, cDw1: i64, maxToStrip: i64) Stripped128StripC
         const rem: u64 = @bitCast(qr.remDw0);
         if (rem != 0) {
             const tail = u64StripTrailingZeroDigits(rem, remaining);
-            const scaled = mulPow10_128_128(qr.quotDw0, qr.quotDw1, chunk - tail.ntzd);
-            const stripped = add_128_128x128(scaled.dw0(), scaled.dw1(), @bitCast(tail.t), 0);
-            return Stripped128StripCount.new(stripped.dw0(), stripped.dw1(), stripCount128 + tail.ntzd);
+            const scaled = mulPow10_128_128(qr.quotDw0, qr.quotDw1, chunk - tail.stripCount);
+            const stripped = add_128_128x128(scaled.dw0(), scaled.dw1(), @bitCast(tail.stripped), 0);
+            return Stripped128StripCount.new(stripped.dw0(), stripped.dw1(), stripCount128 + tail.stripCount);
         }
         s0 = qr.quotDw0;
         s1 = qr.quotDw1;
@@ -51,29 +45,29 @@ pub fn strip_s128sc_128(cDw0: i64, cDw1: i64, maxToStrip: i64) Stripped128StripC
 
 // Strips trailing zero digits from a single dword (< 10^14), descending by powers
 // of two.
-fn u64StripTrailingZeroDigits(dw: u64, maxToStrip: i64) StripTail {
+fn u64StripTrailingZeroDigits(dw: u64, maxToStrip: i64) struct { stripped: u64, stripCount: i64 } {
     verify(dw != 0, "");
     verify(dw < @as(u64, @bitCast(tables.pow10_128_dw0(14))), ""); // 10^14 fits in 64 bits
     var t = dw;
-    var ntzBits = ctz64(t);
+    var ntzBits: i64 = @ctz(t);
     var limit = maxToStrip;
     var ntzd: i64 = 0;
 
     if ((ntzBits >= 8) and (limit >= 8) and (t >= 100000000) and (t % 100000000 == 0)) {
         t /= 100000000;
-        ntzBits = ctz64(t);
+        ntzBits = @ctz(t);
         limit -= 8;
         ntzd += 8;
     }
     if ((ntzBits >= 4) and (limit >= 4) and (t >= 10000) and (t % 10000 == 0)) {
         t /= 10000;
-        ntzBits = ctz64(t);
+        ntzBits = @ctz(t);
         limit -= 4;
         ntzd += 4;
     }
     if ((ntzBits >= 2) and (limit >= 2) and (t >= 100) and (t % 100 == 0)) {
         t /= 100;
-        ntzBits = ctz64(t);
+        ntzBits = @ctz(t);
         limit -= 2;
         ntzd += 2;
     }
@@ -81,5 +75,5 @@ fn u64StripTrailingZeroDigits(dw: u64, maxToStrip: i64) StripTail {
         t /= 10;
         ntzd += 1;
     }
-    return StripTail{ .t = t, .ntzd = ntzd };
+    return .{ .stripped = t, .stripCount = ntzd };
 }

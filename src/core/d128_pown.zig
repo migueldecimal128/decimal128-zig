@@ -151,11 +151,6 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
 }
 
 /// The ladder's first bit below |n|'s top bit (|n| >= 2), as u64.
-fn ladderStartBit(m: u64) u64 {
-    const top: u6 = @intCast(63 - @clz(m));
-    return if (top == 0) 0 else @as(u64, 1) << (top - 1);
-}
-
 // Quantum-exponent guard band on the running D48 ladder value. D48 is a bare
 // finite carrier with no infinity, so the ladder guards qExp: a value with
 // qExp > OVER has magnitude >= 10^6200 and one with qExp < UNDER magnitude
@@ -185,7 +180,7 @@ pub fn pown_d48Ladder(m: D48, n: u64) D48 {
         return m; // the top-bit shift needs n >= 2
     }
     var z = m;
-    var bit = ladderStartBit(n);
+    var bit = @as(u64, 1) << @intCast(62 - @clz(n));
     while (bit != 0) {
         z = d48mod.d48_square(z);
         if ((n & bit) != 0) {

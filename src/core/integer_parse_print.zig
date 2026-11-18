@@ -22,13 +22,6 @@ const M_U64_DIV_1E8: i64 = @bitCast(@as(u64, 0xABCC77118461CEFD));
 const S_U64_DIV_1E8_HI: i64 = 26;
 const DIVISOR_1E8: i64 = 100000000;
 
-inline fn setDigit(ascii: []u8, idx: i64, digit: i64) void {
-    ascii[@intCast(idx)] = @as(u8, @intCast(digit)) + ac.ascii_0;
-}
-inline fn u(x: i64) u64 {
-    return @bitCast(x);
-}
-
 pub fn uIntToASCII(digitPrintCount: i64, uu: i64, ascii: []u8, off: i64) void {
     std.debug.assert(uu >= 0);
     u64ToASCII(digitPrintCount, uu, ascii, off);
@@ -62,15 +55,15 @@ pub fn u128ToASCII(digitPrintCount: i64, value: U128, ascii: []u8, off: i64) voi
         // Schoolbook division of (hi, lo) by 1e8, eight digits at a time.
         const q2 = ushr_64_64(umulHi(hi, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
         const r2 = hi -% q2 *% DIVISOR_1E8;
-        const s2: i64 = @bitCast((u(r2) << 32) | u(hi32_64(lo)));
+        const s2: i64 = @bitCast((@as(u64, @bitCast(r2)) << 32) | @as(u64, @bitCast(hi32_64(lo))));
         const q1 = ushr_64_64(umulHi(s2, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
         const r1 = s2 -% q1 *% DIVISOR_1E8;
-        const s1: i64 = @bitCast((u(r1) << 32) | u(lo & mask32));
+        const s1: i64 = @bitCast((@as(u64, @bitCast(r1)) << 32) | @as(u64, @bitCast(lo & mask32)));
         const q0 = ushr_64_64(umulHi(s1, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
         const r0 = s1 -% q0 *% DIVISOR_1E8;
 
         // q1<<32 may exceed the signed range: assemble via the u64 bit pattern.
-        lo = @bitCast((u(q1) << 32) +% u(q0));
+        lo = @bitCast((@as(u64, @bitCast(q1)) << 32) +% @as(u64, @bitCast(q0)));
         hi = q2;
         render8DigitsBeforeIndex(r0, ascii, ich);
         ich -= 8;
@@ -107,14 +100,14 @@ fn render8DigitsBeforeIndex(dw: i64, ascii: []u8, offMaxx: i64) void {
     const g = ushr_64_64(gh *% M_U32_DIV_1E1, S_U32_DIV_1E1);
     const h = gh -% g *% 10;
 
-    setDigit(ascii, offMaxx - 8, a);
-    setDigit(ascii, offMaxx - 7, b);
-    setDigit(ascii, offMaxx - 6, c);
-    setDigit(ascii, offMaxx - 5, d);
-    setDigit(ascii, offMaxx - 4, e);
-    setDigit(ascii, offMaxx - 3, f);
-    setDigit(ascii, offMaxx - 2, g);
-    setDigit(ascii, offMaxx - 1, h);
+    ascii[@intCast(offMaxx - 8)] = @as(u8, @intCast(a)) + ac.ascii_0;
+    ascii[@intCast(offMaxx - 7)] = @as(u8, @intCast(b)) + ac.ascii_0;
+    ascii[@intCast(offMaxx - 6)] = @as(u8, @intCast(c)) + ac.ascii_0;
+    ascii[@intCast(offMaxx - 5)] = @as(u8, @intCast(d)) + ac.ascii_0;
+    ascii[@intCast(offMaxx - 4)] = @as(u8, @intCast(e)) + ac.ascii_0;
+    ascii[@intCast(offMaxx - 3)] = @as(u8, @intCast(f)) + ac.ascii_0;
+    ascii[@intCast(offMaxx - 2)] = @as(u8, @intCast(g)) + ac.ascii_0;
+    ascii[@intCast(offMaxx - 1)] = @as(u8, @intCast(h)) + ac.ascii_0;
 }
 
 pub fn renderTailDigitsBeforeIndex(renderDigitCount: i64, value: i64, ascii: []u8, offMaxx: i64) void {
@@ -132,10 +125,10 @@ pub fn renderTailDigitsBeforeIndex(renderDigitCount: i64, value: i64, ascii: []u
         const b = ab -% a *% 10;
         const c = ushr_64_64(cd *% M_U32_DIV_1E1, S_U32_DIV_1E1);
         const d = cd -% c *% 10;
-        setDigit(ascii, ib - 4, a);
-        setDigit(ascii, ib - 3, b);
-        setDigit(ascii, ib - 2, c);
-        setDigit(ascii, ib - 1, d);
+        ascii[@intCast(ib - 4)] = @as(u8, @intCast(a)) + ac.ascii_0;
+        ascii[@intCast(ib - 3)] = @as(u8, @intCast(b)) + ac.ascii_0;
+        ascii[@intCast(ib - 2)] = @as(u8, @intCast(c)) + ac.ascii_0;
+        ascii[@intCast(ib - 1)] = @as(u8, @intCast(d)) + ac.ascii_0;
         ib -= 4;
         remainingDigitCount -= 4;
     }
@@ -143,7 +136,7 @@ pub fn renderTailDigitsBeforeIndex(renderDigitCount: i64, value: i64, ascii: []u
         const divTen = ushr_64_64(t *% 0xCCCCCCCD, 35);
         const digit = t -% divTen *% 10;
         ib -= 1;
-        setDigit(ascii, ib, digit);
+        ascii[@intCast(ib)] = @as(u8, @intCast(digit)) + ac.ascii_0;
         t = divTen;
         remainingDigitCount -= 1;
     }

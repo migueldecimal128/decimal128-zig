@@ -51,7 +51,7 @@ pub fn divRem_320_160_mg(xIn: U320, yIn: U192) Quot320Rem160 {
             q[i] = @bitCast(s.quotDw0);
             r = @bitCast(s.remDw0);
         }
-        return Quot320Rem160.new(assemble(q), U192{ .v = r >> shift });
+        return Quot320Rem160.new(assemble_320(q), U192{ .v = r >> shift });
     }
 
     var d: [3]u64 = undefined;
@@ -127,10 +127,10 @@ pub fn divRem_320_160_mg(xIn: U320, yIn: U192) Quot320Rem160 {
         rem |= @as(u192, u[i]) << @intCast(64 * i);
         i += 1;
     }
-    return Quot320Rem160.new(assemble(q), U192{ .v = rem >> shift });
+    return Quot320Rem160.new(assemble_320(q), U192{ .v = rem >> shift });
 }
 
-inline fn assemble(q: [6]u64) U320 {
+inline fn assemble_320(q: [6]u64) U320 {
     verify(q[5] == 0, "quotient wider than 320 bits");
     var r: u320 = 0;
     inline for (0..5) |i| r |= @as(u320, q[i]) << (64 * i);

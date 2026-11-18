@@ -37,11 +37,6 @@ inline fn imin(a: i64, b: i64) i64 {
     return if (a < b) a else b;
 }
 
-// eExp adjustment: -(digitLen != 0).
-inline fn adjExp(digitLen: i64) i64 {
-    return (-digitLen) >> 63;
-}
-
 fn copyLiteral(ascii: []u8, s: []const u8) i64 {
     var n: usize = 0;
     while (n < s.len) : (n += 1) {
@@ -104,7 +99,7 @@ fn toNonFiniteString(x: D128, ascii: []u8) i64 {
 
 fn toFiniteString(sign: bool, qExp: i64, u128v: U128, formatStyle: i64, ascii: []u8) i64 {
     const digitLen = calc.digitLen_int_128(u128v.dw0(), u128v.dw1());
-    const eExp = qExp + digitLen + adjExp(digitLen);
+    const eExp = qExp + (if (digitLen == 0) 0 else digitLen - 1);
     if (formatStyle == FORMAT_COEFFICIENT_QEXP) {
         return toCoefficientQExpString(sign, qExp, u128v, digitLen, ascii);
     }
@@ -168,7 +163,7 @@ fn toExponentialString(sign: bool, eExp: i64, u128v: U128, digitLen: i64, ascii:
     const eExpAbs = (eExp ^ eExpMask) - eExpMask;
     const signLen: i64 = if (sign) 1 else 0;
     const decimalPointLen: i64 = if (digitLen > 1) 1 else 0;
-    const printedDigitLen = digitLen + 1 + adjExp(digitLen);
+    const printedDigitLen = imax(digitLen, 1);
     const expSignByte: u8 = if (eExp < 0) ac.ascii_minus else ac.ascii_plus;
     const expDigitLen = imax(calc.digitLen_int_32(eExpAbs), 1);
     const totalLen = signLen + decimalPointLen + printedDigitLen + 1 + 1 + expDigitLen;

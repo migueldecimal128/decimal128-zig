@@ -6,7 +6,6 @@ const barrettStep = @import("../primitive/barrett_step.zig").divRem_q64r64_64x64
 const pt = @import("../primitive/primitive_tables.zig");
 const a = @import("../primitive/u256_addsub.zig");
 const m = @import("../primitive/u256_mul.zig");
-const txt = @import("../primitive/u256_text.zig");
 const U256 = @import("../primitive/u256.zig").U256;
 
 const TC = struct {
@@ -52,11 +51,11 @@ fn roundTrip(x: U256, q: U256, r: u64, pow10: i64) !void {
 
 test "barrettDivPow10" {
     for (cases) |tc| {
-        const x = txt.u256_from_decimal(tc.x);
+        const x = U256.from(tc.x);
         const qr = b.divPow10_q256r64_256_barrett(x.dw0(), x.dw1(), x.dw2(), x.dw3(), tc.pow10);
         const q = U256.new(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3);
         const r: u64 = @bitCast(qr.remDw0);
-        t.expectEqual(txt.u256_from_decimal(tc.expected_q).v, q.v) catch |e| {
+        t.expectEqual(U256.from(tc.expected_q).v, q.v) catch |e| {
             std.debug.print("quotient mismatch for {s}\n", .{tc.name});
             return e;
         };

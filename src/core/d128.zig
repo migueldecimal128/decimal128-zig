@@ -25,10 +25,6 @@ const fromLoHi_128_64x64 = arith.fromLoHi_128_64x64;
 const isLt_pow10_34_bool_128 = tables.isLt_pow10_34_bool_128;
 
 /// Logical left shift on the bit pattern (C's `(int64_t)((uint64_t)v << n)`).
-inline fn shlBits(v: i64, n: u6) i64 {
-    return @bitCast(@as(u64, @bitCast(v)) << n);
-}
-
 pub const D128 = struct {
     // lo first (D23/D24); the uniform cross-platform field surface.
     ubdLo64: i64,
@@ -44,7 +40,7 @@ pub const D128 = struct {
         verify(isLt_pow10_34_bool_128(coeff.dw0(), coeff.dw1()), "");
         return D128{
             .ubdLo64 = coeff.dw0(),
-            .ubdHi64 = shlBits(qExpAndSignBit, 49) | coeff.dw1(),
+            .ubdHi64 = (qExpAndSignBit << 49) | coeff.dw1(),
         };
     }
 
@@ -52,7 +48,7 @@ pub const D128 = struct {
     pub inline fn from_sign_qexp_coeff(sign: bool, qExp: i64, coeff: U128) D128 {
         verify((qExp >= -6176) and (qExp <= 6111), "");
         verify(isLt_pow10_34_bool_128(coeff.dw0(), coeff.dw1()), "");
-        const qexp_and_sign = shlBits(qExp, 50) | shlBits(@intFromBool(sign), 49);
+        const qexp_and_sign = (qExp << 50) | (@as(i64, @intFromBool(sign)) << 49);
         return D128{
             .ubdLo64 = coeff.dw0(),
             .ubdHi64 = qexp_and_sign | coeff.dw1(),
@@ -64,7 +60,7 @@ pub const D128 = struct {
         if (value >= 0) {
             return D128{ .ubdLo64 = value, .ubdHi64 = 0 };
         } else {
-            return D128{ .ubdLo64 = -value, .ubdHi64 = shlBits(1, 49) };
+            return D128{ .ubdLo64 = -value, .ubdHi64 = (@as(i64, 1) << 49) };
         }
     }
 };
@@ -84,7 +80,7 @@ pub inline fn d128_signFlag(x: D128) bool {
 }
 
 pub inline fn d128_signMask(x: D128) i64 {
-    return shlBits(x.ubdHi64, 14) >> 63;
+    return (x.ubdHi64 << 14) >> 63;
 }
 
 pub inline fn d128_qExp(x: D128) i64 {
@@ -136,11 +132,11 @@ pub inline fn d128_isFIN(x: D128) bool {
 // All non-finite values have non-zero coefficient, so only zero-cohort members
 // can have a zero significand.
 pub inline fn d128_isZER(x: D128) bool {
-    return (shlBits(x.ubdHi64, 15) | x.ubdLo64) == 0;
+    return ((x.ubdHi64 << 15) | x.ubdLo64) == 0;
 }
 
 pub inline fn d128_isNotZER(x: D128) bool {
-    return (shlBits(x.ubdHi64, 15) | x.ubdLo64) != 0;
+    return ((x.ubdHi64 << 15) | x.ubdLo64) != 0;
 }
 
 pub inline fn d128_isFNZ(x: D128) bool {
@@ -226,7 +222,7 @@ const D128_INF_HI64: i64 = 14 << 59;
 const D128_NAN_HI64: i64 = 15 << 59;
 
 pub fn d128_infinity(sign: bool) D128 {
-    const sign_bit = shlBits(@intFromBool(sign), 49);
+    const sign_bit = (@as(i64, @intFromBool(sign)) << 49);
     return D128.new(0, D128_INF_HI64 | sign_bit | D128_NON_FINITE_BIAS);
 }
 
@@ -246,9 +242,9 @@ pub fn d128_nan_64x64(sign: bool, signaling: bool, payloadDw0: i64, payloadDw1: 
     const payload_mid44 = payload_hi46 & ((@as(i64, 1) << 44) - 1);
     const payload_mid44_biased = D128_NON_FINITE_BIAS + payload_mid44;
     verify(payload_mid44_biased < (@as(i64, 1) << 49), "");
-    const sign_bit = shlBits(@intFromBool(sign), 49);
-    const payload_qbits = shlBits(payload_hi2, 50);
-    const snan_bit = shlBits(@intFromBool(signaling), 58);
+    const sign_bit = (@as(i64, @intFromBool(sign)) << 49);
+    const payload_qbits = (payload_hi2 << 50);
+    const snan_bit = (@as(i64, @intFromBool(signaling)) << 58);
     const ubd_hi = D128_NAN_HI64 | snan_bit | payload_qbits | sign_bit | payload_mid44_biased;
     return D128.new(payload_lo64, ubd_hi);
 }
@@ -270,7 +266,7 @@ pub fn d128_nanPayload(x: D128) U128 {
     verify(payload_mid44_biased >= D128_NON_FINITE_BIAS, "");
     const payload_mid44 = payload_mid44_biased - D128_NON_FINITE_BIAS;
     const payload_hi2 = ushr_64_64(ubd_hi, 50) & 0x03;
-    const payload_hi46 = shlBits(payload_hi2, 44) | payload_mid44;
+    const payload_hi46 = (payload_hi2 << 44) | payload_mid44;
     return fromLoHi_128_64x64(x.ubdLo64, payload_hi46);
 }
 
@@ -297,7 +293,7 @@ pub fn decimalFNZ_64x64(sign: bool, qExp: i64, dw0: i64, dw1: i64) D128 {
     verify((qExp >= -6176) and (qExp <= 6111), "");
     verify(!arith.isZero_bool_128(dw0, dw1), "");
     verify(isLt_pow10_34_bool_128(dw0, dw1), "");
-    const qexp_and_sign = shlBits(qExp, 50) | shlBits(@intFromBool(sign), 49);
+    const qexp_and_sign = (qExp << 50) | (@as(i64, @intFromBool(sign)) << 49);
     return D128.new(dw0, qexp_and_sign | dw1);
 }
 

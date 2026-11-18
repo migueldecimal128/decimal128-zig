@@ -19,10 +19,6 @@ const ucmp = tier0.ucmp_int_64x64;
 const umulHi = tier0.umulHi_64_64x64;
 const udiv = tier0.udiv_64_64x64;
 
-inline fn shl(v: i64, n: i64) i64 {
-    return @bitCast(@as(u64, @bitCast(v)) << @intCast(n));
-}
-
 const EIGHTEEN_NINES: i64 = 999999999999999999; // 10^18 - 1
 const TEN_POW_15_U64: i64 = 1000000000000000;
 const TEN_POW_18_U64: i64 = 1000000000000000000;
@@ -62,7 +58,7 @@ pub fn dpd128Decode(dpdHi: i64, dpdLo: i64) D128 {
         qExp = 0;
     }
 
-    const decletsHi6 = shl(d0, 50) | shl(dpdHi & 0x3FFFFFFFFFFF, 4) | ushr_64_64(dpdLo, 60);
+    const decletsHi6 = (d0 << 50) | ((dpdHi & 0x3FFFFFFFFFFF) << 4) | ushr_64_64(dpdLo, 60);
     const decletsLo6 = dpdLo & 0x0FFFFFFFFFFFFFFF; // 60 bits
 
     const binHi = binFromDecletsUpTo7(decletsHi6);
@@ -129,8 +125,8 @@ pub fn dpd128Encode(dd: D128) U128 {
 
     const declets6Lo = declets6FromBin(binLo);
     const signCombo = encodeSignAndGCombinationFieldDpd128(dd, mostSigBcd4);
-    const dpdLo = shl(declets5Hi, 60) | declets6Lo;
-    const dpdHi = shl(signCombo, 46) | ushr_64_64(declets5Hi, 4);
+    const dpdLo = (declets5Hi << 60) | declets6Lo;
+    const dpdHi = (signCombo << 46) | ushr_64_64(declets5Hi, 4);
     return arith.fromLoHi_128_64x64(dpdLo, dpdHi);
 }
 
@@ -150,7 +146,7 @@ fn encodeSignAndGCombinationFieldDpd128(dd: D128, mostSigBcd4: i64) i64 {
         } else {
             gPrefix = 0x18 | (expMSB << 1) | (mostSigBcd4 & 0x1); // Case B
         }
-        gField = shl(gPrefix, 12) | expLSB;
+        gField = (gPrefix << 12) | expLSB;
     } else if (d.d128_isINF(dd)) {
         gField = 0x1E << 12;
     } else {
@@ -158,7 +154,7 @@ fn encodeSignAndGCombinationFieldDpd128(dd: D128, mostSigBcd4: i64) i64 {
         const isSignaling: i64 = if (d.d128_isSNAN(dd)) 1 else 0;
         gField = (0x1F << 12) | (isSignaling << 11);
     }
-    return shl(sBit, 17) | gField;
+    return (sBit << 17) | gField;
 }
 
 fn binFromDecletsUpTo7(declets7: i64) i64 {
@@ -184,7 +180,7 @@ fn declets6FromBin(bin: i64) i64 {
         const q = ushr_64_64(umulHi(t, 0x020C49BA5E353F7D), 3); // t / 1000
         const r = t - (q * 1000);
         const declet = dpdEncodeDeclet(r);
-        declets6 |= shl(declet, shift);
+        declets6 |= (declet << @intCast(shift));
         shift += 10;
         t = q;
     }
@@ -328,7 +324,7 @@ pub fn dpd64Decode(dpd64: i64) D128 {
         qExp = 0;
     }
 
-    const coeff = binFromDecletsUpTo7(shl(d0, 50) | coeffT);
+    const coeff = binFromDecletsUpTo7((d0 << 50) | coeffT);
 
     if (isNaN) {
         const isSignaling = ((combination >> (w5 - 6)) & 1) != 0;

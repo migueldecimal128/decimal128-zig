@@ -36,9 +36,7 @@ const div = divs.d128_divide_tte;
 const compound = compoundm.d128_compound_tte;
 const rootn = rootnm.d128_rootn_tte;
 
-inline fn finOne() D128 {
-    return d.d128_fromInt64(1);
-}
+const FIN_ONE = d.d128_fromInt64(1);
 
 // MARK: - Simple & compound interest
 
@@ -55,7 +53,7 @@ pub fn d128_compoundInterest_tte(principal: D128, rate: D128, numPeriods: i64) D
 /// Effective annual rate: (1 + nominalRate / timesPerYear)^timesPerYear − 1.
 pub fn d128_effectiveAnnualRate_tte(nominalRate: D128, timesPerYear: i64) D128 {
     const perPeriod = div(nominalRate, d.d128_fromInt64(timesPerYear));
-    return sub(compound(perPeriod, timesPerYear), finOne());
+    return sub(compound(perPeriod, timesPerYear), FIN_ONE);
 }
 
 // MARK: - Mortgage / annuity payment
@@ -68,7 +66,7 @@ pub fn d128_mortgagePayment_tte(principal: D128, periodicRate: D128, numPayments
     }
     const factor = compound(periodicRate, numPayments); // (1+r)^n
     const num = mul(mul(principal, periodicRate), factor);
-    const denom = sub(factor, finOne());
+    const denom = sub(factor, FIN_ONE);
     return div(num, denom);
 }
 
@@ -117,8 +115,8 @@ pub fn d128_presentValueAnnuity_tte(payment: D128, periodicRate: D128, numPeriod
     if (d.d128_isZER(periodicRate)) {
         return mul(payment, d.d128_fromInt64(numPeriods));
     }
-    const discount = div(finOne(), compound(periodicRate, numPeriods));
-    const oneMinus = sub(finOne(), discount);
+    const discount = div(FIN_ONE, compound(periodicRate, numPeriods));
+    const oneMinus = sub(FIN_ONE, discount);
     return div(mul(payment, oneMinus), periodicRate);
 }
 
@@ -127,7 +125,7 @@ pub fn d128_futureValueAnnuity_tte(payment: D128, periodicRate: D128, numPeriods
     if (d.d128_isZER(periodicRate)) {
         return mul(payment, d.d128_fromInt64(numPeriods));
     }
-    const growth = sub(compound(periodicRate, numPeriods), finOne());
+    const growth = sub(compound(periodicRate, numPeriods), FIN_ONE);
     return div(mul(payment, growth), periodicRate);
 }
 
@@ -148,7 +146,7 @@ pub fn d128_cagr_tte(presentValue: D128, futureValue: D128, numPeriods: i64) D12
     verify(cmp.d128_isGreater(presentValue, D128_ZERO), "cagr: presentValue must be positive");
     verify(cmp.d128_isGreater(futureValue, D128_ZERO), "cagr: futureValue must be positive");
     const ratio = div(futureValue, presentValue);
-    return sub(rootn(ratio, numPeriods), finOne());
+    return sub(rootn(ratio, numPeriods), FIN_ONE);
 }
 
 // MARK: - NPV / IRR / MIRR
@@ -175,8 +173,8 @@ pub fn d128_irr_tte(cashFlows: []const D128, guess: D128, tolerance: D128, maxIt
     while (iter < maxIter) : (iter += 1) {
         var npvVal = D128_ZERO;
         var npvDeriv = D128_ZERO;
-        var divisor = finOne();
-        const onePlusR = add(finOne(), rate);
+        var divisor = FIN_ONE;
+        const onePlusR = add(FIN_ONE, rate);
         var t: i64 = 0;
         while (@as(usize, @intCast(t)) < cashFlows.len) : (t += 1) {
             const cf = cashFlows[@intCast(t)];
@@ -219,5 +217,5 @@ pub fn d128_mirr_tte(cashFlows: []const D128, financeRate: D128, reinvestRate: D
     }
     verify(!d.d128_isZER(pvNeg), "mirr: no negative cash flows found");
     const ratio = div(fvPos, nc.d128_negate(pvNeg));
-    return sub(rootn(ratio, n - 1), finOne());
+    return sub(rootn(ratio, n - 1), FIN_ONE);
 }

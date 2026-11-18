@@ -36,10 +36,6 @@ pub const Flags = struct {
         return self.bits;
     }
 
-    pub inline fn eq(self: Flags, other: Flags) bool {
-        return self.bits == other.bits;
-    }
-
     /// Canonical `xuozi`-ordered letter rendering of the signaled exceptions —
     /// the lingua franca across the fptest/Intel/dectest suites. Writes into
     /// `out` (>= 5 bytes) and returns the letter count (§4.7.2 caller-buffer form).

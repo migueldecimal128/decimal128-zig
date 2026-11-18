@@ -2,7 +2,7 @@ const std = @import("std");
 const t = std.testing;
 const s = @import("support.zig");
 const r = @import("../primitive/residue.zig");
-const txt = @import("../primitive/u256_text.zig");
+const U256 = @import("../primitive/u256.zig").U256;
 const div_256_pow10_q128res = @import("../core/div_pow10.zig").div_256_pow10_q128res;
 
 const TC = struct {
@@ -46,7 +46,7 @@ const tcs = [_]TC{
 
 test "testU256DivPow10" {
     for (tcs) |tc| {
-        const qr = div_256_pow10_q128res(txt.u256_from_decimal(tc.dividend), tc.pow10);
+        const qr = div_256_pow10_q128res(U256.from(tc.dividend), tc.pow10);
         const expected = try std.fmt.parseInt(u128, tc.quotient, 10);
         t.expectEqual(@as(s.BI, expected), s.big128(qr.quotDw0, qr.quotDw1)) catch |e| {
             std.debug.print("quotient mismatch: dividend={s} pow10={d}\n", .{ tc.dividend, tc.pow10 });

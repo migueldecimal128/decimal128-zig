@@ -125,7 +125,6 @@ test {
     _ = @import("primitive/u128_strip.zig");
     _ = @import("primitive/reciprocal_div_mg.zig");
     _ = @import("primitive/u256_div_mg.zig");
-    _ = @import("primitive/u256_text.zig");
     // Core wave A — enums, Flags, Round (Residue-core helpers live in primitive/residue.zig)
     _ = @import("core/exception754.zig");
     _ = @import("core/invalid_cause.zig");

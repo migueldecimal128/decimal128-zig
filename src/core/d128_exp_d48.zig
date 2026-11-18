@@ -31,13 +31,6 @@ const INT64_MIN: i64 = std.math.minInt(i64);
 
 const forceInexact = decide.d48_forceInexact;
 
-fn transcendentalOverflow(rounding: Round, ctxnull: ?*Context) D128 {
-    return finalize.finalizeOverflow_ctxnull(false, rounding, ctxnull);
-}
-fn transcendentalUnderflow(rounding: Round, ctxnull: ?*Context) D128 {
-    return finalize.finalizeUnderflowFullySwamped(false, rounding, ctxnull);
-}
-
 /// A D48 value z scaled by 10^n (exp/exp10 results before the final rounding).
 pub const Scaled = struct { z: D48, n: i64 };
 
@@ -131,7 +124,7 @@ pub const E_EXP_D48 = U320.fromDw0(10_000);
 pub fn expImplFNZ_d48(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     // |x| ≥ 10^6: exp certainly overflows (x > 0) or underflows to 0 (x < 0).
     if (d.d128_sciExp(x) >= 6) {
-        return if (d.d128_signFlag(x)) transcendentalUnderflow(rounding, ctxnull) else transcendentalOverflow(rounding, ctxnull);
+        return if (d.d128_signFlag(x)) finalize.finalizeUnderflowFullySwamped(false, rounding, ctxnull) else finalize.finalizeOverflow_ctxnull(false, rounding, ctxnull);
     }
     const s = expScaled_d48(x);
     if (ambiguousScaled(s, E_EXP_D48) and (d.d128_sciExp(x) < decide.TINY_SCI_EXP)) {

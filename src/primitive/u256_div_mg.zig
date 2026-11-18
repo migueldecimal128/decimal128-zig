@@ -15,10 +15,6 @@ const cmp_int_128x128 = @import("u128_arith.zig").cmp_int_128x128;
 const mg = @import("reciprocal_div_mg.zig");
 const verify = @import("../verify.zig").verify;
 
-inline fn sh6(n: i64) u6 {
-    return @intCast(n);
-}
-
 /// 256/128 → <=128-bit quotient (the D128 divide hot path): x > 2^128, y > 2^64,
 /// quotient <= 2^128. One reciprocal build + two DIV3BY2 steps.
 pub fn div_256_128_q128r128_mg(x: U256, y: U128) Quot128Rem128 {
@@ -33,8 +29,8 @@ pub fn div_256_128_q128r128_mg(x: U256, y: U128) Quot128Rem128 {
         d0 = y0;
         d1 = y1;
     } else {
-        d0 = y0 << sh6(shift);
-        d1 = (y1 << sh6(shift)) | (y0 >> sh6(64 - shift));
+        d0 = y0 << @intCast(shift);
+        d1 = (y1 << @intCast(shift)) | (y0 >> @intCast(64 - shift));
     }
     const v = mg.vReciprocal_64_128_mg(@bitCast(d1), @bitCast(d0));
 
@@ -54,11 +50,11 @@ pub fn div_256_128_q128r128_mg(x: U256, y: U128) Quot128Rem128 {
         w3 = x3;
         w4 = 0;
     } else {
-        const rs = sh6(64 - shift);
-        w0 = x0 << sh6(shift);
-        w1 = (x1 << sh6(shift)) | (x0 >> rs);
-        w2 = (x2 << sh6(shift)) | (x1 >> rs);
-        w3 = (x3 << sh6(shift)) | (x2 >> rs);
+        const rs: u6 = @intCast(64 - shift);
+        w0 = x0 << @intCast(shift);
+        w1 = (x1 << @intCast(shift)) | (x0 >> rs);
+        w2 = (x2 << @intCast(shift)) | (x1 >> rs);
+        w3 = (x3 << @intCast(shift)) | (x2 >> rs);
         w4 = x3 >> rs;
     }
     verify(w4 == 0, "quotient exceeds 128 bits");
@@ -80,8 +76,8 @@ pub fn div_256_128_q128r128_mg(x: U256, y: U128) Quot128Rem128 {
         remainderLo = remLo;
         remainderHi = remHi;
     } else {
-        remainderLo = (remLo >> sh6(shift)) | (remHi << sh6(64 - shift));
-        remainderHi = remHi >> sh6(shift);
+        remainderLo = (remLo >> @intCast(shift)) | (remHi << @intCast(64 - shift));
+        remainderHi = remHi >> @intCast(shift);
     }
     return Quot128Rem128.new(@bitCast(qLo), @bitCast(qHi), @bitCast(remainderLo), @bitCast(remainderHi));
 }
@@ -100,8 +96,8 @@ pub fn div_256_128_q256r128_mg(x: U256, y: U128) Quot256Rem128 {
         d0 = y0;
         d1 = y1;
     } else {
-        d0 = y0 << sh6(shift);
-        d1 = (y1 << sh6(shift)) | (y0 >> sh6(64 - shift));
+        d0 = y0 << @intCast(shift);
+        d1 = (y1 << @intCast(shift)) | (y0 >> @intCast(64 - shift));
     }
     const v = mg.vReciprocal_64_128_mg(@bitCast(d1), @bitCast(d0));
 
@@ -121,11 +117,11 @@ pub fn div_256_128_q256r128_mg(x: U256, y: U128) Quot256Rem128 {
         w3 = x3;
         w4 = 0;
     } else {
-        const rs = sh6(64 - shift);
-        w0 = x0 << sh6(shift);
-        w1 = (x1 << sh6(shift)) | (x0 >> rs);
-        w2 = (x2 << sh6(shift)) | (x1 >> rs);
-        w3 = (x3 << sh6(shift)) | (x2 >> rs);
+        const rs: u6 = @intCast(64 - shift);
+        w0 = x0 << @intCast(shift);
+        w1 = (x1 << @intCast(shift)) | (x0 >> rs);
+        w2 = (x2 << @intCast(shift)) | (x1 >> rs);
+        w3 = (x3 << @intCast(shift)) | (x2 >> rs);
         w4 = x3 >> rs;
     }
 
@@ -164,8 +160,8 @@ pub fn div_256_128_q256r128_mg(x: U256, y: U128) Quot256Rem128 {
         remainderLo = remLo;
         remainderHi = remHi;
     } else {
-        remainderLo = (remLo >> sh6(shift)) | (remHi << sh6(64 - shift));
-        remainderHi = remHi >> sh6(shift);
+        remainderLo = (remLo >> @intCast(shift)) | (remHi << @intCast(64 - shift));
+        remainderHi = remHi >> @intCast(shift);
     }
     return Quot256Rem128.new(@bitCast(q0), @bitCast(q1), @bitCast(q2), @bitCast(qh), @bitCast(remainderLo), @bitCast(remainderHi));
 }

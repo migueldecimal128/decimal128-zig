@@ -6,6 +6,10 @@
 
 const std = @import("std");
 const verify = @import("../verify.zig").verify;
+const impossible = @import("../verify.zig").impossible;
+const calc = @import("calc_bit_len_digit_len.zig");
+const mulpow10 = @import("mul_pow10.zig");
+const divrem64 = @import("u256_divrem64.zig");
 
 inline fn u64c(dw: i64) u64 {
     return @bitCast(dw);
@@ -61,6 +65,93 @@ pub const U256 = struct {
     /// Primitive-interior sugar (§3.4); core uses bitLen_int_256.
     pub inline fn bitLen(self: U256) i64 {
         return 256 - @as(i64, @clz(self.v));
+    }
+
+    // Decimal parse/print (§3.4; debug + test support). The core compute path never
+    // touches them. Parsing takes underscores and aborts on a non-digit or more than
+    // 77 significant digits; printing writes into a caller buffer (D-Z7: no allocator).
+
+    pub fn from(str: []const u8) U256 {
+        var result = U256.zero();
+        var accumulator19: u64 = 0;
+        var accumulator19_digit_count: i64 = 0;
+        var total_significant_digits: i64 = 0;
+        var seen_non_zero = false;
+
+        var k: usize = 0;
+        while (k < str.len) {
+            const byte = str[k];
+            k += 1;
+            if (byte == 0x5F) { // '_'
+                continue;
+            }
+            if ((byte < 0x30) or (byte > 0x39)) {
+                impossible("U256.from: invalid character");
+            }
+            const digit: u64 = byte - 0x30;
+
+            // Leading-zero stripping: skip '0' until a non-zero is seen.
+            if (!seen_non_zero) {
+                if (digit == 0) {
+                    continue;
+                }
+                seen_non_zero = true;
+            }
+
+            total_significant_digits += 1;
+            if (total_significant_digits > 77) {
+                impossible("U256.from: more than 77 significant digits");
+            }
+
+            accumulator19 = accumulator19 *% 10 +% digit;
+            accumulator19_digit_count += 1;
+
+            if (accumulator19_digit_count == 19) {
+                result = mulpow10.fusedMulPow10Add_256_256x64(result, 19, accumulator19);
+                accumulator19 = 0;
+                accumulator19_digit_count = 0;
+            }
+        }
+
+        // Tail flush.
+        if (accumulator19_digit_count > 0) {
+            result = mulpow10.fusedMulPow10Add_256_256x64(result, accumulator19_digit_count, accumulator19);
+        }
+        return result;
+    }
+
+    /// Renders a U256 as a decimal string into `out` (must hold >= 78 bytes),
+    /// returning the written slice.
+    pub fn description(self: U256, out: []u8) []const u8 {
+        var digit_count = calc.digitLen_int_256(self.dw0(), self.dw1(), self.dw2(), self.dw3());
+        if (digit_count == 0) {
+            out[0] = '0';
+            return out[0..1];
+        }
+        // Extract 19-digit chunks from the low end (10^19 fits u64, so the 256/64
+        // divide gives a hardware 128/64 per limb); collect them, emit high-first.
+        const chunk_divisor: u64 = 10_000_000_000_000_000_000;
+        var chunks: [8]u64 = undefined;
+        var nchunks: usize = 0;
+        var current = self;
+        while (digit_count > 19) {
+            const qr = divrem64.divRem256by64_typed(current, chunk_divisor);
+            chunks[nchunks] = @bitCast(qr.remDw0);
+            nchunks += 1;
+            current = U256.new(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3);
+            digit_count -= 19;
+        }
+        var w: usize = 0;
+        // Most-significant chunk: the remaining digits all live in the low half.
+        const head = std.fmt.bufPrint(out[w..], "{d}", .{current.lo()}) catch unreachable;
+        w += head.len;
+        var i = nchunks;
+        while (i > 0) {
+            i -= 1;
+            const c = std.fmt.bufPrint(out[w..], "{d:0>19}", .{chunks[i]}) catch unreachable;
+            w += c.len;
+        }
+        return out[0..w];
     }
 };
 

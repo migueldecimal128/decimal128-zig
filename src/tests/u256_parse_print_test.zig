@@ -1,6 +1,6 @@
 const std = @import("std");
 const t = std.testing;
-const txt = @import("../primitive/u256_text.zig");
+const U256 = @import("../primitive/u256.zig").U256;
 
 const tcs = [_][]const u8{
     "0",
@@ -20,7 +20,7 @@ const tcs = [_][]const u8{
 test "testOne" {
     const str = "1234";
     var buf: [80]u8 = undefined;
-    try t.expectEqualStrings(str, txt.u256_to_decimal(txt.u256_from_decimal(str), &buf));
+    try t.expectEqualStrings(str, U256.from(str).description(&buf));
 }
 
 // Every table case round-trips; from() drops underscores and leading zeros,
@@ -37,6 +37,6 @@ test "roundTripAllCases" {
         }
         const want: []const u8 = if (n == 0) "0" else want_buf[0..n];
         var buf: [80]u8 = undefined;
-        try t.expectEqualStrings(want, txt.u256_to_decimal(txt.u256_from_decimal(str), &buf));
+        try t.expectEqualStrings(want, U256.from(str).description(&buf));
     }
 }

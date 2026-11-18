@@ -24,10 +24,6 @@ const INT64_MIN: i64 = std.math.minInt(i64);
 const INT64_MAX: i64 = std.math.maxInt(i64);
 const UINT64_MAX: u64 = std.math.maxInt(u64);
 
-inline fn shl1(v: i64) i64 {
-    return @bitCast(@as(u64, @bitCast(v)) << 1);
-}
-
 // MARK: - roundToIntegral core
 
 pub fn d128_roundToIntegral(x: D128) D128 {
@@ -208,7 +204,7 @@ pub fn d128ConvertToInt64_ctxnull(x: D128, rounding: Round, suppressInexact: boo
                     verify(res != residue.RESIDUE_EXACT, "");
                 }
                 const roundUp = needsRoundUp(rounding, sign, false, res);
-                const ret: i64 = if (!roundUp) 0 else (shl1(signMask) | 1); // 0→1, −1→−1
+                const ret: i64 = if (!roundUp) 0 else ((signMask << 1) | 1); // 0→1, −1→−1
                 if (!suppressInexact) {
                     if (ctxnull) |c| {
                         _ = ctx_mod.ctxSignalInexact_ctxnull(c, x);

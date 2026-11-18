@@ -102,134 +102,99 @@ inline fn eExpFnz(qExp: i64, digitLen: i64) i64 {
     verify(digitLen > 0, "");
     return qExp + digitLen - 1;
 }
-// MARK: - Predicate families (generated over the tri-state cores)
-
-// Each predicate maps a Comparison754 to a bool. The four cores (quiet/signaling
-// × no-ctx/ctx) each get the full set of 12 (quiet order) + the signaling order
-// as named in the header.
-
-fn isEq(r: Comparison754) bool {
-    return r == EQ;
-}
-fn isNe(r: Comparison754) bool {
-    return r != EQ;
-}
-fn isLt(r: Comparison754) bool {
-    return r == LT;
-}
-fn isLe(r: Comparison754) bool {
-    return (r == LT) or (r == EQ);
-}
-fn isGt(r: Comparison754) bool {
-    return r == GT;
-}
-fn isGe(r: Comparison754) bool {
-    return (r == GT) or (r == EQ);
-}
-fn isUnord(r: Comparison754) bool {
-    return r == UNORDERED;
-}
-fn isOrd(r: Comparison754) bool {
-    return r != UNORDERED;
-}
-fn isNg(r: Comparison754) bool {
-    return r != GT;
-}
-fn isNl(r: Comparison754) bool {
-    return r != LT;
-}
-fn isGu(r: Comparison754) bool {
-    return (r == GT) or (r == UNORDERED);
-}
-fn isLu(r: Comparison754) bool {
-    return (r == LT) or (r == UNORDERED);
-}
-
 // Quiet, no-ctx
 pub fn d128_isEqual(x: D128, y: D128) bool {
-    return isEq(comparePartialQuiet754(x, y));
+    return comparePartialQuiet754(x, y) == EQ;
 }
 pub fn d128_isNotEqual(x: D128, y: D128) bool {
-    return isNe(comparePartialQuiet754(x, y));
+    return comparePartialQuiet754(x, y) != EQ;
 }
 pub fn d128_isLess(x: D128, y: D128) bool {
-    return isLt(comparePartialQuiet754(x, y));
+    return comparePartialQuiet754(x, y) == LT;
 }
 pub fn d128_isLessEqual(x: D128, y: D128) bool {
-    return isLe(comparePartialQuiet754(x, y));
+    const r = comparePartialQuiet754(x, y);
+    return (r == LT) or (r == EQ);
 }
 pub fn d128_isGreater(x: D128, y: D128) bool {
-    return isGt(comparePartialQuiet754(x, y));
+    return comparePartialQuiet754(x, y) == GT;
 }
 pub fn d128_isGreaterEqual(x: D128, y: D128) bool {
-    return isGe(comparePartialQuiet754(x, y));
+    const r = comparePartialQuiet754(x, y);
+    return (r == GT) or (r == EQ);
 }
 pub fn d128_isUnordered(x: D128, y: D128) bool {
-    return isUnord(comparePartialQuiet754(x, y));
+    return comparePartialQuiet754(x, y) == UNORDERED;
 }
 pub fn d128_isOrdered(x: D128, y: D128) bool {
-    return isOrd(comparePartialQuiet754(x, y));
+    return comparePartialQuiet754(x, y) != UNORDERED;
 }
 pub fn d128_isNotGreater(x: D128, y: D128) bool {
-    return isNg(comparePartialQuiet754(x, y));
+    return comparePartialQuiet754(x, y) != GT;
 }
 pub fn d128_isNotLess(x: D128, y: D128) bool {
-    return isNl(comparePartialQuiet754(x, y));
+    return comparePartialQuiet754(x, y) != LT;
 }
 pub fn d128_isGreaterUnordered(x: D128, y: D128) bool {
-    return isGu(comparePartialQuiet754(x, y));
+    const r = comparePartialQuiet754(x, y);
+    return (r == GT) or (r == UNORDERED);
 }
 pub fn d128_isLessUnordered(x: D128, y: D128) bool {
-    return isLu(comparePartialQuiet754(x, y));
+    const r = comparePartialQuiet754(x, y);
+    return (r == LT) or (r == UNORDERED);
 }
 
 // Signaling, no-ctx
 pub fn d128_isEqualSignaling(x: D128, y: D128) bool {
-    return isEq(comparePartialSignaling754(x, y));
+    return comparePartialSignaling754(x, y) == EQ;
 }
 
 pub fn d128_isNotEqualSignaling(x: D128, y: D128) bool {
-    return isNe(comparePartialSignaling754(x, y));
+    return comparePartialSignaling754(x, y) != EQ;
 }
 
 pub fn d128_isLessSignaling(x: D128, y: D128) bool {
-    return isLt(comparePartialSignaling754(x, y));
+    return comparePartialSignaling754(x, y) == LT;
 }
 
 pub fn d128_isLessEqualSignaling(x: D128, y: D128) bool {
-    return isLe(comparePartialSignaling754(x, y));
+    const r = comparePartialSignaling754(x, y);
+    return (r == LT) or (r == EQ);
 }
 
 pub fn d128_isGreaterSignaling(x: D128, y: D128) bool {
-    return isGt(comparePartialSignaling754(x, y));
+    return comparePartialSignaling754(x, y) == GT;
 }
 
 pub fn d128_isGreaterEqualSignaling(x: D128, y: D128) bool {
-    return isGe(comparePartialSignaling754(x, y));
+    const r = comparePartialSignaling754(x, y);
+    return (r == GT) or (r == EQ);
 }
 
 pub fn d128_isUnorderedSignaling(x: D128, y: D128) bool {
-    return isUnord(comparePartialSignaling754(x, y));
+    return comparePartialSignaling754(x, y) == UNORDERED;
 }
 
 pub fn d128_isOrderedSignaling(x: D128, y: D128) bool {
-    return isOrd(comparePartialSignaling754(x, y));
+    return comparePartialSignaling754(x, y) != UNORDERED;
 }
 
 pub fn d128_isNotGreaterSignaling(x: D128, y: D128) bool {
-    return isNg(comparePartialSignaling754(x, y));
+    return comparePartialSignaling754(x, y) != GT;
 }
 
 pub fn d128_isNotLessSignaling(x: D128, y: D128) bool {
-    return isNl(comparePartialSignaling754(x, y));
+    return comparePartialSignaling754(x, y) != LT;
 }
 
 pub fn d128_isGreaterUnorderedSignaling(x: D128, y: D128) bool {
-    return isGu(comparePartialSignaling754(x, y));
+    const r = comparePartialSignaling754(x, y);
+    return (r == GT) or (r == UNORDERED);
 }
 
 pub fn d128_isLessUnorderedSignaling(x: D128, y: D128) bool {
-    return isLu(comparePartialSignaling754(x, y));
+    const r = comparePartialSignaling754(x, y);
+    return (r == LT) or (r == UNORDERED);
 }
 
 fn compareFinFin(x: D128, y: D128) Comparison754 {
@@ -305,77 +270,85 @@ pub fn d128_comparePartialSignaling_ctx(x: D128, y: D128, ctx: *Context) i64 {
 
 // Quiet, ctx
 pub fn d128_isEqual_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isEq(comparePartialQuiet754_ctx(x, y, ctx));
+    return comparePartialQuiet754_ctx(x, y, ctx) == EQ;
 }
 pub fn d128_isNotEqual_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isNe(comparePartialQuiet754_ctx(x, y, ctx));
+    return comparePartialQuiet754_ctx(x, y, ctx) != EQ;
 }
 pub fn d128_isLess_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isLt(comparePartialQuiet754_ctx(x, y, ctx));
+    return comparePartialQuiet754_ctx(x, y, ctx) == LT;
 }
 pub fn d128_isLessEqual_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isLe(comparePartialQuiet754_ctx(x, y, ctx));
+    const r = comparePartialQuiet754_ctx(x, y, ctx);
+    return (r == LT) or (r == EQ);
 }
 pub fn d128_isGreater_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isGt(comparePartialQuiet754_ctx(x, y, ctx));
+    return comparePartialQuiet754_ctx(x, y, ctx) == GT;
 }
 pub fn d128_isGreaterEqual_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isGe(comparePartialQuiet754_ctx(x, y, ctx));
+    const r = comparePartialQuiet754_ctx(x, y, ctx);
+    return (r == GT) or (r == EQ);
 }
 pub fn d128_isUnordered_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isUnord(comparePartialQuiet754_ctx(x, y, ctx));
+    return comparePartialQuiet754_ctx(x, y, ctx) == UNORDERED;
 }
 pub fn d128_isOrdered_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isOrd(comparePartialQuiet754_ctx(x, y, ctx));
+    return comparePartialQuiet754_ctx(x, y, ctx) != UNORDERED;
 }
 pub fn d128_isNotGreater_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isNg(comparePartialQuiet754_ctx(x, y, ctx));
+    return comparePartialQuiet754_ctx(x, y, ctx) != GT;
 }
 pub fn d128_isNotLess_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isNl(comparePartialQuiet754_ctx(x, y, ctx));
+    return comparePartialQuiet754_ctx(x, y, ctx) != LT;
 }
 pub fn d128_isGreaterUnordered_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isGu(comparePartialQuiet754_ctx(x, y, ctx));
+    const r = comparePartialQuiet754_ctx(x, y, ctx);
+    return (r == GT) or (r == UNORDERED);
 }
 pub fn d128_isLessUnordered_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isLu(comparePartialQuiet754_ctx(x, y, ctx));
+    const r = comparePartialQuiet754_ctx(x, y, ctx);
+    return (r == LT) or (r == UNORDERED);
 }
 // Signaling, ctx
 pub fn d128_isEqualSignaling_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isEq(comparePartialSignaling754_ctx(x, y, ctx));
+    return comparePartialSignaling754_ctx(x, y, ctx) == EQ;
 }
 pub fn d128_isNotEqualSignaling_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isNe(comparePartialSignaling754_ctx(x, y, ctx));
+    return comparePartialSignaling754_ctx(x, y, ctx) != EQ;
 }
 pub fn d128_isLessSignaling_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isLt(comparePartialSignaling754_ctx(x, y, ctx));
+    return comparePartialSignaling754_ctx(x, y, ctx) == LT;
 }
 pub fn d128_isLessEqualSignaling_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isLe(comparePartialSignaling754_ctx(x, y, ctx));
+    const r = comparePartialSignaling754_ctx(x, y, ctx);
+    return (r == LT) or (r == EQ);
 }
 pub fn d128_isGreaterSignaling_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isGt(comparePartialSignaling754_ctx(x, y, ctx));
+    return comparePartialSignaling754_ctx(x, y, ctx) == GT;
 }
 pub fn d128_isGreaterEqualSignaling_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isGe(comparePartialSignaling754_ctx(x, y, ctx));
+    const r = comparePartialSignaling754_ctx(x, y, ctx);
+    return (r == GT) or (r == EQ);
 }
 pub fn d128_isUnorderedSignaling_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isUnord(comparePartialSignaling754_ctx(x, y, ctx));
+    return comparePartialSignaling754_ctx(x, y, ctx) == UNORDERED;
 }
 pub fn d128_isOrderedSignaling_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isOrd(comparePartialSignaling754_ctx(x, y, ctx));
+    return comparePartialSignaling754_ctx(x, y, ctx) != UNORDERED;
 }
 pub fn d128_isNotGreaterSignaling_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isNg(comparePartialSignaling754_ctx(x, y, ctx));
+    return comparePartialSignaling754_ctx(x, y, ctx) != GT;
 }
 pub fn d128_isNotLessSignaling_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isNl(comparePartialSignaling754_ctx(x, y, ctx));
+    return comparePartialSignaling754_ctx(x, y, ctx) != LT;
 }
 pub fn d128_isGreaterUnorderedSignaling_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isGu(comparePartialSignaling754_ctx(x, y, ctx));
+    const r = comparePartialSignaling754_ctx(x, y, ctx);
+    return (r == GT) or (r == UNORDERED);
 }
 pub fn d128_isLessUnorderedSignaling_ctx(x: D128, y: D128, ctx: *Context) bool {
-    return isLu(comparePartialSignaling754_ctx(x, y, ctx));
+    const r = comparePartialSignaling754_ctx(x, y, ctx);
+    return (r == LT) or (r == UNORDERED);
 }
 
 // MARK: - Tests

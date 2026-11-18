@@ -28,9 +28,6 @@ inline fn imin(a: i64, b: i64) i64 {
 inline fn imax(a: i64, b: i64) i64 {
     return if (a > b) a else b;
 }
-inline fn isTowardNeg(rounding: Round) bool {
-    return rounding.code == Round.ROUND_TOWARD_NEGATIVE.code;
-}
 
 pub fn d128_fma_rnd_ctxnull(x: D128, y: D128, av: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const prod = mul_256_128x128(x.ubdLo64, d.d128_hi49(x), y.ubdLo64, d.d128_hi49(y));
@@ -88,7 +85,7 @@ fn fmaSlow_rnd_ctxnull(x: D128, y: D128, av: D128, prod: U256, rounding: Round, 
     if (d.d128_isZER(av)) {
         return fmaFnzFnzZer_ctxnull(prodSign, prodQ, prod, av, rounding, ctxnull);
     }
-    const zeroSign = isTowardNeg(rounding);
+    const zeroSign = (rounding.code == Round.ROUND_TOWARD_NEGATIVE.code);
     const aCoeff128 = d.d128_u128(av);
     const aCoeff = U256.new(aCoeff128.dw0(), aCoeff128.dw1(), 0, 0);
     return addWideAndFinalize_rnd_ctxnull(prodSign, prodQ, prod, d.d128_signFlag(av), d.d128_qExp(av), aCoeff, zeroSign, rounding, ctxnull);
@@ -124,7 +121,7 @@ fn fmaZeroProd_ctxnull(x: D128, y: D128, a: D128, rounding: Round, ctxnull: ?*Co
     const prodQ = d.d128_qExp(x) + d.d128_qExp(y);
 
     if (d.d128_isZER(a)) {
-        const fmaSign = if (prodSign == d.d128_signFlag(a)) prodSign else isTowardNeg(rounding);
+        const fmaSign = if (prodSign == d.d128_signFlag(a)) prodSign else (rounding.code == Round.ROUND_TOWARD_NEGATIVE.code);
         return d.d128_zero(fmaSign, imin(prodQ, d.d128_qExp(a)));
     }
     if (prodQ < d.d128_qExp(a)) {

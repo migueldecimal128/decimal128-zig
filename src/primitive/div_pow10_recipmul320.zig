@@ -20,30 +20,6 @@ const tables = @import("div_pow10_recipmul320_tables.zig");
 /// BCE mask for the 128-entry RMP10_320 tables.
 pub const RMP10_320_BCE: i64 = 0x7F;
 
-inline fn mIdx(k: i64) usize {
-    return @intCast(k & RMP10_320_BCE);
-}
-
-// M as five dwords (the cross-port surface); recombined into one load.
-pub inline fn rmp10_320_m_dw0(k: i64) i64 {
-    return @bitCast(@as(u64, @truncate(tables.RMP10_320_M[mIdx(k)])));
-}
-pub inline fn rmp10_320_m_dw1(k: i64) i64 {
-    return @bitCast(@as(u64, @truncate(tables.RMP10_320_M[mIdx(k)] >> 64)));
-}
-pub inline fn rmp10_320_m_dw2(k: i64) i64 {
-    return @bitCast(@as(u64, @truncate(tables.RMP10_320_M[mIdx(k)] >> 128)));
-}
-pub inline fn rmp10_320_m_dw3(k: i64) i64 {
-    return @bitCast(@as(u64, @truncate(tables.RMP10_320_M[mIdx(k)] >> 192)));
-}
-pub inline fn rmp10_320_m_dw4(k: i64) i64 {
-    return @bitCast(@as(u64, @truncate(tables.RMP10_320_M[mIdx(k)] >> 256)));
-}
-pub inline fn rmp10_320_s(k: i64) i64 {
-    return tables.RMP10_320_S[mIdx(k)];
-}
-
 pub fn divPow10_q320res_320_recipmul(x: U320, k: i64) Quot320Residue {
     return recipmul320(x, k);
 }
@@ -67,8 +43,9 @@ pub fn divPow10_q320res_320_recipmul_1(x: U320) Quot320Residue {
 inline fn recipmul320(x: U320, k: i64) Quot320Residue {
     verify((k >= 1) and (k <= 96), "");
     verify(pow10m.cmp_int_320_pow10(x, 96) < 0, "x >= 10^96");
-    const m = U320.new(rmp10_320_m_dw0(k), rmp10_320_m_dw1(k), rmp10_320_m_dw2(k), rmp10_320_m_dw3(k), rmp10_320_m_dw4(k));
-    const s = rmp10_320_s(k);
+    const kk: usize = @intCast(k & RMP10_320_BCE);
+    const m = U320{ .v = tables.RMP10_320_M[kk] };
+    const s: i64 = tables.RMP10_320_S[kk];
     verify((s >= 322) and (s <= 447), ""); // gen_recipmul320: S - 320 in 2..127
 
     // Strip k-1 low bits (the 2^(k-1) factor of 10^k); track them as sticky.

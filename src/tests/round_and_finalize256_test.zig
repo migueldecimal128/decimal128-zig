@@ -11,7 +11,7 @@ fn raw(x: D128, buf: []u8) []const u8 {
     const n = pr.d128_format(x, pr.FORMAT_COEFFICIENT_QEXP, buf);
     return buf[0..@intCast(n)];
 }
-const txt = @import("../primitive/u256_text.zig");
+const U256 = @import("../primitive/u256.zig").U256;
 
 const TC = struct {
     tag: []const u8,
@@ -63,7 +63,7 @@ const tcs = [_]TC{
 test "testRoundAndFinalize256" {
     var buf: [64]u8 = undefined;
     for (tcs) |tc| {
-        const x = txt.u256_from_decimal(tc.str256);
+        const x = U256.from(tc.str256);
         const result = fin.finalize_256_ctxnull(tc.sign, tc.q_exp_in, x, tc.residue_in, tc.rounding, null);
         t.expectEqualStrings(tc.expected, raw(result, &buf)) catch |e| {
             std.debug.print("case {s}\n", .{tc.tag});

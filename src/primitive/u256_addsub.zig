@@ -83,17 +83,15 @@ pub inline fn subAbs_d128swap_128x128(xDw0: i64, xDw1: i64, yDw0: i64, yDw1: i64
     return Diff128Swap.from_diff(r, swap);
 }
 
-// Shared body (§3.4): diff = x − y (mod 2^256), swap = borrow-out; then
-// (diff ^ mask) −% mask negates the diff when swap (D2).
-inline fn subAbs(x: u256, y: u256) Diff256Swap {
+pub fn subAbs_d256swap_256x128(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, yDw0: i64, yDw1: i64) Diff256Swap {
+    // diff = x − y (mod 2^256), swap = borrow-out; then (diff ^ mask) −% mask
+    // negates the diff when swap (D2).
+    const x = p256(xDw0, xDw1, xDw2, xDw3);
+    const y: u256 = p128(yDw0, yDw1);
     const diff = x -% y;
     const swap = x < y;
     const mask: u256 = if (swap) ~@as(u256, 0) else 0;
     return Diff256Swap.from_diff(U256{ .v = (diff ^ mask) -% mask }, swap);
-}
-
-pub fn subAbs_d256swap_256x128(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, yDw0: i64, yDw1: i64) Diff256Swap {
-    return subAbs(p256(xDw0, xDw1, xDw2, xDw3), p128(yDw0, yDw1));
 }
 
 pub fn subAbs_d256swap_256x256(
@@ -106,5 +104,10 @@ pub fn subAbs_d256swap_256x256(
     yDw2: i64,
     yDw3: i64,
 ) Diff256Swap {
-    return subAbs(p256(xDw0, xDw1, xDw2, xDw3), p256(yDw0, yDw1, yDw2, yDw3));
+    const x = p256(xDw0, xDw1, xDw2, xDw3);
+    const y = p256(yDw0, yDw1, yDw2, yDw3);
+    const diff = x -% y;
+    const swap = x < y;
+    const mask: u256 = if (swap) ~@as(u256, 0) else 0;
+    return Diff256Swap.from_diff(U256{ .v = (diff ^ mask) -% mask }, swap);
 }

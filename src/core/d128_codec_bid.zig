@@ -13,10 +13,6 @@ const verify = @import("../verify.zig").verify;
 const ushr_64_64 = tier0.ushr_64_64;
 const ucmp = tier0.ucmp_int_64x64;
 
-inline fn shl(v: i64, n: i64) i64 {
-    return @bitCast(@as(u64, @bitCast(v)) << @intCast(n));
-}
-
 const QTINY_NEG_6176: i64 = -6176;
 const QMAX_6111: i64 = 6111;
 
@@ -53,7 +49,7 @@ pub fn bid128Encode(dd: D128) U128 {
 }
 
 fn encodeSignAndGCombinationFieldBid128(dd: D128, mostSigBits3: i64) i64 {
-    const signBitLong = shl(d.d128_signBit(dd), 63);
+    const signBitLong = (d.d128_signBit(dd) << 63);
     var gCombinationField: i64 = undefined;
 
     if (d.d128_isFIN(dd)) {
@@ -61,7 +57,7 @@ fn encodeSignAndGCombinationFieldBid128(dd: D128, mostSigBits3: i64) i64 {
         verify((qExp >= QTINY_NEG_6176) and (qExp <= QMAX_6111), "");
         const biasedQExp = qExp - QTINY_NEG_6176; // bias 6176
         verify((biasedQExp & 0x3000) != 0x3000, "");
-        gCombinationField = shl(biasedQExp, 3) | mostSigBits3;
+        gCombinationField = (biasedQExp << 3) | mostSigBits3;
     } else if (d.d128_isINF(dd)) {
         gCombinationField = 0x1E << 12; // G[0:4] = 11110
     } else {
@@ -69,7 +65,7 @@ fn encodeSignAndGCombinationFieldBid128(dd: D128, mostSigBits3: i64) i64 {
         gCombinationField = if (d.d128_isSNAN(dd)) 0x3F << 11 else 0x3E << 11;
     }
 
-    return signBitLong | shl(gCombinationField, 46);
+    return signBitLong | (gCombinationField << 46);
 }
 
 // MARK: - Decode
@@ -113,7 +109,7 @@ pub fn bid128Decode(bidHi: i64, bidLo: i64) D128 {
         return d.d128_nan_64x64(sign, isSignaling, payloadCanonLo, payloadCanonHi);
     }
 
-    const dw1Bits = shl(coeffHiPrefix, t - 64) | coeffTHi;
+    const dw1Bits = (coeffHiPrefix << @intCast(t - 64)) | coeffTHi;
     const dw0Bits = bidLo;
 
     if (arith.isZero_bool_128(dw0Bits, dw1Bits) or (ucmp(dw1Bits, COEFF_MAX_HI) > 0) or ((dw1Bits == COEFF_MAX_HI) and (ucmp(dw0Bits, COEFF_MAX_LO) > 0))) {
@@ -165,7 +161,7 @@ pub fn bid64Decode(bid64: i64) D128 {
         return d.d128_nan_64x64(sign, isSignaling, payloadCanon, 0);
     }
 
-    const coeff = shl(coeffPrefix, t) | coeffT;
+    const coeff = (coeffPrefix << @intCast(t)) | coeffT;
 
     if ((coeff == 0) or (ucmp(coeff, COEFF64_MAX) > 0)) {
         return d.d128_zero(sign, qExp);

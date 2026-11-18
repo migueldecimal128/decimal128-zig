@@ -23,11 +23,6 @@ pub const D48 = struct {
     qExpAndSignBit: i32,
 };
 
-inline fn packQExpSign(qExp: i64, sign: bool) i32 {
-    const q: i32 = @intCast(qExp);
-    return @bitCast((@as(u32, @bitCast(q)) << 1) | @as(u32, @intFromBool(sign)));
-}
-
 /// From an explicit sign, qExp, and a coefficient below 10^48 (held as a U192).
 pub inline fn d48_fromSignQExp_160(sign: bool, qExp: i64, coeff: U192) D48 {
     return d48_fromSignQExp_64x64x64(sign, qExp, coeff.dw0(), coeff.dw1(), coeff.dw2());
@@ -35,7 +30,7 @@ pub inline fn d48_fromSignQExp_160(sign: bool, qExp: i64, coeff: U192) D48 {
 
 /// From an explicit sign, qExp, and raw coefficient dwords (lo first).
 pub inline fn d48_fromSignQExp_64x64x64(sign: bool, qExp: i64, dw0: i64, dw1: i64, dw2: i64) D48 {
-    return D48{ .coeffDw0 = dw0, .coeffDw1 = dw1, .coeffDw2 = dw2, .qExpAndSignBit = packQExpSign(qExp, sign) };
+    return D48{ .coeffDw0 = dw0, .coeffDw1 = dw1, .coeffDw2 = dw2, .qExpAndSignBit = @intCast((qExp << 1) | @as(i64, @intFromBool(sign))) };
 }
 
 /// From a packed qExpAndSignBit field and a coefficient below 10^48.

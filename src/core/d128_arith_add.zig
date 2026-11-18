@@ -32,9 +32,6 @@ inline fn imin(a: i64, b: i64) i64 {
 inline fn imax(a: i64, b: i64) i64 {
     return if (a > b) a else b;
 }
-inline fn isTowardNeg(rounding: Round) bool {
-    return rounding.code == Round.ROUND_TOWARD_NEGATIVE.code;
-}
 
 // MARK: - Add
 
@@ -85,7 +82,7 @@ pub noinline fn d128_add_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctx
         verify(d.d128_signFlag(x) != d.d128_signFlag(y), "");
         const ds = addsub256.subAbs_d128swap_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
         if (arith.isZero_bool_128(ds.diffDw0, ds.diffDw1)) {
-            return d.d128_zero(isTowardNeg(rounding), d.d128_qExp(x));
+            return d.d128_zero(rounding.code == Round.ROUND_TOWARD_NEGATIVE.code, d.d128_qExp(x));
         }
         const resultQExpAndSignBit = d.d128_qExpAndSignBit(x) ^ @as(i64, if (ds.swap) 1 else 0);
         return D128.from_qexpsign_coeff(resultQExpAndSignBit, arith.fromLoHi_128_64x64(ds.diffDw0, ds.diffDw1));
@@ -95,7 +92,7 @@ pub noinline fn d128_add_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctx
     }
     if (d.d128_isZER(x)) {
         if (d.d128_isZER(y)) {
-            const resultSign = (d.d128_signFlag(x) and d.d128_signFlag(y)) or ((d.d128_signFlag(x) != d.d128_signFlag(y)) and isTowardNeg(rounding));
+            const resultSign = (d.d128_signFlag(x) and d.d128_signFlag(y)) or ((d.d128_signFlag(x) != d.d128_signFlag(y)) and (rounding.code == Round.ROUND_TOWARD_NEGATIVE.code));
             return d.d128_zero(resultSign, imin(d.d128_qExp(x), d.d128_qExp(y)));
         }
         return preferMinimumQExp_exact(y, d.d128_qExp(x));
@@ -124,7 +121,7 @@ pub noinline fn addFnzFnz_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull
         } else {
             const ds = addsub256.subAbs_d128swap_128x128(xCoeffAligned.dw0(), xCoeffAligned.dw1(), yCoeffAligned.dw0(), yCoeffAligned.dw1());
             if (arith.isZero_bool_128(ds.diffDw0, ds.diffDw1)) {
-                return d.d128_zero(isTowardNeg(rounding), qAligned);
+                return d.d128_zero(rounding.code == Round.ROUND_TOWARD_NEGATIVE.code, qAligned);
             }
             resultSign = d.d128_signFlag(x) != ds.swap;
             resultCoeff = arith.fromLoHi_128_64x64(ds.diffDw0, ds.diffDw1);
@@ -201,7 +198,7 @@ fn addFnzFnzUnalignedUnlikeSign_rnd_ctxnull(x: D128, y: D128, rounding: Round, c
     } else if (cmp < 0) {
         return sub.subMagUnalignedFnzFnz_rnd_ctxnull(d.d128_signFlag(y), y, x, rounding, ctxnull);
     } else {
-        return d.d128_zero(isTowardNeg(rounding), imin(d.d128_qExp(x), d.d128_qExp(y)));
+        return d.d128_zero(rounding.code == Round.ROUND_TOWARD_NEGATIVE.code, imin(d.d128_qExp(x), d.d128_qExp(y)));
     }
 }
 
