@@ -9,18 +9,18 @@
 //! bug in one of the ports.
 
 const std = @import("std");
-const Round = @import("../round.zig").Round;
-const d = @import("../d128.zig");
+const Round = @import("../core/round.zig").Round;
+const d = @import("../core/d128.zig");
 const D128 = d.D128;
-const d128_parse = @import("../d128_parse.zig").d128_parse;
-const printm = @import("../d128_print.zig");
-const expm = @import("../d128_exp.zig");
-const logm = @import("../d128_log.zig");
-const lp1m = @import("../d128_logp1_expm1.zig");
-const powm = @import("../d128_pow.zig");
-const pownm = @import("../d128_pown.zig");
-const rootnm = @import("../d128_rootn.zig");
-const compoundm = @import("../d128_compound.zig");
+const d128_parse = @import("../core/d128_parse.zig").d128_parse;
+const printm = @import("../core/d128_print.zig");
+const expm = @import("../core/d128_exp.zig");
+const logm = @import("../core/d128_log.zig");
+const lp1m = @import("../core/d128_logp1_expm1.zig");
+const powm = @import("../core/d128_pow.zig");
+const pownm = @import("../core/d128_pown.zig");
+const rootnm = @import("../core/d128_rootn.zig");
+const compoundm = @import("../core/d128_compound.zig");
 
 const NATIVE_DIR = "resources/rosetta/native";
 const MAX_FILE: usize = 32 * 1024 * 1024;
@@ -109,7 +109,7 @@ fn checkFile(a: std.mem.Allocator, io: std.Io, file: []const u8) FileResult {
     return r;
 }
 
-test "d48 gap lines: every recorded D48 answer matches" {
+test "everyRecordedD48AnswerMatches" {
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const a = arena.allocator();

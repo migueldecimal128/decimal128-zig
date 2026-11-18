@@ -6,7 +6,6 @@
 //! one into the other. (Normalized dividend limbs are named w0..w4 — `u0`..`u4`
 //! are Zig primitive integer type names.)
 
-const std = @import("std");
 const Quot128Rem128 = @import("quot128_rem128.zig").Quot128Rem128;
 const Quot256Rem128 = @import("quot256_rem128.zig").Quot256Rem128;
 const U128 = @import("u128.zig").U128;
@@ -169,28 +168,4 @@ pub fn div_256_128_q256r128_mg(x: U256, y: U128) Quot256Rem128 {
         remainderHi = remHi >> sh6(shift);
     }
     return Quot256Rem128.new(@bitCast(q0), @bitCast(q1), @bitCast(q2), @bitCast(qh), @bitCast(remainderLo), @bitCast(remainderHi));
-}
-
-const expectEqual = std.testing.expectEqual;
-
-test "q128 wrapper vs native division" {
-    // x > 2^128, y > 2^64, quotient <= 2^128 (x ~ 2^156, y ~ 2^80 → q ~ 2^76).
-    const x = U256.from_hi_lo(0x0000_0000_1234_5678, 0xFEDC_BA98_7654_3210_0F0F_0F0F_0F0F_0F0F);
-    const y = U128{ .v = (@as(u128, 0x0000_0000_0000_ABCD) << 64) | 0xEF01_2345_6789_ABCD };
-    const qr = div_256_128_q128r128_mg(x, y);
-    const q = (@as(u128, @as(u64, @bitCast(qr.quotDw1))) << 64) | @as(u128, @as(u64, @bitCast(qr.quotDw0)));
-    const r = (@as(u128, @as(u64, @bitCast(qr.remDw1))) << 64) | @as(u128, @as(u64, @bitCast(qr.remDw0)));
-    try expectEqual(@as(u128, @truncate(x.v / y.v)), q);
-    try expectEqual(@as(u128, @truncate(x.v % y.v)), r);
-}
-
-test "q256 full-quotient wrapper vs native division" {
-    // Larger quotient (> 128 bits): x near 2^250, y just over 2^64.
-    const x = U256{ .v = (@as(u256, 1) << 250) + 123456789 };
-    const y = U128{ .v = (@as(u128, 1) << 65) + 99 };
-    const qr = div_256_128_q256r128_mg(x, y);
-    const q = U256.new(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3).v;
-    const r = (@as(u128, @as(u64, @bitCast(qr.remDw1))) << 64) | @as(u128, @as(u64, @bitCast(qr.remDw0)));
-    try expectEqual(x.v / y.v, q);
-    try expectEqual(@as(u128, @truncate(x.v % y.v)), r);
 }

@@ -3,7 +3,6 @@
 //! `@mulWithOverflow` and trap where the result must fit. The C carry-column
 //! synthesis collapses to native ops here.
 
-const std = @import("std");
 const U256 = @import("u256.zig").U256;
 const impossible = @import("../verify.zig").impossible;
 
@@ -59,19 +58,4 @@ pub fn mul_256_256x256(
         impossible("mul_256_256x256 overflow");
     }
     return U256{ .v = r[0] };
-}
-
-const expectEqual = std.testing.expectEqual;
-
-test "128x128 widening product" {
-    const r = mul_256_128x128(-1, -1, -1, -1); // (2^128-1)^2
-    const expect = (@as(u256, (@as(u128, 0) -% 1)) *% @as(u256, (@as(u128, 0) -% 1)));
-    try expectEqual(expect, r.v);
-}
-
-test "256x64 and 128x64" {
-    const r = mul_256_256x64(3, 0, 0, 0, 7);
-    try expectEqual(U256.new(21, 0, 0, 0).v, r.v);
-    const s = mul_256_128x64(-1, 0, 2); // (2^64-1)*2
-    try expectEqual(@as(u256, (@as(u256, 1) << 65) - 2), s.v);
 }

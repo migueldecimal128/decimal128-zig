@@ -3,7 +3,6 @@
 //! widens (129-bit max) and cannot overflow. subAbs negates branch-free via the
 //! borrow mask (D2).
 
-const std = @import("std");
 const U256 = @import("u256.zig").U256;
 const Diff128Swap = @import("diff128_swap.zig").Diff128Swap;
 const Diff256Swap = @import("diff256_swap.zig").Diff256Swap;
@@ -108,27 +107,4 @@ pub fn subAbs_d256swap_256x256(
     yDw3: i64,
 ) Diff256Swap {
     return subAbs(p256(xDw0, xDw1, xDw2, xDw3), p256(yDw0, yDw1, yDw2, yDw3));
-}
-
-const expectEqual = std.testing.expectEqual;
-
-test "add 128+128 carries into dw2" {
-    const r = add_256_128x128(-1, -1, 1, 0); // (2^128-1) + 1 == 2^128
-    try expectEqual(U256.new(0, 0, 1, 0).v, r.v);
-}
-
-test "add/sub 256 round-trip" {
-    const a = add_256_256x64(-1, 0, 0, 0, 1); // 2^64-1 + 1
-    try expectEqual(U256.new(0, 1, 0, 0).v, a.v);
-    const s = sub_256_256x256(0, 1, 0, 0, 1, 0, 0, 0); // 2^64 - 1
-    try expectEqual(U256.new(-1, 0, 0, 0).v, s.v);
-}
-
-test "subAbs swaps and negates" {
-    const d = subAbs_d256swap_256x256(3, 0, 0, 0, 10, 0, 0, 0);
-    try expectEqual(true, d.swap);
-    try expectEqual(U256.new(7, 0, 0, 0).v, d.diff256().v);
-    const e = subAbs_d256swap_256x256(10, 0, 0, 0, 3, 0, 0, 0);
-    try expectEqual(false, e.swap);
-    try expectEqual(U256.new(7, 0, 0, 0).v, e.diff256().v);
 }

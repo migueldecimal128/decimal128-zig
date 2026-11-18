@@ -148,23 +148,3 @@ pub fn renderTailDigitsBeforeIndex(renderDigitCount: i64, value: i64, ascii: []u
         remainingDigitCount -= 1;
     }
 }
-
-const expectEqualStrings = std.testing.expectEqualStrings;
-
-test "u64ToASCII renders digits" {
-    var buf: [32]u8 = undefined;
-    u64ToASCII(10, 1234567890, &buf, 0);
-    try expectEqualStrings("1234567890", buf[0..10]);
-    u64ToASCII(3, 7, &buf, 0);
-    try expectEqualStrings("007", buf[0..3]); // zero-padded to digitPrintCount
-}
-
-test "u128ToASCII renders wide values" {
-    var buf: [48]u8 = undefined;
-    const big = U128{ .v = std.math.pow(u128, 10, 34) - 1 }; // 34 nines
-    u128ToASCII(34, big, &buf, 0);
-    try expectEqualStrings("9999999999999999999999999999999999", buf[0..34]);
-    const mixed = U128{ .v = 123456789012345678901234567890 }; // 30 digits
-    u128ToASCII(30, mixed, &buf, 0);
-    try expectEqualStrings("123456789012345678901234567890", buf[0..30]);
-}

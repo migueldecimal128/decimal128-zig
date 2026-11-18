@@ -157,35 +157,3 @@ pub inline fn signalSNanOperandFound_quiet(theNaN: D128) D128 {
     verify(d128mod.d128_isNAN(theNaN), "");
     return d128mod.d128_quieted(theNaN);
 }
-
-// MARK: - Tests
-
-const expect = std.testing.expect;
-
-test "context threads flags through a shared sink" {
-    var sink = Flags.new();
-    var ctx = Context.ieee754(&sink);
-    _ = ctxSignalInexact_ctxnull(&ctx, d128mod.D128_ZERO);
-    try expect(ctx.isSet(.INEXACT));
-    try expect(!ctx.isOverflow());
-    // A derived context shares the same sink.
-    var d = ctx.withRounding(Round.ROUND_TOWARD_ZERO);
-    _ = ctxSignalInexactOverflow_ctxnull(&d, d128mod.D128_ZERO);
-    try expect(ctx.isOverflow()); // visible through the original
-}
-
-test "ctxnull helpers tolerate a null context" {
-    const inf = ctxSignalDivByZero_ctxnull(null, true);
-    try expect(d128mod.d128_isINF(inf) and d128mod.d128_isNegative(inf));
-    const q = ctxSignalInvalidOperation_ctxnull(null, .OTHER, d128mod.D128_QNAN0);
-    try expect(d128mod.d128_isQNAN(q));
-}
-
-test "sNaN operand quiets and signals" {
-    var sink = Flags.new();
-    var ctx = Context.ieee754(&sink);
-    const snan = d128mod.d128_nan_64x64(false, true, 3, 0);
-    const r = ctxNanOperand1_ctxnull(&ctx, snan);
-    try expect(d128mod.d128_isQNAN(r));
-    try expect(ctx.isSet(.INVALID_OPERATION));
-}

@@ -71,37 +71,3 @@ pub inline fn fromLoHi_128_64x64(dw0: i64, dw1: i64) U128 {
 pub inline fn mul_128_64x64(x: i64, y: i64) U128 {
     return U128{ .v = @as(u128, @as(u64, @bitCast(x))) *% @as(u128, @as(u64, @bitCast(y))) };
 }
-
-const expectEqual = std.testing.expectEqual;
-
-test "add/sub/mul wrapping" {
-    const a = add_128_128x128(-1, -1, 1, 0); // (2^128-1) + 1 == 0
-    try expectEqual(@as(i64, 0), a.dw0());
-    try expectEqual(@as(i64, 0), a.dw1());
-    const m = mul_128_64x64(-1, -1); // (2^64-1)^2
-    try expectEqual(@as(i64, 1), m.dw0());
-    try expectEqual(@as(i64, @bitCast(@as(u64, 0xFFFF_FFFF_FFFF_FFFE))), m.dw1());
-}
-
-test "shifts cross the 64 boundary" {
-    const s = shl_128_128(1, 0, 64);
-    try expectEqual(@as(i64, 0), s.dw0());
-    try expectEqual(@as(i64, 1), s.dw1());
-    const r = shr_128_128(0, 1, 64);
-    try expectEqual(@as(i64, 1), r.dw0());
-    try expectEqual(@as(i64, 0), r.dw1());
-}
-
-test "cmp unsigned" {
-    try expectEqual(@as(i64, 1), cmp_int_128x128(0, -1, 0, 1)); // hi -1 > hi 1
-    try expectEqual(@as(i64, 0), cmp_int_128x128(5, 7, 5, 7));
-}
-
-test "subAbs swaps and negates" {
-    const d = addsub256.subAbs_d128swap_128x128(3, 0, 10, 0);
-    try expectEqual(true, d.swap);
-    try expectEqual(@as(i64, 7), d.diffDw0);
-    const e = addsub256.subAbs_d128swap_128x128(10, 0, 3, 0);
-    try expectEqual(false, e.swap);
-    try expectEqual(@as(i64, 7), e.diffDw0);
-}

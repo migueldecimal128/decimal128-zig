@@ -33,28 +33,3 @@ pub fn d48_divide(x: D48, y: D48) D48 {
     const qExp = d48mod.d48_qExp(x) - d48mod.d48_qExp(y) - numeratorScale;
     return d48fin.d48_finalize_320(zSign, qExp, qr.quot(), res);
 }
-
-const expect = std.testing.expect;
-const expectEqual = std.testing.expectEqual;
-
-fn f(sign: bool, qExp: i64, c: u192) D48 {
-    return d48mod.d48_fromSignQExp_160(sign, qExp, .{ .v = c });
-}
-fn coeffOf(x: D48) u192 {
-    return d48mod.d48_u160(x).v;
-}
-
-test "d48 divide pads exact quotients to 48 digits" {
-    // 6 / 3 = 2 → 2·10^47 at qExp -47.
-    const r = d48_divide(f(false, 0, 6), f(false, 0, 3));
-    try expectEqual(@as(u192, 2) * std.math.pow(u192, 10, 47), coeffOf(r));
-    try expectEqual(@as(i64, -47), d48mod.d48_qExp(r));
-    // 1 / 3 = 0.(48 threes).
-    const t = d48_divide(f(false, 0, 1), f(false, 0, 3));
-    try expectEqual((std.math.pow(u192, 10, 48) - 1) / 3, coeffOf(t));
-    try expectEqual(@as(i64, -48), d48mod.d48_qExp(t));
-    // 2 / 3 = 0.(47 sixes)7 (rounds up).
-    const s = d48_divide(f(false, 0, 2), f(true, 0, 3));
-    try expect(d48mod.d48_signFlag(s));
-    try expectEqual((std.math.pow(u192, 10, 48) - 1) / 3 * 2 + 1, coeffOf(s));
-}

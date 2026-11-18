@@ -4,14 +4,14 @@
 //! sqrt keeps.
 
 const std = @import("std");
-const U128 = @import("u128.zig").U128;
-const U256 = @import("u256.zig").U256;
-const divRem_q128r64_128x64 = @import("u128_divrem.zig").divRem_q128r64_128x64;
-const divRem_q128r64_192x64 = @import("u128_divrem.zig").divRem_q128r64_192x64;
-const div = @import("u256_div.zig");
-const residueFromRemainderDivisor_128 = @import("residue.zig").residueFromRemainderDivisor_128;
-const mulPow10_256_128 = @import("mul_pow10.zig").mulPow10_256_128;
-const pow10_128_dw0 = @import("primitive_tables.zig").pow10_128_dw0;
+const U128 = @import("../primitive/u128.zig").U128;
+const U256 = @import("../primitive/u256.zig").U256;
+const divRem_q128r64_128x64 = @import("../primitive/u128_divrem.zig").divRem_q128r64_128x64;
+const divRem_q128r64_192x64 = @import("../primitive/u128_divrem.zig").divRem_q128r64_192x64;
+const div = @import("../primitive/u256_div.zig");
+const residueFromRemainderDivisor_128 = @import("../primitive/residue.zig").residueFromRemainderDivisor_128;
+const mulPow10_256_128 = @import("../primitive/mul_pow10.zig").mulPow10_256_128;
+const pow10_128_dw0 = @import("../primitive/primitive_tables.zig").pow10_128_dw0;
 
 const Rng = struct {
     s: u64,

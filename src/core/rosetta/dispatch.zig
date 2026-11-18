@@ -843,7 +843,7 @@ const report = @import("report.zig");
 
 /// One runner (`core`) over one source: every file the shared data selects,
 /// reported and checked (report.zig). Native has no source total (R-4).
-fn runSource(source: []const u8) !void {
+pub fn runSource(source: []const u8) !void {
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -858,22 +858,18 @@ fn runSource(source: []const u8) !void {
         for (report.cases(a, io, "core", source, file)) |*case| runCase(a, case, &out);
         rep.file(file, out.passed, out.skipped, out.failed, &out.reasons, out.failures.items);
     }
-    if (is_native) rep.checkRows(files) else rep.finish();
+    if (!is_native) rep.finish();
     try rep.check();
 }
 
-test "rosetta core dectest" {
-    try runSource("dectest");
-}
-
-test "rosetta core fptest" {
-    try runSource("fptest");
-}
-
-test "rosetta core intel" {
-    try runSource("intel");
-}
-
-test "rosetta core native" {
-    try runSource("native");
+/// The native files this runner runs (native.index minus native.exclude) are
+/// exactly expected.tsv's native rows.
+pub fn nativeSelection() !void {
+    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var threaded: std.Io.Threaded = .init(a, .{});
+    var rep = report.Report.init(a, "core", "native");
+    rep.checkRows(native_corpus.selection(a, threaded.io(), shared.CORPUS_DIR, "core").run.items);
+    try rep.checkRowsOnly();
 }

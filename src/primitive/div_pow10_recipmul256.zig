@@ -9,7 +9,6 @@
 //! bit short of 2^k keeps the half-ulp bit as the product LSB. The C comba
 //! mul512_256x256 collapses to a native widening multiply here.
 
-const std = @import("std");
 const Quot128Residue = @import("quot128_residue.zig").Quot128Residue;
 const residue = @import("residue.zig");
 const U128 = @import("u128.zig").U128;
@@ -75,52 +74,4 @@ pub fn divPow10_q128res_256_recipmul(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64,
         return Quot128Residue.from_quot(U128{ .v = q }, res);
     }
     impossible("divPow10_q128res_256_recipmul: pow10 out of range");
-}
-
-const expectEqual = std.testing.expectEqual;
-
-// Build x = q0·10^pow10 + r0, feed it to the kernel, and confirm the quotient
-// (q0) and the residue classification against exact reference arithmetic.
-fn checkComposed(q0: u128, r0: u128, pow10: i64) !void {
-    const divisor: u512 = std.math.pow(u512, 10, @intCast(pow10));
-    std.debug.assert(@as(u512, r0) < divisor);
-    const x512: u512 = @as(u512, q0) * divisor + @as(u512, r0);
-    if ((x512 >> 256) != 0) {
-        return; // not a 256-bit dividend; skip
-    }
-    const x: u256 = @truncate(x512);
-    const r = divPow10_q128res_256_recipmul(
-        @bitCast(@as(u64, @truncate(x))),
-        @bitCast(@as(u64, @truncate(x >> 64))),
-        @bitCast(@as(u64, @truncate(x >> 128))),
-        @bitCast(@as(u64, @truncate(x >> 192))),
-        pow10,
-    );
-    const q = (@as(u128, @as(u64, @bitCast(r.quotDw1))) << 64) | @as(u128, @as(u64, @bitCast(r.quotDw0)));
-    try expectEqual(q0, q);
-    const expected: residue.Residue = if (r0 == 0)
-        residue.RESIDUE_EXACT
-    else if (2 * @as(u512, r0) < divisor)
-        residue.RESIDUE_LT_HALF
-    else if (2 * @as(u512, r0) == divisor)
-        residue.RESIDUE_HALF
-    else
-        residue.RESIDUE_GT_HALF;
-    try expectEqual(expected, r.residue);
-}
-
-test "recipmul256 quotient and residue vs reference" {
-    const big: u128 = (@as(u128, 1) << 120) + 1234567;
-    var p: i64 = 1;
-    while (p <= 77) : (p += 1) {
-        const divisor: u512 = std.math.pow(u512, 10, @intCast(p));
-        const half: u128 = @truncate(divisor >> 1); // may be 0 for p==0; p>=1 here
-        try checkComposed(big, 0, p); // exact
-        try checkComposed(big, 1, p); // just above zero
-        if (half > 0) {
-            try checkComposed(big, half, p); // near/at half
-            try checkComposed(big, half + 1, p);
-        }
-        try checkComposed(12345, @truncate(divisor - 1), p); // just below next
-    }
 }

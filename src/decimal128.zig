@@ -27,6 +27,65 @@ pub const AmortizationRow = financemod.AmortizationRow;
 // Grows one line per file as waves land.
 test {
     _ = @import("verify.zig");
+    // Tests, by the Swift reference's test files (src/tests/)
+    _ = @import("tests/tier0_test.zig");
+    _ = @import("tests/u128_arith_test.zig");
+    _ = @import("tests/residue_test.zig");
+    _ = @import("tests/primitive_tables_test.zig");
+    _ = @import("tests/u128_div10_test.zig");
+    _ = @import("tests/u128_div_rem_test.zig");
+    _ = @import("tests/u320_test.zig");
+    _ = @import("tests/div192_test.zig");
+    _ = @import("tests/barrett_div_rem_pow10_test.zig");
+    _ = @import("tests/u256_div_test.zig");
+    _ = @import("tests/u256_div_pow10_test.zig");
+    _ = @import("tests/u256_div_mg_test.zig");
+    _ = @import("tests/reciprocal_div_mg_test.zig");
+    _ = @import("tests/round_and_finalize128_test.zig");
+    _ = @import("tests/round_and_finalize256_test.zig");
+    _ = @import("tests/round_up_test.zig");
+    _ = @import("tests/bid128_round_trip_test.zig");
+    _ = @import("tests/dpd128_round_trip_test.zig");
+    _ = @import("tests/bid64_decode_test.zig");
+    _ = @import("tests/dpd64_decode_test.zig");
+    _ = @import("tests/bexp_min_max_test.zig");
+    _ = @import("tests/d128_sqrt_test.zig");
+    _ = @import("tests/fits_int64_test.zig");
+    _ = @import("tests/to_uint64_test.zig");
+    _ = @import("tests/non_finite_payload_test.zig");
+    _ = @import("tests/parse_residual_test.zig");
+    _ = @import("tests/finance_test.zig");
+    _ = @import("tests/golden_log_exp_test.zig");
+    _ = @import("tests/dpd64_telco_test.zig");
+    _ = @import("tests/d48_test.zig");
+    _ = @import("tests/d48_constants_test.zig");
+    _ = @import("tests/d48_bounds_test.zig");
+    _ = @import("tests/d48_gap_lines_test.zig");
+    _ = @import("tests/result_digest_test.zig");
+    _ = @import("tests/nan_paren_payload_test.zig");
+    _ = @import("tests/rosetta_coverage_test.zig");
+    _ = @import("tests/rosetta_runner_test.zig");
+    _ = @import("tests/wrapper_rosetta_test.zig");
+    _ = @import("tests/rosetta_native_test.zig");
+    _ = @import("tests/rosetta_parsers_test.zig");
+    _ = @import("tests/resource_load_test.zig");
+    _ = @import("tests/decimal128_wrapper_test.zig");
+    _ = @import("tests/finance_wrapper_test.zig");
+    _ = @import("tests/quiet_comparison_test.zig");
+    _ = @import("tests/compare_family_test.zig");
+    _ = @import("tests/quantize_rnd_test.zig");
+    _ = @import("tests/u256_add_sub_test.zig");
+    _ = @import("tests/u256_mul_test.zig");
+    _ = @import("tests/u256_shift_test.zig");
+    _ = @import("tests/u256_div_rem64_test.zig");
+    _ = @import("tests/calc_bit_len_digit_len_test.zig");
+    _ = @import("tests/mul_pow10_test.zig");
+    _ = @import("tests/u128_strip_trailing_zero_digits_test.zig");
+    _ = @import("tests/div_pow10_recip_mul128_test.zig");
+    _ = @import("tests/u256_parse_print_test.zig");
+    _ = @import("tests/trivial_test.zig");
+    _ = @import("tests/div_pow10_recip_mul192_test.zig");
+    _ = @import("tests/div_pow10_recip_mul256_test.zig");
     // Primitive wave 1
     _ = @import("primitive/tier0.zig");
     _ = @import("primitive/u128.zig");
@@ -83,19 +142,16 @@ test {
     _ = @import("core/finalize.zig");
     // Core wave E — U256Div/U256Sqrt
     _ = @import("primitive/u256_div.zig");
-    _ = @import("primitive/div192_test.zig");
     _ = @import("core/u256_sqrt.zig");
     // D48 — the transcendentals' 48-digit internal domain (D48ZigWorkOrder.md)
     _ = @import("primitive/u320.zig");
     _ = @import("primitive/u320_mul.zig");
     _ = @import("primitive/u320_pow10.zig");
     _ = @import("primitive/quot320.zig");
-    _ = @import("primitive/u320_test.zig");
     _ = @import("primitive/div_pow10_recipmul320.zig");
     _ = @import("primitive/u320_div_mg.zig");
     _ = @import("primitive/u320_isqrt.zig");
     _ = @import("core/d48_decide.zig");
-    _ = @import("core/d48_bounds_test.zig");
     _ = @import("core/d48.zig");
     _ = @import("core/d48_finalize.zig");
     _ = @import("core/d48_compare.zig");
@@ -105,9 +161,6 @@ test {
     _ = @import("core/d48_sqrt.zig");
     _ = @import("core/d48_fma.zig");
     _ = @import("core/d48_round_to_integral.zig");
-    _ = @import("core/d48_vectors_test.zig");
-    _ = @import("core/d48_n_edges_test.zig");
-    _ = @import("core/result_digest_test.zig");
     _ = @import("core/d48_exp_constants.zig");
     _ = @import("core/d48_log_constants.zig");
     // Core wave F — D128 arithmetic + IEEE compare
@@ -147,8 +200,6 @@ test {
     // Rosetta core conformance gate
     _ = @import("core/rosetta/dispatch.zig");
     _ = @import("core/rosetta/native_corpus.zig");
-    _ = @import("core/rosetta/coverage_test.zig");
-    _ = @import("core/rosetta/d48_gap_lines_test.zig");
     // Core BasicFinance (compositions of the core ops — Finance.md)
     _ = @import("core/basic_finance.zig");
     // Public wrapper (D-Z4) + WrapperRosetta conformance gate + Finance namespace

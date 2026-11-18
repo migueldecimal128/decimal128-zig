@@ -121,6 +121,14 @@ pub fn dpd128ParseDecTestHex(s: []const u8) ?U128 {
     return fromLoHi(lo, hi);
 }
 
+/// IBM dectest decimal64 DPD hex: `#` + 16 hex digits; null on malformed input.
+pub fn dpd64ParseDecTestHex(s: []const u8) ?u64 {
+    if (s.len != 17) return null;
+    if (s[0] != '#') return null;
+    const bits = parseHex16(s, 1) orelse return null;
+    return @bitCast(bits);
+}
+
 inline fn fromLoHi(lo: i64, hi: i64) U128 {
     return U128{ .v = (@as(u128, @as(u64, @bitCast(hi))) << 64) | @as(u128, @as(u64, @bitCast(lo))) };
 }

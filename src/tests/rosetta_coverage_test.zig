@@ -6,28 +6,27 @@
 //! directories) is checked once, in resources/rosetta/check_rosetta.py, run by
 //! the resources CI. This port checks the part only it can:
 //!
-//!   - the shared data loads, and every include value has a CANONICAL entry;
-//!   - every dispatch token CANONICAL names has an arm (an arity), standing in
+//!   - the shared data loads, every include value has a CANONICAL entry, and
+//!     every dispatch token CANONICAL names has an arm (an arity), standing in
 //!     for Swift's compiler check, since Zig dispatches on strings;
 //!   - the scope rules this port's dectest parser applies itself agree with the
 //!     data.
 
 const std = @import("std");
-const shared = @import("shared.zig");
-const parsers = @import("parsers.zig");
-const dispatch = @import("dispatch.zig");
-const Case = @import("case.zig").Case;
+const shared = @import("../core/rosetta/shared.zig");
+const parsers = @import("../core/rosetta/parsers.zig");
+const dispatch = @import("../core/rosetta/dispatch.zig");
+const Case = @import("../core/rosetta/case.zig").Case;
 
-test "rosetta shared data loads" {
+test "sharedDataLoads" {
     for (shared.errors()) |e| std.debug.print("shared Rosetta data: {s}\n", .{e});
     try std.testing.expect(shared.errors().len == 0);
     for (shared.MAPPED_SOURCES) |src| {
         try std.testing.expect(shared.files(src).len > 0);
         try std.testing.expect(shared.map(src).?.include.count() > 0);
     }
-}
-
-test "rosetta include targets have arity" {
+    // Every include target has a dispatch arm with an arity, so an included
+    // operator can't reach the runner unrunnable.
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const tokens = shared.includedTokens(arena.allocator());
@@ -42,7 +41,7 @@ test "rosetta include targets have arity" {
     try std.testing.expect(missing == 0);
 }
 
-test "rosetta dectest scope matches parser" {
+test "dectestScopeMatchesParser" {
     // The parser runs exactly the GDAS rounding modes dectest.map lists.
     const gdas = [_][]const u8{ "ceiling", "down", "floor", "half_down", "half_even", "half_up", "up", "05up" };
     const listed = shared.scope("dectest", "rounding") orelse return error.NoRoundingScope;

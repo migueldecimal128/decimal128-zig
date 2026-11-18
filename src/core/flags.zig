@@ -68,26 +68,3 @@ pub const Flags = struct {
         return n;
     }
 };
-
-test "flags set / clear / query" {
-    var f = Flags.new();
-    try std.testing.expect(!f.isSet(.INEXACT));
-    f.set(.INEXACT);
-    f.set(.UNDERFLOW);
-    try std.testing.expect(f.isSet(.INEXACT));
-    try std.testing.expectEqual(@as(i64, 0b11000), f.raw());
-    f.clear(.INEXACT);
-    try std.testing.expect(!f.isSet(.INEXACT));
-    f.clearAll();
-    try std.testing.expectEqual(@as(i64, 0), f.raw());
-}
-
-test "exception letters in xuozi order" {
-    var f = Flags.new();
-    f.set(.INVALID_OPERATION);
-    f.set(.INEXACT);
-    f.set(.OVERFLOW);
-    var buf: [8]u8 = undefined;
-    const n = f.exceptionLetters(&buf);
-    try std.testing.expectEqualStrings("xoi", buf[0..n]);
-}

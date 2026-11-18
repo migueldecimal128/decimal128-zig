@@ -18,9 +18,30 @@ pub fn build(b: *std.Build) void {
     });
     mod.addOptions("build_options", build_options);
 
-    // Test binary over the same root; internal files are pulled in by the
-    // `test { _ = @import(...) }` reference list in decimal128.zig (D-Z10).
-    const tests = b.addTest(.{ .root_module = mod });
+    // Trap probe: runs one kernel call per launch, for the tests that require
+    // a call to abort (a panic ends the process, so it is observed from
+    // outside). Built only for the test step.
+    const probe_mod = b.createModule(.{
+        .root_source_file = b.path("src/trap_probe.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    probe_mod.addOptions("build_options", build_options);
+    const probe_exe = b.addExecutable(.{ .name = "trap_probe", .root_module = probe_mod });
+
+    // Test binary over the same root, with the probe's path in its options;
+    // internal files are pulled in by the `test { _ = @import(...) }`
+    // reference list in decimal128.zig (D-Z10).
+    const test_options = b.addOptions();
+    test_options.addOption(bool, "verify", verify_enabled);
+    test_options.addOptionPath("trap_probe", probe_exe.getEmittedBin());
+    const test_mod = b.createModule(.{
+        .root_source_file = b.path("src/decimal128.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    test_mod.addOptions("build_options", test_options);
+    const tests = b.addTest(.{ .root_module = test_mod });
     const run_tests = b.addRunArtifact(tests);
     const test_step = b.step("test", "Run all in-file tests + Rosetta");
     test_step.dependOn(&run_tests.step);

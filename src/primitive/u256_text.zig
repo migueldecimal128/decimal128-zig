@@ -94,27 +94,3 @@ pub fn u256_to_decimal(x: U256, out: []u8) []const u8 {
     }
     return out[0..w];
 }
-
-const expectEqualStrings = std.testing.expectEqualStrings;
-const expectEqual = std.testing.expectEqual;
-
-test "parse then print round-trips" {
-    var buf: [96]u8 = undefined;
-    const cases = [_][]const u8{
-        "0",
-        "1",
-        "1234567890",
-        "10000000000000000000", // 10^19
-        "12345678901234567890123456789012345678901234567890", // 50 digits
-        "99999999999999999999999999999999999999999999999999999999999999999999999999999", // 77 nines (max)
-    };
-    for (cases) |c| {
-        const v = u256_from_decimal(c);
-        try expectEqualStrings(c, u256_to_decimal(v, &buf));
-    }
-}
-
-test "parse ignores underscores and leading zeros" {
-    const v = u256_from_decimal("00_123_456");
-    try expectEqual(@as(u256, 123456), v.v);
-}

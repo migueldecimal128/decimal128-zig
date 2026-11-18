@@ -46,18 +46,3 @@ fn stripTrailingZerosImpl(x: D128, maxToStrip: i64, ctxnull: ?*Context) D128 {
     }
     return d.decimalFNZ_64x64(d.d128_signFlag(x), xQ + ss.stripCount, ss.strippedDw0, ss.strippedDw1);
 }
-
-const expect = std.testing.expect;
-
-test "strip trailing zeros raises exponent" {
-    // 12300 with maxToStrip large → 123 at qExp +2.
-    const x = d.decimalFNZ_64x64(false, 0, 12300, 0);
-    const r = d128_stripTrailingZeros(x, 10);
-    try expect(d.d128_u128(r).v == 123 and d.d128_qExp(r) == 2);
-    // No trailing zeros: unchanged.
-    const y = d.decimalFNZ_64x64(false, 0, 45, 0);
-    try expect(d.d128_bitwiseEQ(d128_stripTrailingZeros(y, 5), y));
-    // maxToStrip caps the count.
-    const z = d128_stripTrailingZeros(d.decimalFNZ_64x64(false, 0, 12000, 0), 1);
-    try expect(d.d128_u128(z).v == 1200 and d.d128_qExp(z) == 1);
-}

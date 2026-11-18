@@ -29,19 +29,3 @@ pub fn d48_cmpMag(x: D48, y: D48) i64 {
     }
     return u320m.cmp_int_320x320(d48mod.d48_u320(x), mulm.mulPow10_320(d48mod.d48_u320(y), -qDelta));
 }
-
-const expectEqual = std.testing.expectEqual;
-
-fn f(sign: bool, qExp: i64, c: u192) D48 {
-    return d48mod.d48_fromSignQExp_160(sign, qExp, .{ .v = c });
-}
-
-test "d48_cmpMag aligns exponents" {
-    try expectEqual(@as(i64, 1), d48_cmpMag(f(false, 2, 5), f(false, 0, 5)));
-    try expectEqual(@as(i64, 0), d48_cmpMag(f(false, 0, 12), f(false, -1, 120)));
-    try expectEqual(@as(i64, -1), d48_cmpMag(f(true, 0, 3), f(false, 0, 9)));
-    // A huge exponent gap must not overflow the alignment.
-    try expectEqual(@as(i64, 1), d48_cmpMag(f(false, 100000, 1), f(false, -100000, 7)));
-    try expectEqual(@as(i64, -1), d48_cmpMag(d48mod.D48_ZERO, f(false, -100000, 7)));
-    try expectEqual(@as(i64, 0), d48_cmpMag(d48mod.D48_ZERO, d48mod.D48_ZERO));
-}

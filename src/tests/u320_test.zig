@@ -6,16 +6,16 @@
 //! and mul_320_320x64.
 
 const std = @import("std");
-const residue = @import("residue.zig");
+const residue = @import("../primitive/residue.zig");
 const Residue = residue.Residue;
-const u320m = @import("u320.zig");
+const u320m = @import("../primitive/u320.zig");
 const U192 = u320m.U192;
 const U320 = u320m.U320;
-const mulm = @import("u320_mul.zig");
-const pow10m = @import("u320_pow10.zig");
-const recip = @import("div_pow10_recipmul320.zig");
-const divmg = @import("u320_div_mg.zig");
-const isqrtm = @import("u320_isqrt.zig");
+const mulm = @import("../primitive/u320_mul.zig");
+const pow10m = @import("../primitive/u320_pow10.zig");
+const recip = @import("../primitive/div_pow10_recipmul320.zig");
+const divmg = @import("../primitive/u320_div_mg.zig");
+const isqrtm = @import("../primitive/u320_isqrt.zig");
 
 const BI = u1024;
 const ONE: BI = 1;
@@ -112,7 +112,7 @@ const TWO320: BI = ONE << 320;
 
 // MARK: arithmetic
 
-test "U320 add, sub, shifts, compare" {
+test "addSubShiftsCompare" {
     var c = Checks{};
     var rng = SplitMix.init(1);
     for (0..5000) |_| {
@@ -135,7 +135,7 @@ test "U320 add, sub, shifts, compare" {
     try c.done("addSubShiftsCompare");
 }
 
-test "U320 multiplies" {
+test "multiplies" {
     var c = Checks{};
     var rng = SplitMix.init(2);
     const all1 = pow2(160) - 1;
@@ -167,11 +167,12 @@ test "U320 multiplies" {
         c.expect((bi(r.hi) << 320) + bi(r.lo) == p.a * p.b);
     }
     try c.done("multiplies");
+    try mul320x64();
 }
 
 // MARK: powers of ten (Z-3), every k
 
-test "mulPow10_320 every k and width class" {
+test "mulPow10EveryKAndWidthClass" {
     var c = Checks{};
     var rng = SplitMix.init(3);
     var k: i64 = 0;
@@ -204,7 +205,7 @@ test "mulPow10_320 every k and width class" {
     try c.done("mulPow10EveryKAndWidthClass");
 }
 
-test "digitLen_320 and cmp_int_320_pow10 every k" {
+test "digitLenAndComparesEveryK" {
     var c = Checks{};
     var rng = SplitMix.init(4);
     c.expect(pow10m.digitLen_320(U320.zero()) == 0);
@@ -232,7 +233,7 @@ test "digitLen_320 and cmp_int_320_pow10 every k" {
     try c.done("digitLenAndComparesEveryK");
 }
 
-test "residues against 10^p and a divisor" {
+test "residuesAgainstPow10AndDivisor" {
     var c = Checks{};
     var rng = SplitMix.init(5);
     var p: i64 = 0;
@@ -277,7 +278,7 @@ fn checkDivPow10(c: *Checks, x: BI, k: i64) void {
     c.expect(g.residue == expectedResidue(x % d, d));
 }
 
-test "recipmul divPow10-320 boundary and random, every k" {
+test "recipmulBoundaryAndRandomEveryK" {
     var c = Checks{};
     var rng = SplitMix.init(6);
     const xHi = POW10_96 - 1;
@@ -307,9 +308,30 @@ test "recipmul divPow10-320 boundary and random, every k" {
         }
     }
     try c.done("recipmulBoundaryAndRandomEveryK");
+    try fixedKEntriesEqualGeneralKernel();
 }
 
-test "divPow10 wrappers" {
+// A remainder of 2^j, j < k - 1, lies wholly in the bits the kernel strips, so
+// only the sticky bit distinguishes it from an exact quotient.
+test "recipmulStrippedBitsSticky" {
+    var c = Checks{};
+    var k: i64 = 2;
+    while (k <= 96) : (k += 1) {
+        const d = ten(k);
+        for ([_]BI{ 0, 1, 7, 12345 }) |cf| {
+            const base = cf * d;
+            var j: i64 = 0;
+            while (j < k - 1) : (j += 1) {
+                const x = base + pow2(j);
+                if (x >= POW10_96) continue;
+                checkDivPow10(&c, x, k);
+            }
+        }
+    }
+    try c.done("recipmulStrippedBitsSticky");
+}
+
+test "divPow10Wrappers" {
     var c = Checks{};
     const x = toU320(ten(96) - 1);
     c.expect(recip.divPow10_q320res(x, 0).quot().v == x.v);
@@ -330,7 +352,7 @@ fn checkDiv(c: *Checks, x: BI, y: BI) void {
     c.expect(bi192(g.rem()) == x % y);
 }
 
-test "divRem_320_160_mg random" {
+test "divRem320_160Random" {
     var c = Checks{};
     var rng = SplitMix.init(160);
     const ones = [_]u64{ 0, 1, std.math.maxInt(u64), std.math.maxInt(u64) - 1, 1 << 63 };
@@ -363,7 +385,7 @@ test "divRem_320_160_mg random" {
 // The add-back and the n2:n1 == d1:d0 paths need a three-limb divisor (129-160
 // bits) and numerators random inputs reach with probability ~2^-63, so build
 // them in normalized space: yn has its top bit set and `shift` zero low bits.
-test "divRem_320_160_mg add-back and all-ones limb" {
+test "divRem320_160AddBackAndAllOnesLimb" {
     var c = Checks{};
     var rng = SplitMix.init(3);
     const two64 = pow2(64);
@@ -412,7 +434,7 @@ fn checkSqrt(c: *Checks, r: BI) void {
     c.expect((s + 1) * (s + 1) > r);
 }
 
-test "isqrt_320" {
+test "isqrt320" {
     var c = Checks{};
     var rng = SplitMix.init(96);
     for (0..5000) |i| {
@@ -429,9 +451,10 @@ test "isqrt_320" {
     try c.done("isqrt320");
 }
 
-// MARK: - Zig extras (as Rust): fixed-k entries, mul_320_320x64
+// MARK: - Zig-only kernels, checked inside the matching Swift tests
 
-test "fixed-k recipmul entries equal the general kernel" {
+/// The fixed-k recipmul entries (k = 1, 47, 48) equal the general kernel.
+fn fixedKEntriesEqualGeneralKernel() !void {
     var c = Checks{};
     var rng = SplitMix.init(48);
     const xHi = POW10_96 - 1;
@@ -459,7 +482,8 @@ test "fixed-k recipmul entries equal the general kernel" {
     try c.done("fixedK");
 }
 
-test "mul_320_320x64" {
+/// mul_320_320x64 against the oracle.
+fn mul320x64() !void {
     var c = Checks{};
     var rng = SplitMix.init(64);
     for (0..5000) |_| {

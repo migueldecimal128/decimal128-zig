@@ -27,15 +27,3 @@ pub const U128 = struct {
         return U128{ .v = c };
     }
 };
-
-test "dw accessors split native u128" {
-    const x = U128{ .v = (@as(u128, 0xDEAD_BEEF_CAFE_1234) << 64) | 0x0011_2233_4455_6677 };
-    try std.testing.expectEqual(@as(i64, 0x0011_2233_4455_6677), x.dw0());
-    try std.testing.expectEqual(@as(i64, @bitCast(@as(u64, 0xDEAD_BEEF_CAFE_1234))), x.dw1());
-}
-
-test "from decimal string" {
-    const x = U128.from("340282366920938463463374607431768211455"); // 2^128 - 1
-    try std.testing.expectEqual(@as(i64, -1), x.dw0());
-    try std.testing.expectEqual(@as(i64, -1), x.dw1());
-}

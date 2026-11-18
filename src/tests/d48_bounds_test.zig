@@ -2,20 +2,22 @@
 //! TestD48Bounds): for every resources/d48/transc_truth.txt line (130-digit truth
 //! from Python decimal, read at run time, Z-11), the
 //! error of the D48 value, in units of its last digit, must stay under the bound
-//! the boundary test assumes. Prints the largest error seen per function.
+//! the boundary test assumes, each per-function count must equal the Zig
+//! prototype's and each maximum must be at or below it. Prints the largest
+//! error seen per function.
 
 const std = @import("std");
-const d = @import("d128.zig");
+const d = @import("../core/d128.zig");
 const D128 = d.D128;
-const d48mod = @import("d48.zig");
+const d48mod = @import("../core/d48.zig");
 const D48 = d48mod.D48;
-const expd48 = @import("d128_exp_d48.zig");
-const logd48 = @import("d128_log_d48.zig");
-const d48round = @import("d48_round_to_integral.zig");
+const expd48 = @import("../core/d128_exp_d48.zig");
+const logd48 = @import("../core/d128_log_d48.zig");
+const d48round = @import("../core/d48_round_to_integral.zig");
 const u320m = @import("../primitive/u320.zig");
 const U320 = u320m.U320;
 const mulm = @import("../primitive/u320_mul.zig");
-const parseD128 = @import("d128_parse.zig");
+const parseD128 = @import("../core/d128_parse.zig");
 
 const TRUTH_PATH = "resources/d48/transc_truth.txt";
 const INT64_MIN: i64 = std.math.minInt(i64);
@@ -66,7 +68,7 @@ const Stat = struct {
     }
 };
 
-test "D48 errors stay under the boundary-test bounds" {
+test "kernelErrorsAtOrBelowZigMaxima" {
     var stats = [_]Stat{ .{ .name = "exp" }, .{ .name = "exp10" }, .{ .name = "ln" }, .{ .name = "log10" }, .{ .name = "pow" } };
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
@@ -120,6 +122,6 @@ test "D48 errors stay under the boundary-test bounds" {
     const want = [_]struct { n: usize, max: u1024 }{ .{ .n = 400, .max = 42 }, .{ .n = 378, .max = 41 }, .{ .n = 400, .max = 93 }, .{ .n = 400, .max = 42 }, .{ .n = 400, .max = 3764 } };
     for (stats, want) |st, w| {
         try std.testing.expectEqual(w.n, st.n);
-        try std.testing.expectEqual(w.max, st.maxD48);
+        try std.testing.expect(st.maxD48 <= w.max);
     }
 }

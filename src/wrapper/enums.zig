@@ -111,18 +111,3 @@ pub const DecimalClass = enum(i64) {
         return @intFromEnum(self);
     }
 };
-
-test "flag set algebra" {
-    const f = DecimalFlags.inexact.unionWith(DecimalFlags.overflow);
-    try std.testing.expect(f.contains(DecimalFlags.inexact));
-    try std.testing.expect(f.contains(DecimalFlags.overflow));
-    try std.testing.expect(!f.contains(DecimalFlags.underflow));
-    try std.testing.expect(f.subtracting(DecimalFlags.overflow).eql(DecimalFlags.inexact));
-}
-
-test "comparison from code" {
-    try std.testing.expect(DecimalComparison.fromCode(c754.CMP754_LT) == .ascending);
-    try std.testing.expect(DecimalComparison.fromCode(c754.CMP754_EQ) == .equal);
-    try std.testing.expect(DecimalComparison.fromCode(c754.CMP754_GT) == .descending);
-    try std.testing.expect(DecimalComparison.fromCode(c754.CMP754_UNORDERED) == .unordered);
-}

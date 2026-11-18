@@ -142,7 +142,7 @@ fn eqNames(got: []const []const u8, want: []const []const u8) bool {
     return true;
 }
 
-test "native corpus: no exclusions runs the index in order" {
+test "noExclusionsRunsTheIndexInOrder" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     var f: Failure = undefined;
@@ -151,7 +151,7 @@ test "native corpus: no exclusions runs the index in order" {
     try expectEqual(@as(usize, 0), sel.excluded.items.len);
 }
 
-test "native corpus: a port-wide exclusion applies to every runner" {
+test "portWideExclusionAppliesToEveryRunner" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     var f: Failure = undefined;
@@ -162,7 +162,7 @@ test "native corpus: a port-wide exclusion applies to every runner" {
     }
 }
 
-test "native corpus: a runner exclusion applies to that runner only" {
+test "runnerExclusionAppliesToThatRunnerOnly" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     var f: Failure = undefined;
@@ -171,7 +171,7 @@ test "native corpus: a runner exclusion applies to that runner only" {
     try expect(eqNames(names(try select(arena.allocator(), INDEX, ex, "zig", "core", &f)), &.{ "add.txt", "pow.txt", "pown.txt" }));
 }
 
-test "native corpus: other ports' lines are ignored" {
+test "otherPortsLinesAreIgnored" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     var f: Failure = undefined;
@@ -179,7 +179,7 @@ test "native corpus: other ports' lines are ignored" {
     try expect(eqNames(names(try select(arena.allocator(), INDEX, ex, "zig", "core", &f)), &.{ "add.txt", "pow.txt", "pown.txt" }));
 }
 
-test "native corpus: a stale exclusion fails" {
+test "staleExclusionFails" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     var f: Failure = undefined;
@@ -189,11 +189,24 @@ test "native corpus: a stale exclusion fails" {
     try expect(std.mem.eql(u8, f.file, "gone.txt"));
 }
 
-test "native corpus: an exclusion without a reason fails" {
+test "exclusionWithoutReasonFails" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     var f: Failure = undefined;
     try std.testing.expectError(error.NativeCorpus, select(arena.allocator(), INDEX, "zig:core pow.txt\n", "zig", "core", &f));
     try expectEqual(FailureKind.missing_reason, f.kind);
     try expectEqual(@as(usize, 1), f.line);
+}
+
+test "realIndexLoadsAndEveryFileExists" {
+    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var threaded: std.Io.Threaded = .init(a, .{});
+    const sel = selection(a, threaded.io(), "resources/rosetta", "core");
+    var found = false;
+    for (sel.run.items) |f| {
+        if (std.mem.eql(u8, f, "transcendental_pown.txt")) found = true;
+    }
+    try std.testing.expect(found);
 }

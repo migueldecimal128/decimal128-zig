@@ -351,32 +351,3 @@ pub fn d128_from_dpd64(dpd64: i64) D128 {
 
 const parse = @import("d128_parse.zig");
 const bidmod = @import("d128_codec_bid.zig");
-const expect = std.testing.expect;
-
-test "declet codec round-trips 0..999" {
-    var n: i64 = 0;
-    while (n <= 999) : (n += 1) {
-        try expect(dpdDecodeDeclet(dpdEncodeDeclet(n)) == n);
-    }
-}
-
-test "dpd128 encode/decode round-trips" {
-    const cases = [_][]const u8{ "0", "123", "-45.6", "1.5E+100", "9.999999999999999999999999999999999E+6144", "1234567890123456789012345678901234", "Infinity", "-Infinity", "NaN", "sNaN" };
-    for (cases) |c| {
-        const x = parse.d128_parseOrNaN(c);
-        const y = d128_from_dpd128(d128_to_dpd128(x));
-        try expect(d.d128_bitwiseEQ(x, y) or (d.d128_isNAN(x) and d.d128_isNAN(y)));
-    }
-}
-
-test "dpd and bid agree on the decoded value" {
-    const x = parse.d128_parseOrNaN("-987.654");
-    const viaDpd = d128_from_dpd128(d128_to_dpd128(x));
-    const viaBid = bidmod.d128_from_bid128(bidmod.d128_to_bid128(x));
-    try expect(d.d128_bitwiseEQ(viaDpd, viaBid) and d.d128_bitwiseEQ(viaDpd, x));
-}
-
-test "dpd64 decode of zero" {
-    const zero = d128_from_dpd64(0);
-    try expect(d.d128_isZER(zero) and !d.d128_isNegative(zero) and d.d128_qExp(zero) == -398);
-}

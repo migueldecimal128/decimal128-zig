@@ -136,6 +136,14 @@ pub const Report = struct {
         if (rows.len == 0) self.mismatch("expected.tsv has no {s} {s} {s} rows", .{ shared.PORT, self.runner, self.source });
     }
 
+    /// The selection verdict: no file/row mismatches (no cases need have run).
+    pub fn checkRowsOnly(self: *const Report) !void {
+        for (self.mismatches.items) |m| {
+            std.debug.print("ROSETTA-MISMATCH {s} {s} {s} {s}\n", .{ shared.PORT, self.runner, self.source, m });
+        }
+        if (self.mismatches.items.len != 0) return error.RosettaExpectedMismatch;
+    }
+
     /// The test-side verdict: cases ran, no failures, no count mismatches.
     pub fn check(self: *const Report) !void {
         for (self.mismatches.items) |m| {

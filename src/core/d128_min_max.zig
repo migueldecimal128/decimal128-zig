@@ -144,12 +144,3 @@ fn compareNumericMagnitude(x: D128, y: D128) i64 {
     const yZer: i64 = if (d.d128_isZER(y)) 1 else 0;
     return (xInf - yInf) | (yZer - xZer);
 }
-
-// MARK: - Tests
-
-const expect = std.testing.expect;
-
-// minimum / maximum / minimumMagnitude / maximumMagnitude, the Number variants'
-// NaN-skipping, the sNaN → Invalid flag, and the cohort tie-break by total order
-// are all reconciled by the shared Rosetta corpus (dectest dqMin / dqMax /
-// dqMinMag / dqMaxMag + native minmax). No standalone tuples here.

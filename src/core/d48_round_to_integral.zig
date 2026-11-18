@@ -96,34 +96,3 @@ pub fn d48_toLongOrMin(x: D48) i64 {
     }
     return @intCast(m);
 }
-
-const expect = std.testing.expect;
-const expectEqual = std.testing.expectEqual;
-
-fn f(sign: bool, qExp: i64, c: u192) D48 {
-    return d48mod.d48_fromSignQExp_160(sign, qExp, .{ .v = c });
-}
-fn coeffOf(x: D48) u192 {
-    return d48mod.d48_u160(x).v;
-}
-
-test "d48 round to integral" {
-    try expectEqual(@as(u192, 3), coeffOf(d48_roundToIntegralTiesToAway(f(false, -1, 25))));
-    const neg = d48_roundToIntegralTiesToAway(f(true, -1, 25));
-    try expect(d48mod.d48_signFlag(neg) and coeffOf(neg) == 3);
-    try expectEqual(@as(u192, 2), coeffOf(d48_roundToIntegralTowardNegative(f(false, -1, 27))));
-    const fl = d48_roundToIntegralTowardNegative(f(true, -1, 21));
-    try expect(d48mod.d48_signFlag(fl) and coeffOf(fl) == 3);
-    // A tiny value far below 1: drops more digits than it has.
-    try expectEqual(@as(u192, 0), coeffOf(d48_roundToIntegralTiesToAway(f(false, -200, 7))));
-    try expectEqual(@as(u192, 1), coeffOf(d48_roundToIntegralTowardNegative(f(true, -200, 7))));
-}
-
-test "d48 to long" {
-    try expectEqual(@as(i64, 0), d48_toLongOrMin(d48mod.D48_ZERO));
-    try expectEqual(@as(i64, 500), d48_toLongOrMin(f(false, 2, 5)));
-    try expectEqual(@as(i64, -42), d48_toLongOrMin(f(true, 0, 42)));
-    try expectEqual(INT64_MIN, d48_toLongOrMin(f(false, -1, 25)));
-    try expectEqual(@as(i64, 1), d48_toLongOrMin(f(false, -2, 100)));
-    try expectEqual(@as(i64, std.math.minInt(i64)), d48_toLongOrMin(f(true, 0, @as(u192, 1) << 63)));
-}

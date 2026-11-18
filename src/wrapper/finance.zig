@@ -128,38 +128,3 @@ fn cores(a: std.mem.Allocator, cashFlows: []const Decimal128) []D128 {
     for (cashFlows, 0..) |c, i| out[i] = c.core;
     return out;
 }
-
-// MARK: - Tests (public-API tolerance checks, Finance.md §8)
-
-const expect = std.testing.expect;
-
-fn parse(s: []const u8) Decimal128 {
-    return Decimal128.parseOrNaN(s);
-}
-fn close(a: Decimal128, b: Decimal128, tol: Decimal128) bool {
-    return a.subtract(b).magnitude().isLess(tol);
-}
-
-test "public finance forwards to the engine" {
-    // simple interest 1000 × 0.05 × 3 = 150.
-    try expect(Finance.simpleInterest(parse("1000"), parse("0.05"), parse("3")).isEqual(parse("150.00")));
-    // effective annual rate on 12% nominal, monthly ≈ 0.12682503.
-    try expect(close(Finance.effectiveAnnualRate(parse("0.12"), 12), parse("0.12682503"), parse("0.00001")));
-}
-
-test "public irr / npv round-trip" {
-    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
-    defer arena.deinit();
-    const a = arena.allocator();
-    const flows = [_]Decimal128{ parse("-1000"), parse("500"), parse("400"), parse("300"), parse("200") };
-    const r = Finance.irrDefault(a, &flows) orelse return error.IrrDidNotConverge;
-    try expect(close(Finance.npv(a, r, &flows), Decimal128.zero, parse("1e-6")));
-}
-
-test "public amortization schedule closes to zero" {
-    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
-    defer arena.deinit();
-    const rows = Finance.amortizationSchedule(arena.allocator(), parse("200000"), parse("0.005"), 360);
-    try expect(rows.len == 360);
-    try expect(rows[359].balance.isZero());
-}

@@ -460,7 +460,9 @@ fn nativeOperation(name: []const u8) ?[]const u8 {
     inline for (map) |pair| {
         if (std.mem.eql(u8, name, pair[0])) return pair[1];
     }
-    return null;
+    // Any other canonical op name (the include values) dispatches by its
+    // CANONICAL token, as Swift's CanonicalOp covers every name.
+    return shared.tokenForCanonical(name);
 }
 
 fn nativeRounding(name: []const u8) Round {

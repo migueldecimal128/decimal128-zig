@@ -61,29 +61,3 @@ fn expDispatch(x: D128, isExp10: bool, rounding: Round, ctxnull: ?*Context) D128
 
 const parse = @import("d128_parse.zig");
 const print = @import("d128_print.zig");
-const expect = std.testing.expect;
-
-fn approx(x: D128, comptime lit: []const u8) bool {
-    var buf: [64]u8 = undefined;
-    const n = print.d128_format(x, print.FORMAT_AUTO, &buf);
-    return std.mem.startsWith(u8, buf[0..@intCast(n)], lit);
-}
-
-test "exp of known values" {
-    // exp(0) = 1.
-    try expect(d.d128_u128(d128_exp_tte(d.d128_zero(false, 0))).v == 1);
-    // exp(1) = e ≈ 2.718281828459045235360287471352662...
-    try expect(approx(d128_exp_tte(d.decimalFNZ_64x64(false, 0, 1, 0)), "2.718281828459045235360287471352"));
-    // exp(-inf) = +0, exp(+inf) = +inf.
-    try expect(d.d128_isZER(d128_exp_tte(d.D128_NEG_INFINITY)));
-    try expect(d.d128_isINF(d128_exp_tte(d.D128_POS_INFINITY)));
-}
-
-test "exp10 of known values" {
-    // 10^0 = 1, 10^2 = 100 (exact integer fast path).
-    try expect(d.d128_u128(d128_exp10_tte(d.d128_zero(false, 0))).v == 1);
-    const hundred = d128_exp10_tte(d.decimalFNZ_64x64(false, 0, 2, 0));
-    try expect(d.d128_sciExp(hundred) == 2);
-    // 10^0.5 = sqrt(10) ≈ 3.162277660168379331998893544432719...
-    try expect(approx(d128_exp10_tte(d.decimalFNZ_64x64(false, -1, 5, 0)), "3.162277660168379331998893544432"));
-}

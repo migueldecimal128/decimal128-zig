@@ -8,7 +8,6 @@
 //! short of 2^k deliberately keeps the half-ulp bit as the LSB. Both tables are
 //! 1-based (index 0 unused).
 
-const std = @import("std");
 const Quot128Residue = @import("quot128_residue.zig").Quot128Residue;
 const residue = @import("residue.zig");
 const U128 = @import("u128.zig").U128;
@@ -108,40 +107,4 @@ pub fn divPow10_q128res_128_recipmul(xDw0: i64, xDw1: i64, pow10: i64) Quot128Re
         return Quot128Residue.from_quot(U128{ .v = q }, res);
     }
     impossible("why am I here?");
-}
-
-const expectEqual = std.testing.expectEqual;
-
-fn checkExact(x: u128, pow10: i64) !void {
-    const r = divPow10_q128res_128_recipmul(
-        @bitCast(@as(u64, @truncate(x))),
-        @bitCast(@as(u64, @truncate(x >> 64))),
-        pow10,
-    );
-    const q = (@as(u128, @as(u64, @bitCast(r.quotDw1))) << 64) | @as(u128, @as(u64, @bitCast(r.quotDw0)));
-    const divisor = std.math.pow(u128, 10, @intCast(pow10));
-    try expectEqual(x / divisor, q);
-    const rem = x % divisor;
-    const expected: residue.Residue = if (rem == 0)
-        residue.RESIDUE_EXACT
-    else if (2 * rem < divisor)
-        residue.RESIDUE_LT_HALF
-    else if (2 * rem == divisor)
-        residue.RESIDUE_HALF
-    else
-        residue.RESIDUE_GT_HALF;
-    try expectEqual(expected, r.residue);
-}
-
-test "recipmul128 quotient and residue vs reference" {
-    try checkExact(123456789012345678, 2);
-    try checkExact(999999999999999999, 5);
-    try checkExact((@as(u128, 1) << 120) + 7, 38);
-    try checkExact(500, 3); // exact half: 500/1000
-    try checkExact(1500, 3); // half again
-    var p: i64 = 1;
-    while (p <= 38) : (p += 1) {
-        try checkExact((@as(u128, 1) << 127) - 1, p);
-        try checkExact(std.math.pow(u128, 10, 34), p);
-    }
 }

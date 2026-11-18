@@ -11,7 +11,6 @@
 //! `i64`, a bit bucket like the dwords (D17). The 256-bit / decade forms are
 //! appended once U256 lands (wave 2). Mirrors C's primitive `Residue`.
 
-const std = @import("std");
 const tables = @import("primitive_tables.zig");
 const tier0 = @import("tier0.zig");
 const arith = @import("u128_arith.zig");
@@ -168,26 +167,4 @@ pub fn residueFromRemainderDivisor_128(remDw0: i64, remDw1: i64, divDw0: i64, di
         return (ge << 1) | (1 ^ eq);
     }
     return RESIDUE_GT_HALF;
-}
-
-const expectEqual = std.testing.expectEqual;
-
-test "digit residue map" {
-    try expectEqual(RESIDUE_EXACT, residueFromDecimalDigit(0));
-    try expectEqual(RESIDUE_LT_HALF, residueFromDecimalDigit(4));
-    try expectEqual(RESIDUE_HALF, residueFromDecimalDigit(5));
-    try expectEqual(RESIDUE_GT_HALF, residueFromDecimalDigit(9));
-}
-
-test "merge and inverse" {
-    try expectEqual(RESIDUE_GT_HALF, residueMerge(RESIDUE_HALF, RESIDUE_LT_HALF));
-    try expectEqual(RESIDUE_LT_HALF, residueSubtractionInverse(RESIDUE_GT_HALF));
-    try expectEqual(RESIDUE_HALF, residueSubtractionInverse(RESIDUE_HALF));
-}
-
-test "remainder residue 64" {
-    try expectEqual(RESIDUE_EXACT, residueFromRemainderDivisor_64(0, 10));
-    try expectEqual(RESIDUE_LT_HALF, residueFromRemainderDivisor_64(4, 10));
-    try expectEqual(RESIDUE_HALF, residueFromRemainderDivisor_64(5, 10));
-    try expectEqual(RESIDUE_GT_HALF, residueFromRemainderDivisor_64(6, 10));
 }

@@ -3,7 +3,6 @@
 //! 10^k = 2^k · 5^k: the 2^k part is a shift, the 5^k part is Barrett reduction
 //! over the tabulated reciprocals (BARRETT_POW5_MU). Transliterated from C.
 
-const std = @import("std");
 const Quot64Rem64 = @import("quot64_rem64.zig").Quot64Rem64;
 const Quot128Rem64 = @import("quot128_rem64.zig").Quot128Rem64;
 const Quot256Rem64 = @import("quot256_rem64.zig").Quot256Rem64;
@@ -306,61 +305,4 @@ fn barrett_256_54_mu_q256r64(x: U256, denom: i64, mu: i64) Quot256Rem64 {
     const q1 = shl(qC, 44) | tier0.ushr_64_64(qB, 10);
     const q0 = shl(qB, 54) | qA;
     return q256r64(q0, q1, q2, q3, rA);
-}
-
-// MARK: - Residue-classifying entries (D42)
-
-const expectEqual = std.testing.expectEqual;
-
-fn check128(x: u128, pow10: i64) !void {
-    const qr = divPow10_q128r64_128_barrett(
-        @bitCast(@as(u64, @truncate(x))),
-        @bitCast(@as(u64, @truncate(x >> 64))),
-        pow10,
-    );
-    const q = (@as(u128, @as(u64, @bitCast(qr.quotDw1))) << 64) | @as(u128, @as(u64, @bitCast(qr.quotDw0)));
-    const divisor = std.math.pow(u128, 10, @intCast(pow10));
-    try expectEqual(x / divisor, q);
-    try expectEqual(@as(u64, @truncate(x % divisor)), @as(u64, @bitCast(qr.remDw0)));
-}
-
-fn check256(x: u256, pow10: i64) !void {
-    const qr = divPow10_q256r64_256_barrett(
-        @bitCast(@as(u64, @truncate(x))),
-        @bitCast(@as(u64, @truncate(x >> 64))),
-        @bitCast(@as(u64, @truncate(x >> 128))),
-        @bitCast(@as(u64, @truncate(x >> 192))),
-        pow10,
-    );
-    const q = u256mod.U256.new(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3).v;
-    const divisor = std.math.pow(u256, 10, @intCast(pow10));
-    try expectEqual(x / divisor, q);
-    try expectEqual(@as(u64, @truncate(x % divisor)), @as(u64, @bitCast(qr.remDw0)));
-}
-
-test "barrett 128 exact quotient and remainder" {
-    var p: i64 = 1;
-    while (p <= tables.BARRETT_POW10_MAX) : (p += 1) {
-        try check128(123456789012345678901234567890123456, p);
-        try check128((@as(u128, 1) << 120) + 999, p);
-        try check128(std.math.pow(u128, 10, 30) + 7, p);
-    }
-}
-
-test "barrett 256 exact quotient and remainder across bit-length bands" {
-    var p: i64 = 1;
-    while (p <= tables.BARRETT_POW10_MAX) : (p += 1) {
-        try check256((@as(u256, 1) << 60) - 1, p); // <= 64 bits
-        try check256((@as(u256, 1) << 118) - 3, p); // 54-bit band
-        try check256((@as(u256, 1) << 170) + 5, p); // 172 band
-        try check256((@as(u256, 1) << 200) + 11, p); // 192/226 band
-        try check256((@as(u256, 1) << 240) + 13, p); // 256 band
-    }
-}
-
-test "barrett residue entries agree with remainder classification" {
-    // 250 / 100 → remainder 50, exactly half of 100.
-    const r = divPow10_q128res_128_barrett(250, 0, 2);
-    try expectEqual(@as(i64, 2), r.quotDw0);
-    try expectEqual(residue.RESIDUE_HALF, r.residue);
 }

@@ -592,6 +592,38 @@ pub const Decimal128 = struct {
     pub fn isUnordered(self: Decimal128, other: Decimal128) bool {
         return core.d128_isUnordered(self.core, other.core);
     }
+    /// IEEE 754 inequality (NaN compares unequal, so this is `true` for NaN).
+    pub fn isNotEqual(self: Decimal128, other: Decimal128) bool {
+        return core.d128_isNotEqual(self.core, other.core);
+    }
+    /// `self > other` under IEEE rules (false if either is NaN).
+    pub fn isGreater(self: Decimal128, other: Decimal128) bool {
+        return core.d128_isGreater(self.core, other.core);
+    }
+    /// `self >= other` under IEEE rules (false if either is NaN).
+    pub fn isGreaterThanOrEqual(self: Decimal128, other: Decimal128) bool {
+        return core.d128_isGreaterEqual(self.core, other.core);
+    }
+    /// `true` if neither operand is NaN.
+    pub fn isOrdered(self: Decimal128, other: Decimal128) bool {
+        return core.d128_isOrdered(self.core, other.core);
+    }
+    /// NOT(`self > other`): `true` when `<=` or unordered.
+    pub fn isNotGreater(self: Decimal128, other: Decimal128) bool {
+        return core.d128_isNotGreater(self.core, other.core);
+    }
+    /// NOT(`self < other`): `true` when `>=` or unordered.
+    pub fn isNotLess(self: Decimal128, other: Decimal128) bool {
+        return core.d128_isNotLess(self.core, other.core);
+    }
+    /// `self > other` or unordered.
+    pub fn isGreaterUnordered(self: Decimal128, other: Decimal128) bool {
+        return core.d128_isGreaterUnordered(self.core, other.core);
+    }
+    /// `self < other` or unordered.
+    pub fn isLessUnordered(self: Decimal128, other: Decimal128) bool {
+        return core.d128_isLessUnordered(self.core, other.core);
+    }
 
     // MARK: - Total order (never unordered)
 
@@ -990,6 +1022,102 @@ pub const DecimalContext = struct {
         self.flags = ctx.flags.*;
         return DecimalComparison.fromCode(code);
     }
+    /// Signaling predicate: `a == b`; any NaN operand raises `invalidOperation`
+    /// into this context.
+    pub fn isEqualSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
+        var ctx = self.coreCtx();
+        const r = core.d128_isEqualSignaling_ctx(a.core, b.core, &ctx);
+        self.flags = ctx.flags.*;
+        return r;
+    }
+    /// Signaling predicate: `a != b`; any NaN operand raises `invalidOperation`
+    /// into this context.
+    pub fn isNotEqualSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
+        var ctx = self.coreCtx();
+        const r = core.d128_isNotEqualSignaling_ctx(a.core, b.core, &ctx);
+        self.flags = ctx.flags.*;
+        return r;
+    }
+    /// Signaling predicate: `a < b`; any NaN operand raises `invalidOperation`
+    /// into this context.
+    pub fn isLessSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
+        var ctx = self.coreCtx();
+        const r = core.d128_isLessSignaling_ctx(a.core, b.core, &ctx);
+        self.flags = ctx.flags.*;
+        return r;
+    }
+    /// Signaling predicate: `a <= b`; any NaN operand raises `invalidOperation`
+    /// into this context.
+    pub fn isLessThanOrEqualSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
+        var ctx = self.coreCtx();
+        const r = core.d128_isLessEqualSignaling_ctx(a.core, b.core, &ctx);
+        self.flags = ctx.flags.*;
+        return r;
+    }
+    /// Signaling predicate: `a > b`; any NaN operand raises `invalidOperation`
+    /// into this context.
+    pub fn isGreaterSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
+        var ctx = self.coreCtx();
+        const r = core.d128_isGreaterSignaling_ctx(a.core, b.core, &ctx);
+        self.flags = ctx.flags.*;
+        return r;
+    }
+    /// Signaling predicate: `a >= b`; any NaN operand raises `invalidOperation`
+    /// into this context.
+    pub fn isGreaterThanOrEqualSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
+        var ctx = self.coreCtx();
+        const r = core.d128_isGreaterEqualSignaling_ctx(a.core, b.core, &ctx);
+        self.flags = ctx.flags.*;
+        return r;
+    }
+    /// Signaling predicate: either operand is NaN; any NaN operand raises `invalidOperation`
+    /// into this context.
+    pub fn isUnorderedSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
+        var ctx = self.coreCtx();
+        const r = core.d128_isUnorderedSignaling_ctx(a.core, b.core, &ctx);
+        self.flags = ctx.flags.*;
+        return r;
+    }
+    /// Signaling predicate: neither operand is NaN; any NaN operand raises `invalidOperation`
+    /// into this context.
+    pub fn isOrderedSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
+        var ctx = self.coreCtx();
+        const r = core.d128_isOrderedSignaling_ctx(a.core, b.core, &ctx);
+        self.flags = ctx.flags.*;
+        return r;
+    }
+    /// Signaling predicate: NOT(`a > b`); any NaN operand raises `invalidOperation`
+    /// into this context.
+    pub fn isNotGreaterSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
+        var ctx = self.coreCtx();
+        const r = core.d128_isNotGreaterSignaling_ctx(a.core, b.core, &ctx);
+        self.flags = ctx.flags.*;
+        return r;
+    }
+    /// Signaling predicate: NOT(`a < b`); any NaN operand raises `invalidOperation`
+    /// into this context.
+    pub fn isNotLessSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
+        var ctx = self.coreCtx();
+        const r = core.d128_isNotLessSignaling_ctx(a.core, b.core, &ctx);
+        self.flags = ctx.flags.*;
+        return r;
+    }
+    /// Signaling predicate: `a > b` or unordered; any NaN operand raises `invalidOperation`
+    /// into this context.
+    pub fn isGreaterUnorderedSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
+        var ctx = self.coreCtx();
+        const r = core.d128_isGreaterUnorderedSignaling_ctx(a.core, b.core, &ctx);
+        self.flags = ctx.flags.*;
+        return r;
+    }
+    /// Signaling predicate: `a < b` or unordered; any NaN operand raises `invalidOperation`
+    /// into this context.
+    pub fn isLessUnorderedSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
+        var ctx = self.coreCtx();
+        const r = core.d128_isLessUnorderedSignaling_ctx(a.core, b.core, &ctx);
+        self.flags = ctx.flags.*;
+        return r;
+    }
 
     /// Converts `x` to `i64`, discarding any fraction by this context's rounding.
     /// Raises `invalidOperation` for a NaN/infinite/out-of-range operand.
@@ -1069,53 +1197,3 @@ pub const DecimalContext = struct {
         return .{ .core = r };
     }
 };
-
-// MARK: - Tests
-
-const expect = std.testing.expect;
-
-test "bare arithmetic rounds ties-to-even, no flags" {
-    const a = Decimal128.parseOrNaN("1.1");
-    const b = Decimal128.parseOrNaN("2.2");
-    var buf: [64]u8 = undefined;
-    try std.testing.expectEqualStrings("3.3", a.add(b).string(.automatic, &buf));
-    try expect(Decimal128.fromInt(6).isEqual(Decimal128.parseOrNaN("6")));
-}
-
-test "context accumulates flags across ops" {
-    var ctx = DecimalContext.ieee754();
-    // 1/3 is inexact.
-    _ = ctx.divide(Decimal128.fromInt(1), Decimal128.fromInt(3));
-    try expect(ctx.raisedFlags().contains(DecimalFlags.inexact));
-    var lb: [8]u8 = undefined;
-    try std.testing.expectEqualStrings("x", ctx.exceptionLetters(&lb));
-    ctx.clearFlags();
-    try expect(ctx.raisedFlags().isEmpty());
-}
-
-test "rounding direction receiver produces directed results" {
-    const one = Decimal128.fromInt(1);
-    const three = Decimal128.fromInt(3);
-    var buf: [64]u8 = undefined;
-    const down = Rounding.towardZero.divide(one, three);
-    // toward-zero truncates the last digit downward.
-    try expect(std.mem.endsWith(u8, down.string(.automatic, &buf), "3"));
-}
-
-test "fallible-exact int conversion" {
-    try std.testing.expectEqual(@as(?i64, 42), Decimal128.fromInt(42).toInt64Exactly());
-    try expect(Decimal128.parseOrNaN("3.5").toInt64Exactly() == null);
-    try expect(Decimal128.parseOrNaN("-1").toUInt64Exactly() == null);
-}
-
-test "interchange round-trips" {
-    const v = Decimal128.parseOrNaN("123.456");
-    try expect(Decimal128.fromBid128(v.toBid128()).isEqual(v));
-    try expect(Decimal128.fromDpd128(v.toDpd128()).isEqual(v));
-}
-
-test "total ordering is reflexive over NaN" {
-    const q = Decimal128.nan;
-    try expect(q.totalOrdering(q) == .equal);
-    try expect(Decimal128.fromInt(1).comparePartial(Decimal128.fromInt(2)) == .ascending);
-}

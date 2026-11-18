@@ -349,33 +349,3 @@ pub fn d128_toUInt64TowardPositiveSignalInexact_ctxnull(x: D128, ctxnull: ?*Cont
 pub fn d128_toUInt64TowardNegativeSignalInexact_ctxnull(x: D128, ctxnull: ?*Context) u64 {
     return d128ConvertToUInt64_ctxnull(x, Round.ROUND_TOWARD_NEGATIVE, false, ctxnull);
 }
-
-// MARK: - Tests
-
-const expect = std.testing.expect;
-const expectEqual = std.testing.expectEqual;
-
-// roundToIntegral (all five directions + already-integral / infinity passthrough)
-// value coverage is reconciled by the shared Rosetta corpus (dectest dqToIntegral
-// + native roundintegral_ctx / roundintegral_quiet). Retained below: the int
-// conversions and fits predicates, kept per the punchlist as deferred-dedup
-// residuals (no corpus op).
-
-test "convert to int64" {
-    try expectEqual(@as(i64, 42), d128_toInt64TowardZero_ctxnull(d.decimalFNZ_64x64(false, 0, 42, 0), null));
-    try expectEqual(@as(i64, -7), d128_toInt64TowardZero_ctxnull(d.decimalFNZ_64x64(true, 0, 7, 0), null));
-    try expectEqual(@as(i64, 500), d128_toInt64TowardZero_ctxnull(d.decimalFNZ_64x64(false, 2, 5, 0), null)); // 5e2 = 500
-    try expectEqual(@as(i64, 2), d128_toInt64TiesToEven_ctxnull(d.decimalFNZ_64x64(false, -1, 25, 0), null)); // 2.5→2
-    // NaN → INT64_MIN + invalid.
-    var sink = @import("flags.zig").Flags.new();
-    var ctx = Context.ieee754(&sink);
-    try expectEqual(INT64_MIN, d128_toInt64TowardZero_ctxnull(d.D128_QNAN0, &ctx));
-    try expect(ctx.isSet(.INVALID_OPERATION));
-}
-
-test "fits predicates and uint64 convert" {
-    try expect(d128_fitsInt64(d.decimalFNZ_64x64(false, 0, 100, 0)));
-    try expect(!d128_fitsInt64(d.D128_POS_INFINITY));
-    try expect(!d128_fitsUInt64(d.decimalFNZ_64x64(true, 0, 1, 0))); // negative
-    try expectEqual(@as(u64, 123), d128_toUInt64TowardZero_ctxnull(d.decimalFNZ_64x64(false, 0, 123, 0), null));
-}

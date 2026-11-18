@@ -8,7 +8,6 @@
 //! Algorithm numbering (M&G): Alg. 3 = single-word reciprocal; Alg. 4 = DIV2BY1
 //! (2-word / 1-word); Alg. 5 = DIV3BY2 (3-word / 2-word).
 
-const std = @import("std");
 const Quot64Rem64 = @import("quot64_rem64.zig").Quot64Rem64;
 const Quot64Rem128 = @import("quot64_rem128.zig").Quot64Rem128;
 
@@ -118,38 +117,4 @@ pub fn divRem_q64r128_192x128x64_v_mg(n2in: i64, n1in: i64, n0in: i64, d1in: i64
         rem -%= d;
     } // still one short (rare)
     return Quot64Rem128.new(@bitCast(q), @bitCast(@as(u64, @truncate(rem))), @bitCast(@as(u64, @truncate(rem >> 64))));
-}
-
-const expectEqual = std.testing.expectEqual;
-
-test "DIV2BY1 against native division" {
-    // Normalized divisor (top bit set).
-    const d: u64 = 0xF000_0000_0000_0001;
-    const v = vReciprocal_64_64_mg(@bitCast(d));
-    // numHi < d.
-    const numHi: u64 = 0x1234_5678_9ABC_DEF0;
-    const numLo: u64 = 0xFEDC_BA98_7654_3210;
-    const qr = divRem_q64r64_128x64x64_v_mg(@bitCast(numHi), @bitCast(numLo), @bitCast(d), v);
-    const num: u128 = (@as(u128, numHi) << 64) | numLo;
-    try expectEqual(@as(u64, @truncate(num / d)), @as(u64, @bitCast(qr.quotDw0)));
-    try expectEqual(@as(u64, @truncate(num % d)), @as(u64, @bitCast(qr.remDw0)));
-}
-
-test "DIV3BY2 against native division" {
-    const d1: u64 = 0x8000_0000_0000_0003;
-    const d0: u64 = 0x0000_0000_0000_0007;
-    const v = vReciprocal_64_128_mg(@bitCast(d1), @bitCast(d0));
-    const d: u128 = (@as(u128, d1) << 64) | d0;
-    // (n2:n1) < (d1:d0).
-    const n2: u64 = 0x4000_0000_0000_0000;
-    const n1: u64 = 0x1111_1111_1111_1111;
-    const n0: u64 = 0x2222_2222_2222_2222;
-    const qr = divRem_q64r128_192x128x64_v_mg(@bitCast(n2), @bitCast(n1), @bitCast(n0), @bitCast(d1), @bitCast(d0), v);
-    // 192-bit numerator.
-    const num: u256 = (@as(u256, n2) << 128) | (@as(u256, n1) << 64) | n0;
-    const q_expect: u64 = @truncate(num / @as(u256, d));
-    const r_expect: u128 = @truncate(num % @as(u256, d));
-    try expectEqual(q_expect, @as(u64, @bitCast(qr.quotDw0)));
-    const r_got: u128 = (@as(u128, @as(u64, @bitCast(qr.remDw1))) << 64) | @as(u128, @as(u64, @bitCast(qr.remDw0)));
-    try expectEqual(r_expect, r_got);
 }

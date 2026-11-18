@@ -36,11 +36,3 @@ pub inline fn demand(cond: bool, msg: []const u8) void {
 pub fn impossible(msg: []const u8) noreturn {
     @panic(msg);
 }
-
-test "demand passes when condition holds" {
-    demand(true, "must not fire");
-}
-
-test "verify no-op when disabled compiles both states" {
-    verify(1 + 1 == 2, "two is two");
-}

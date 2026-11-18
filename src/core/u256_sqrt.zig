@@ -90,32 +90,3 @@ inline fn divU(R: U256, x: U256) U256 {
     const qr = u256DivRem128(R, U128{ .v = x.lo() });
     return U256.new(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3);
 }
-
-// MARK: - Tests
-
-const expectEqual = std.testing.expectEqual;
-
-test "isqrtFloor is exact over a range" {
-    // R is always > 0 in production (a nonzero coefficient scaled up).
-    const cases = [_]u256{ 1, 2, 3, 4, 15, 16, 17, 1000000, (@as(u256, 1) << 200) + 12345 };
-    for (cases) |rv| {
-        const s = isqrtFloor(U256{ .v = rv }).v;
-        try std.testing.expect(s * s <= rv);
-        try std.testing.expect((s + 1) * (s + 1) > rv);
-    }
-}
-
-test "sqrtFloorScaled: sqrt(2) rounds correctly" {
-    // coeff 2, qExp 0, digitLen 1 → sqrt(2) = 1.41421356...e...; check s^2 <= R.
-    const f = sqrtFloorScaled(U128{ .v = 2 }, 0, 1);
-    // s is the 38-digit floor root of 2·10^scaleUp; residue is non-exact.
-    try std.testing.expect(f.residue != residue.RESIDUE_EXACT);
-    // Reconstruct: (s at resultQExp)^2 should be ~2. Just sanity-check digit count.
-    try std.testing.expectEqual(@as(i64, 38), calc.digitLen_int_256(f.s.dw0(), f.s.dw1(), f.s.dw2(), f.s.dw3()));
-}
-
-test "sqrtFloorScaled: perfect square is exact" {
-    // coeff 4, digitLen 1 → sqrt(4)=2 exactly (as a scaled integer root).
-    const f = sqrtFloorScaled(U128{ .v = 4 }, 0, 1);
-    try std.testing.expectEqual(residue.RESIDUE_EXACT, f.residue);
-}

@@ -173,31 +173,3 @@ pub fn d48_subMagUnalignedFnzFnz(zSign: bool, m: D48, s: D48) D48 {
     }
     return d48fin.d48_finalize_320(zSign, qAlign, z, res);
 }
-
-// MARK: - Tests
-
-const expect = std.testing.expect;
-
-fn d48eq(d: D48, sign: bool, qExp: i64, coeff: u192) bool {
-    return (d48mod.d48_signFlag(d) == sign) and (d48mod.d48_qExp(d) == qExp) and (d48mod.d48_u160(d).v == coeff);
-}
-fn f(sign: bool, qExp: i64, c: u192) D48 {
-    return d48mod.d48_fromSignQExp_160(sign, qExp, .{ .v = c });
-}
-
-test "d48 aligned add / cancellation" {
-    try expect(d48eq(d48_add(f(false, 0, 12), f(false, 0, 34)), false, 0, 46));
-    try expect(d48mod.d48_isZero(d48_add(f(false, 0, 5), f(true, 0, 5))));
-    try expect(d48eq(d48_subtract(f(false, 0, 3), f(false, 0, 8)), true, 0, 5));
-}
-
-test "d48 unaligned add / subtract" {
-    try expect(d48eq(d48_add(f(false, 2, 1), f(false, -1, 25)), false, -1, 1025)); // 100 + 2.5
-    try expect(d48eq(d48_subtract(f(false, 3, 1), f(false, -3, 1)), false, -3, 999999)); // 1000 - 0.001
-    // 1 - 1e-60 = 0.(60 nines): rounds half-even at 48 digits back up to 1.000… (48 digits).
-    const r = d48_subtract(f(false, 0, 1), f(false, -60, 1));
-    try expect(d48eq(r, false, -47, std.math.pow(u192, 10, 47)));
-    // 1 - 1e-48 = 0.(48 nines): exact in 48 digits.
-    const r2 = d48_subtract(f(false, 0, 1), f(false, -48, 1));
-    try expect(d48eq(r2, false, -48, std.math.pow(u192, 10, 48) - 1));
-}

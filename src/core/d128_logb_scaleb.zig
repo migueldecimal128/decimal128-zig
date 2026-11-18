@@ -113,13 +113,3 @@ pub fn d128_quantize_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*C
     const reduced = arith.fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
     return finalize.finalize_128_ctxnull(sign, qTarget, reduced, qr.residue, rounding, ctxnull);
 }
-
-// MARK: - Tests
-
-const expect = std.testing.expect;
-const expectEqual = std.testing.expectEqual;
-
-// logB, scaleB, quantize (including the finer-quantum overflow → NaN Invalid),
-// and sameQuantum value/flags coverage is reconciled by the shared Rosetta corpus
-// (dectest dqLogB / dqScaleB / dqQuantize / dqSameQuantum). No standalone tuples
-// here.

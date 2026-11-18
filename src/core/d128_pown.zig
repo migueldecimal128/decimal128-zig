@@ -403,36 +403,3 @@ fn tenPowN(sign: bool, n: i64, preferredQExp: i64, rounding: Round, ctxnull: ?*C
     }
     return finalize.finalize_128_ctxnull(sign, preferredQExp, tables.pow10U128(coeffExp), residue.RESIDUE_EXACT, rounding, ctxnull);
 }
-// MARK: - Tests
-
-const expect = std.testing.expect;
-
-fn eq(dd: D128, sign: bool, coeff: u128) bool {
-    return (d.d128_isNegative(dd) == sign) and (d.d128_u128(dd).v == coeff);
-}
-
-test "pown exact integer powers" {
-    // 2^10 = 1024, 3^4 = 81, (-2)^3 = -8.
-    try expect(d.d128_u128(d128_pown_tte(d.decimalFNZ_64x64(false, 0, 2, 0), 10)).v == 1024);
-    try expect(d.d128_u128(d128_pown_tte(d.decimalFNZ_64x64(false, 0, 3, 0), 4)).v == 81);
-    try expect(eq(d128_pown_tte(d.decimalFNZ_64x64(true, 0, 2, 0), 3), true, 8));
-    // x^0 = 1, x^1 = x, x^2 = square.
-    try expect(d.d128_u128(d128_pown_tte(d.decimalFNZ_64x64(false, 0, 5, 0), 0)).v == 1);
-    try expect(d.d128_u128(d128_pown_tte(d.decimalFNZ_64x64(false, 0, 7, 0), 2)).v == 49);
-}
-
-test "pown negatives, tens, and specials" {
-    // 2^-2 = 0.25.
-    const q = d128_pown_tte(d.decimalFNZ_64x64(false, 0, 2, 0), -2);
-    try expect(d.d128_u128(q).v == 25 and d.d128_qExp(q) == -2);
-    // 10^5 = 100000 (exact power of ten path).
-    try expect(d.d128_sciExp(d128_pown_tte(d.decimalFNZ_64x64(false, 0, 10, 0), 5)) == 5);
-    // 0^3 = 0, 0^-1 = +inf (divByZero).
-    var sink = @import("flags.zig").Flags.new();
-    var ctx = Context.ieee754(&sink);
-    try expect(d.d128_isZER(d128_pown_tte(d.d128_zero(false, 0), 3)));
-    try expect(d.d128_isINF(d128_pown_ctx(d.d128_zero(false, 0), -1, &ctx)) and ctx.isSet(.DIVISION_BY_ZERO));
-    // inf^2 = inf, inf^0 = 1.
-    try expect(d.d128_isINF(d128_pown_tte(d.D128_POS_INFINITY, 2)));
-    try expect(d.d128_u128(d128_pown_tte(d.D128_POS_INFINITY, 0)).v == 1);
-}

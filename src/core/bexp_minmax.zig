@@ -40,13 +40,3 @@ pub fn calcBExpMax(bitLen: i64, qExp: i64) i64 {
     const signMask = qExp >> 63;
     return (bExpMaxWhenNeg & signMask) | (bExpMaxWhenPos & ~signMask);
 }
-
-test "bexp bounds bracket the true binary exponent" {
-    // For x = 1000 (coeff 1, qExp 3, bitLen 1): value 10^3 = 1000, log2 ~= 9.97.
-    const lo = calcBExpMin(1, 3);
-    const hi = calcBExpMax(1, 3);
-    try std.testing.expect(lo <= 9 and hi >= 9);
-    // bitLen 0 → both bounds 0.
-    try std.testing.expectEqual(@as(i64, 0), calcBExpMin(0, 5));
-    try std.testing.expectEqual(@as(i64, 0), calcBExpMax(0, 5));
-}

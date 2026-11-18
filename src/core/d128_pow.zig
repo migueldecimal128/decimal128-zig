@@ -355,28 +355,3 @@ fn d128_isOddIntegral(x: D128) bool {
 // MARK: - Tests
 
 const print = @import("d128_print.zig");
-const expect = std.testing.expect;
-
-fn approx(x: D128, comptime lit: []const u8) bool {
-    var buf: [64]u8 = undefined;
-    const n = print.d128_format(x, print.FORMAT_AUTO, &buf);
-    return std.mem.startsWith(u8, buf[0..@intCast(n)], lit);
-}
-
-test "pow with integer exponents routes to pown" {
-    // 2^10 = 1024, 3^-2 = 0.111...
-    try expect(d.d128_u128(d128_pow_tte(d.decimalFNZ_64x64(false, 0, 2, 0), d.decimalFNZ_64x64(false, 0, 10, 0))).v == 1024);
-    // 9^0.5 = 3.
-    try expect(approx(d128_pow_tte(d.decimalFNZ_64x64(false, 0, 9, 0), d.decimalFNZ_64x64(false, -1, 5, 0)), "3"));
-}
-
-test "pow with fractional exponents" {
-    // 2^0.5 = sqrt(2) ≈ 1.41421356237309504880168872420...
-    try expect(approx(d128_pow_tte(d.decimalFNZ_64x64(false, 0, 2, 0), d.decimalFNZ_64x64(false, -1, 5, 0)), "1.4142135623730950488016887242"));
-    // pow(1, NaN) = 1 (no exception).
-    try expect(d.d128_u128(d128_pow_tte(d.decimalFNZ_64x64(false, 0, 1, 0), d.D128_QNAN0)).v == 1);
-    // pow(negative, non-integer) → NaN + invalid.
-    var sink = @import("flags.zig").Flags.new();
-    var ctx = Context.ieee754(&sink);
-    try expect(d.d128_isQNAN(d128_pow_ctx(d.decimalFNZ_64x64(true, 0, 2, 0), d.decimalFNZ_64x64(false, -1, 5, 0), &ctx)) and ctx.isSet(.INVALID_OPERATION));
-}

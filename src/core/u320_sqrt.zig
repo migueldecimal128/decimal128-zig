@@ -44,16 +44,3 @@ pub fn sqrtFloorScaled48(coeff: U192, qExp: i64, digitLen: i64) SqrtFloor48 {
     const resultQExp = (qExp - scaleUp) >> 1; // (qExp − scaleUp) is even ⇒ exact
     return .{ .resultQExp = resultQExp, .s = s, .residue = res };
 }
-
-const expectEqual = std.testing.expectEqual;
-
-test "sqrtFloorScaled48: 48-digit roots" {
-    // sqrt(4) → 2·10^47 exactly.
-    const f = sqrtFloorScaled48(U192.fromDw0(4), 0, 1);
-    try expectEqual(residue.RESIDUE_EXACT, f.residue);
-    try expectEqual(@as(i64, 48), pow10m.digitLen_320(f.s));
-    // sqrt(2): 48-digit floor root, inexact.
-    const g = sqrtFloorScaled48(U192.fromDw0(2), 0, 1);
-    try expectEqual(@as(i64, 48), pow10m.digitLen_320(g.s));
-    try std.testing.expect(g.residue != residue.RESIDUE_EXACT);
-}

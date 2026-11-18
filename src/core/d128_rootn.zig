@@ -293,32 +293,3 @@ fn rootnExact(x: D128, shifts: i64, invert: bool, candidate: D128, rounding: Rou
 // MARK: - Tests
 
 const print = @import("d128_print.zig");
-const expect = std.testing.expect;
-
-fn approx(x: D128, comptime lit: []const u8) bool {
-    var buf: [64]u8 = undefined;
-    const nn = print.d128_format(x, print.FORMAT_AUTO, &buf);
-    return std.mem.startsWith(u8, buf[0..@intCast(nn)], lit);
-}
-
-test "rootn power-of-two and general" {
-    // rootn(16, 4) = 2 (two sqrts).
-    try expect(approx(d128_rootn_tte(d.decimalFNZ_64x64(false, 0, 16, 0), 4), "2"));
-    // rootn(27, 3) = 3 (general, via pow).
-    try expect(approx(d128_rootn_tte(d.decimalFNZ_64x64(false, 0, 27, 0), 3), "3"));
-    // rootn(-8, 3) = -2 (odd root of negative).
-    const r = d128_rootn_tte(d.decimalFNZ_64x64(true, 0, 8, 0), 3);
-    try expect(d.d128_isNegative(r) and approx(nc.d128_abs(r), "2"));
-}
-
-test "rootn special cases" {
-    var sink = @import("flags.zig").Flags.new();
-    var ctx = Context.ieee754(&sink);
-    // rootn(x, 0) → NaN + invalid.
-    try expect(d.d128_isQNAN(d128_rootn_ctx(d.decimalFNZ_64x64(false, 0, 5, 0), 0, &ctx)) and ctx.isSet(.INVALID_OPERATION));
-    // even root of negative → NaN.
-    try expect(d.d128_isQNAN(d128_rootn_tte(d.decimalFNZ_64x64(true, 0, 4, 0), 2)));
-    // rootn(0, 2) = 0; rootn(0, -1) = +inf.
-    try expect(d.d128_isZER(d128_rootn_tte(d.d128_zero(false, 0), 2)));
-    try expect(d.d128_isINF(d128_rootn_tte(d.d128_zero(false, 0), -1)));
-}

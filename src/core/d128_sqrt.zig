@@ -69,20 +69,3 @@ fn isMultipleOfPow10_4(s: U256) bool {
     const qr = u256DivRem128(s, U128{ .v = 10000 });
     return arith.isZero_bool_128(qr.remDw0, qr.remDw1);
 }
-
-const expect = std.testing.expect;
-
-// The exact perfect-square value tuples and the special-class (negative / inf /
-// NaN) dispatch now live as native Rosetta cases in
-// resources/rosetta/native/sqrt.txt (run by the native corpus gate). What remains
-// here is the correctly-rounded structural property: a non-square radicand must
-// round to a full-precision 34-digit result and signal inexact.
-
-test "sqrt of 2 is correctly rounded to 34 digits" {
-    var sink = @import("flags.zig").Flags.new();
-    var ctx = Context.ieee754(&sink);
-    const r = d128_sqrt_ctx(d.decimalFNZ_64x64(false, 0, 2, 0), &ctx);
-    // 1.414213562373095048801688724209698 (34 sig digits), inexact.
-    try expect(d.d128_sciExp(r) == 0 and ctx.isSet(.INEXACT));
-    try expect(d.d128_digitLen(r) == 34);
-}

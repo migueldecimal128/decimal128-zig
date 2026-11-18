@@ -25,14 +25,3 @@ pub fn div1e1_q128res_128_magic(xDw0: i64, xDw1: i64) Quot128Residue {
     const residue = residueFromDecimalDigit(@bitCast(@as(u64, @truncate(diff))));
     return Quot128Residue.from_quot(U128{ .v = quot }, residue);
 }
-
-test "divide by ten with residue" {
-    const r0 = div1e1_q128res_128_magic(100, 0);
-    try std.testing.expectEqual(@as(i64, 10), r0.quotDw0);
-    try std.testing.expectEqual(@import("residue.zig").RESIDUE_EXACT, r0.residue);
-    const r5 = div1e1_q128res_128_magic(105, 0);
-    try std.testing.expectEqual(@as(i64, 10), r5.quotDw0);
-    try std.testing.expectEqual(@import("residue.zig").RESIDUE_HALF, r5.residue);
-    const r7 = div1e1_q128res_128_magic(107, 0);
-    try std.testing.expectEqual(@import("residue.zig").RESIDUE_GT_HALF, r7.residue);
-}

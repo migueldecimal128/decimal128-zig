@@ -183,24 +183,3 @@ pub fn d128_from_bid64(bid64: i64) D128 {
 // MARK: - Tests
 
 const parse = @import("d128_parse.zig");
-const expect = std.testing.expect;
-
-test "bid128 encode/decode round-trips through the value" {
-    const cases = [_][]const u8{ "0", "123", "-45.6", "1.5E+100", "9.999999999999999999999999999999999E+6144", "Infinity", "-Infinity", "NaN", "sNaN" };
-    for (cases) |c| {
-        const x = parse.d128_parseOrNaN(c);
-        const bid = d128_to_bid128(x);
-        const y = d128_from_bid128(bid);
-        try expect(d.d128_bitwiseEQ(x, y) or (d.d128_isNAN(x) and d.d128_isNAN(y)));
-    }
-}
-
-test "bid64 decode of the all-zero word is +0 at qExp -398" {
-    const zero = d128_from_bid64(0);
-    try expect(d.d128_isZER(zero) and !d.d128_isNegative(zero) and d.d128_qExp(zero) == -398);
-    // decimal64 coefficient 1, exponent 0: biasedExp 398 = 0x18E, prefix 0 →
-    // combination = 0x18E<<3 = 0xC70, placed above the 50-bit trailing field.
-    const one64: i64 = @bitCast((@as(u64, 0xC70) << 50) | 1);
-    const dv = d128_from_bid64(one64);
-    try expect(d.d128_qExp(dv) == 0 and d.d128_u128(dv).v == 1 and !d.d128_isNegative(dv));
-}

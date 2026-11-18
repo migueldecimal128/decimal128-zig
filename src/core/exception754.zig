@@ -14,9 +14,3 @@ pub const Exception754 = enum(i64) {
         return @as(i64, 1) << @intCast(@intFromEnum(self));
     }
 };
-
-test "exception masks" {
-    const std = @import("std");
-    try std.testing.expectEqual(@as(i64, 1), Exception754.INVALID_OPERATION.mask());
-    try std.testing.expectEqual(@as(i64, 16), Exception754.INEXACT.mask());
-}

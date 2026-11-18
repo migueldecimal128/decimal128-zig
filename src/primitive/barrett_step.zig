@@ -20,15 +20,3 @@ pub inline fn divRem_q64r64_64x64x64_mu_barrettStep(dw: i64, denom: i64, mu: i64
     const r: u64 = if (underflow) rHat else rMinusDenom;
     return Quot64Rem64.new(@bitCast(q), @bitCast(r));
 }
-
-test "barrett step divides by 5^k" {
-    // denom = 5^3 = 125, mu = floor(2^64 / 125).
-    const denom: i64 = 125;
-    const mu: i64 = @bitCast(@as(u64, 0xFFFF_FFFF_FFFF_FFFF / 125));
-    const qr = divRem_q64r64_64x64x64_mu_barrettStep(1000, denom, mu);
-    try std.testing.expectEqual(@as(i64, 8), qr.quotDw0);
-    try std.testing.expectEqual(@as(i64, 0), qr.remDw0);
-    const qr2 = divRem_q64r64_64x64x64_mu_barrettStep(1007, denom, mu);
-    try std.testing.expectEqual(@as(i64, 8), qr2.quotDw0);
-    try std.testing.expectEqual(@as(i64, 7), qr2.remDw0);
-}

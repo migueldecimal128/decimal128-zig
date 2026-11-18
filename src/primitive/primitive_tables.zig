@@ -289,39 +289,3 @@ pub inline fn isGe_pow10_34_bool_128(dw0: i64, dw1: i64) bool {
 pub inline fn cmp_int_128x128_pow10(dw0: i64, dw1: i64, p: i64) i64 {
     return cmp_int_128x128(dw0, dw1, pow10_128_dw0(p), pow10_128_dw1(p));
 }
-
-test "pow10 dword surface matches whole values" {
-    // 10^19 exceeds 2^63 but fits 64 bits; verify lo/hi split.
-    const p19 = pow10U128(19);
-    try std.testing.expectEqual(p19.dw0(), pow10_128_dw0(19));
-    try std.testing.expectEqual(p19.dw1(), pow10_128_dw1(19));
-    try std.testing.expectEqual(@as(i64, 0), pow10_128_dw1(18)); // 10^18 < 2^64
-    // 10^39 lo/hi via the 256 accessors.
-    try std.testing.expectEqual(@as(i64, 2), pow10_256_dw2(0));
-    try std.testing.expectEqual(@as(i64, 0), pow10_256_dw3(0));
-}
-
-test "pow10 multiplicative chain" {
-    var i: i64 = 1;
-    while (i <= 38) : (i += 1) {
-        try std.testing.expectEqual(POW10[idx(i)], POW10[idx(i - 1)] * 10);
-    }
-}
-
-test "pow5 table" {
-    try std.testing.expectEqual(@as(i64, 1220703125), pow5_64(13));
-}
-
-test "pow10 region C" {
-    var p: u320 = std.math.pow(u320, 10, 77);
-    var i: i64 = 0;
-    while (i <= 18) : (i += 1) {
-        p *= 10;
-        try std.testing.expectEqual(p, pow10U320(i));
-        const dws = [_]i64{ pow10_320_dw0(i), pow10_320_dw1(i), pow10_320_dw2(i), pow10_320_dw3(i), pow10_320_dw4(i) };
-        var r: u320 = 0;
-        for (dws, 0..) |dw, j| r |= @as(u320, @as(u64, @bitCast(dw))) << @intCast(64 * j);
-        try std.testing.expectEqual(p, r);
-    }
-    for (19..32) |j| try std.testing.expectEqual(@as(u320, 0), POW10_320[j]);
-}

@@ -85,37 +85,3 @@ pub fn roundingUnderflowsToZero(rounding: Round, sign: bool) bool {
 }
 
 const R = @import("../primitive/residue.zig");
-const expect = std.testing.expect;
-
-test "ties-to-even rounds half up only on odd retained digit" {
-    try expect(needsRoundUp(Round.ROUND_TIES_TO_EVEN, false, true, R.RESIDUE_HALF)); // odd → up
-    try expect(!needsRoundUp(Round.ROUND_TIES_TO_EVEN, false, false, R.RESIDUE_HALF)); // even → stay
-    try expect(needsRoundUp(Round.ROUND_TIES_TO_EVEN, false, false, R.RESIDUE_GT_HALF));
-    try expect(!needsRoundUp(Round.ROUND_TIES_TO_EVEN, false, true, R.RESIDUE_LT_HALF));
-}
-
-test "directional rounding respects sign" {
-    // toward-positive: positive magnitudes round up on any nonzero residue,
-    // negative magnitudes truncate.
-    try expect(needsRoundUp(Round.ROUND_TOWARD_POSITIVE, false, false, R.RESIDUE_LT_HALF));
-    try expect(!needsRoundUp(Round.ROUND_TOWARD_POSITIVE, true, false, R.RESIDUE_LT_HALF));
-    // toward-zero never rounds up.
-    try expect(!needsRoundUp(Round.ROUND_TOWARD_ZERO, false, true, R.RESIDUE_GT_HALF));
-    try expect(!needsRoundUp(Round.ROUND_TOWARD_ZERO, true, true, R.RESIDUE_GT_HALF));
-}
-
-test "overflow / underflow collapse predicates" {
-    // ties-to-even overflows to infinity for both signs.
-    try expect(roundingOverflowsToInfinity(Round.ROUND_TIES_TO_EVEN, false));
-    try expect(roundingOverflowsToInfinity(Round.ROUND_TIES_TO_EVEN, true));
-    // toward-zero overflows to the largest finite (never infinity).
-    try expect(!roundingOverflowsToInfinity(Round.ROUND_TOWARD_ZERO, false));
-    // toward-positive underflows a positive to the smallest subnormal, not zero.
-    try expect(!roundingUnderflowsToZero(Round.ROUND_TOWARD_POSITIVE, false));
-    try expect(roundingUnderflowsToZero(Round.ROUND_TOWARD_ZERO, false));
-}
-
-test "description" {
-    try std.testing.expectEqualStrings("tiesToEven", Round.ROUND_TIES_TO_EVEN.description());
-    try std.testing.expectEqualStrings("towardNegative", Round.ROUND_TOWARD_NEGATIVE.description());
-}

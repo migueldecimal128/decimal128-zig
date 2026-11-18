@@ -850,7 +850,7 @@ fn evaluate(case: *const Case, out: *Outcome, a: std.mem.Allocator) void {
 /// reported and checked (report.zig). Native has no source total (R-4), and a
 /// native line the wrapper skips is a failure: it exists to be run
 /// (D48ZigWorkOrder.md Z-10).
-fn runSource(source: []const u8) !void {
+pub fn runSource(source: []const u8) !void {
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -875,22 +875,18 @@ fn runSource(source: []const u8) !void {
         }
         rep.file(file, out.passed, out.skipped, out.failed, &out.reasons, out.failures.items);
     }
-    if (is_native) rep.checkRows(files) else rep.finish();
+    if (!is_native) rep.finish();
     try rep.check();
 }
 
-test "rosetta wrapper dectest" {
-    try runSource("dectest");
-}
-
-test "rosetta wrapper fptest" {
-    try runSource("fptest");
-}
-
-test "rosetta wrapper intel" {
-    try runSource("intel");
-}
-
-test "rosetta wrapper native" {
-    try runSource("native");
+/// The native files this runner runs (native.index minus native.exclude) are
+/// exactly expected.tsv's native rows.
+pub fn nativeSelection() !void {
+    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var threaded: std.Io.Threaded = .init(a, .{});
+    var rep = report.Report.init(a, "wrapper", "native");
+    rep.checkRows(native_corpus.selection(a, threaded.io(), shared.CORPUS_DIR, "wrapper").run.items);
+    try rep.checkRowsOnly();
 }

@@ -94,34 +94,3 @@ pub fn isExactPowerOf10(x: D128) bool {
 
 const parse = @import("d128_parse.zig");
 const print = @import("d128_print.zig");
-const expect = std.testing.expect;
-
-fn approx(x: D128, comptime lit: []const u8) bool {
-    // Compare the first ~30 significant digits of the scientific rendering.
-    var buf: [64]u8 = undefined;
-    const n = print.d128_format(x, print.FORMAT_AUTO, &buf);
-    const s = buf[0..@intCast(n)];
-    return std.mem.startsWith(u8, s, lit);
-}
-
-test "log10 exact powers of ten" {
-    try expect(d.d128_u128(d128_log10_tte(d.decimalFNZ_64x64(false, 0, 1000, 0))).v == 3); // log10(1000)=3
-    try expect(d.d128_isZER(d128_log10_tte(d.decimalFNZ_64x64(false, 0, 1, 0)))); // log10(1)=0
-    // log10(100000) = 5.
-    try expect(d.d128_u128(d128_log10_tte(d.decimalFNZ_64x64(false, 5, 1, 0))).v == 5);
-}
-
-test "ln and log10 of known values" {
-    // ln(1) = 0 exactly.
-    try expect(d.d128_isZER(d128_ln_tte(d.decimalFNZ_64x64(false, 0, 1, 0))));
-    // ln(10) ≈ 2.302585092994045684017991454684364...
-    try expect(approx(d128_ln_tte(d.decimalFNZ_64x64(false, 0, 10, 0)), "2.302585092994045684017991454684"));
-    // log10(2) ≈ 0.301029995663981195213738894724...
-    try expect(approx(d128_log10_tte(d.decimalFNZ_64x64(false, 0, 2, 0)), "0.301029995663981195213738894724"));
-    // ln of negative → NaN + invalid.
-    var sink = @import("flags.zig").Flags.new();
-    var ctx = Context.ieee754(&sink);
-    try expect(d.d128_isQNAN(d128_ln_ctx(d.decimalFNZ_64x64(true, 0, 1, 0), &ctx)) and ctx.isSet(.INVALID_OPERATION));
-    // ln(0) = -inf + divByZero.
-    try expect(d.d128_isINF(d128_ln_ctx(d.d128_zero(false, 0), &ctx)) and ctx.isSet(.DIVISION_BY_ZERO));
-}

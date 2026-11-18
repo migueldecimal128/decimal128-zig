@@ -4,7 +4,6 @@
 //! (here, native `u128`/`u256` clz — D-Z2). Lengths are recomputed, never cached
 //! (D7).
 
-const std = @import("std");
 const tables = @import("primitive_tables.zig");
 const u256mod = @import("u256.zig");
 const verify = @import("../verify.zig").verify;
@@ -85,27 +84,4 @@ pub fn digitLen_int_256_withBitLen(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, b
         tables.pow10_256_dw3(b),
     ) < 0;
     return if (less) loDigitCount else loDigitCount + 1;
-}
-
-const expectEqual = std.testing.expectEqual;
-
-test "bitLen 128/256" {
-    try expectEqual(@as(i64, 0), bitLen_int_128(0, 0));
-    try expectEqual(@as(i64, 1), bitLen_int_128(1, 0));
-    try expectEqual(@as(i64, 65), bitLen_int_128(0, 1));
-    try expectEqual(@as(i64, 130), bitLen_int_256(tables.pow10_256_dw0(0), tables.pow10_256_dw1(0), tables.pow10_256_dw2(0), tables.pow10_256_dw3(0))); // 10^39
-}
-
-test "digitLen 128 across the decade boundary" {
-    try expectEqual(@as(i64, 1), digitLen_int_128(9, 0));
-    try expectEqual(@as(i64, 2), digitLen_int_128(10, 0));
-    try expectEqual(@as(i64, 39), digitLen_int_128(tables.pow10_128_dw0(38), tables.pow10_128_dw1(38))); // 10^38 has 39 digits
-}
-
-test "digitLen 256 and 32" {
-    // 10^39 has 40 digits.
-    try expectEqual(@as(i64, 40), digitLen_int_256(tables.pow10_256_dw0(0), tables.pow10_256_dw1(0), tables.pow10_256_dw2(0), tables.pow10_256_dw3(0)));
-    try expectEqual(@as(i64, 0), digitLen_int_32(0)); // digitLen(0) == 0
-    try expectEqual(@as(i64, 3), digitLen_int_32(100));
-    try expectEqual(@as(i64, 10), digitLen_int_32(2000000000));
 }

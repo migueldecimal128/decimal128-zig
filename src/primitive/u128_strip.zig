@@ -3,7 +3,6 @@
 //! BARRETT_POW10_MAX; a nonzero remainder ends the bulk phase and a dword tail
 //! helper finishes the job. Precondition: c is nonzero.
 
-const std = @import("std");
 const Stripped128StripCount = @import("stripped128_strip_count.zig").Stripped128StripCount;
 const barrett = @import("div_pow10_barrett.zig");
 const mulPow10_128_128 = @import("mul_pow10.zig").mulPow10_128_128;
@@ -83,25 +82,4 @@ fn u64StripTrailingZeroDigits(dw: u64, maxToStrip: i64) StripTail {
         ntzd += 1;
     }
     return StripTail{ .t = t, .ntzd = ntzd };
-}
-
-const expectEqual = std.testing.expectEqual;
-
-fn checkStrip(x: u128, maxToStrip: i64, want_stripped: u128, want_count: i64) !void {
-    const r = strip_s128sc_128(
-        @bitCast(@as(u64, @truncate(x))),
-        @bitCast(@as(u64, @truncate(x >> 64))),
-        maxToStrip,
-    );
-    const got = (@as(u128, @as(u64, @bitCast(r.strippedDw1))) << 64) | @as(u128, @as(u64, @bitCast(r.strippedDw0)));
-    try expectEqual(want_stripped, got);
-    try expectEqual(want_count, r.stripCount);
-}
-
-test "strip trailing zero digits" {
-    try checkStrip(123000, 10, 123, 3);
-    try checkStrip(1000000000000000000, 10, 100000000, 10); // capped at 10 strips
-    try checkStrip(45, 5, 45, 0); // no trailing zeros
-    try checkStrip(100000000000000000000000000000000000, 40, 1, 35); // 10^35
-    try checkStrip(120, 1, 12, 1); // limit caps below available
 }

@@ -102,33 +102,3 @@ pub inline fn shr_256_256(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, n: i64) U2
 pub inline fn shr_256_256_typed(x: U256, n: i64) U256 {
     return shr_256_256(x.dw0(), x.dw1(), x.dw2(), x.dw3(), n);
 }
-
-const expectEqual = std.testing.expectEqual;
-
-test "dword surface round-trips" {
-    const x = U256.new(1, 2, 3, 4);
-    try expectEqual(@as(i64, 1), x.dw0());
-    try expectEqual(@as(i64, 2), x.dw1());
-    try expectEqual(@as(i64, 3), x.dw2());
-    try expectEqual(@as(i64, 4), x.dw3());
-    try expectEqual(@as(u256, (@as(u256, 4) << 192) | (@as(u256, 3) << 128) | (@as(u256, 2) << 64) | 1), x.v);
-}
-
-test "bitLen" {
-    try expectEqual(@as(i64, 0), U256.zero().bitLen());
-    try expectEqual(@as(i64, 1), U256.one().bitLen());
-    try expectEqual(@as(i64, 256), U256.new(0, 0, 0, @bitCast(@as(u64, 0x8000_0000_0000_0000))).bitLen());
-}
-
-test "shifts cross limb boundaries" {
-    const x = shl1_256_256(0, 0, 0, @bitCast(@as(u64, 0x8000_0000_0000_0000)));
-    try expectEqual(@as(u256, 0), x.v); // top bit shifted out
-    const y = shr_256_256(0, 0, 0, 1, 128); // 2^192 >> 128 == 2^64
-    try expectEqual(U256.new(0, 1, 0, 0).v, y.v);
-}
-
-test "cmp orders by magnitude" {
-    try expectEqual(@as(i64, -1), cmp_int_256x256(0, 0, 0, 1, 0, 0, 0, 2));
-    try expectEqual(@as(i64, 1), cmp_int_256x256(5, 0, 0, 0, 4, 0, 0, 0));
-    try expectEqual(@as(i64, 0), cmp_int_256x256(1, 2, 3, 4, 1, 2, 3, 4));
-}

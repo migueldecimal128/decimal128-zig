@@ -108,20 +108,3 @@ pub inline fn d128_square_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Conte
     }
     return d128_multiply_slow_rnd_ctxnull(x, x, rounding, ctxnull);
 }
-
-// MARK: - Tests
-
-const expect = std.testing.expect;
-
-fn eq(dd: D128, sign: bool, qExp: i64, coeff: u128) bool {
-    return (d.d128_isNegative(dd) == sign) and (d.d128_qExp(dd) == qExp) and (d.d128_u128(dd).v == coeff);
-}
-
-// Multiply value/flags coverage (fast path, sign, wide-product rounding, and the
-// inf/NaN dispatch) lives in the shared Rosetta corpus (dectest dqMultiply +
-// native multiply / mul*). Retained here: the `square` self-op, kept per the
-// punchlist as a deferred-dedup residual.
-test "square is non-negative" {
-    // (-3)^2 = 9.
-    try expect(eq(d128_square_tte(d.decimalFNZ_64x64(true, 0, 3, 0)), false, 0, 9));
-}

@@ -231,29 +231,3 @@ fn compoundStripToU128(t: D48) D48 {
 // MARK: - Tests
 
 const print = @import("d128_print.zig");
-const expect = std.testing.expect;
-
-fn approx(x: D128, comptime lit: []const u8) bool {
-    var buf: [64]u8 = undefined;
-    const nn = print.d128_format(x, print.FORMAT_AUTO, &buf);
-    return std.mem.startsWith(u8, buf[0..@intCast(nn)], lit);
-}
-
-test "compound = (1+x)^n" {
-    // compound(0.05, 3) = 1.05^3 = 1.157625.
-    try expect(approx(d128_compound_tte(d.decimalFNZ_64x64(false, -2, 5, 0), 3), "1.157625"));
-    // compound(x, 0) = 1; compound(0, n) = 1.
-    try expect(d.d128_u128(d128_compound_tte(d.decimalFNZ_64x64(false, -2, 5, 0), 0)).v == 1);
-    try expect(d.d128_u128(d128_compound_tte(d.d128_zero(false, 0), 5)).v == 1);
-}
-
-test "compound edge cases" {
-    var sink = @import("flags.zig").Flags.new();
-    var ctx = Context.ieee754(&sink);
-    // x < -1 → NaN + invalid.
-    try expect(d.d128_isQNAN(d128_compound_ctx(d.decimalFNZ_64x64(true, 0, 2, 0), 3, &ctx)) and ctx.isSet(.INVALID_OPERATION));
-    // x = -1 exactly, n > 0 → +0.
-    try expect(d.d128_isZER(d128_compound_tte(d.decimalFNZ_64x64(true, 0, 1, 0), 3)));
-    // x = -1, n < 0 → +inf.
-    try expect(d.d128_isINF(d128_compound_ctx(d.decimalFNZ_64x64(true, 0, 1, 0), -2, &ctx)) and ctx.isSet(.DIVISION_BY_ZERO));
-}

@@ -8,7 +8,6 @@
 //! Native u192/u384 (D-Z2/D-Z9): the C comba mul384_192x192 collapses to a
 //! native widening multiply here; strip / shift / residue mirror the 256 kernel.
 
-const std = @import("std");
 const Quot128Residue = @import("quot128_residue.zig").Quot128Residue;
 const residue = @import("residue.zig");
 const U128 = @import("u128.zig").U128;
@@ -67,58 +66,3 @@ pub fn divPow10_q128res_192_recipmul(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64,
 
 const divPow10_q128res_256_recipmul =
     @import("div_pow10_recipmul256.zig").divPow10_q128res_256_recipmul;
-const expectEqual = std.testing.expectEqual;
-
-// Build x = q0·10^pow10 + r0, gate to A = x>>(pow10-1) < 2^191, feed it to the
-// 3x3 kernel and confirm the quotient + residue vs exact reference arithmetic
-// AND bit-identity with the 4x4 256-kernel (the primary oracle).
-fn checkComposed(q0: u128, r0: u128, pow10: i64) !void {
-    const divisor: u512 = std.math.pow(u512, 10, @intCast(pow10));
-    std.debug.assert(@as(u512, r0) < divisor);
-    const x512: u512 = @as(u512, q0) * divisor + @as(u512, r0);
-    if ((x512 >> 256) != 0) {
-        return; // not a 256-bit dividend; skip
-    }
-    const x: u256 = @truncate(x512);
-    const sh: u8 = @intCast(pow10 - 1);
-    if ((x >> sh) >> 191 != 0) {
-        return; // A >= 2^191: outside the 3x3 gate
-    }
-    const dw0: i64 = @bitCast(@as(u64, @truncate(x)));
-    const dw1: i64 = @bitCast(@as(u64, @truncate(x >> 64)));
-    const dw2: i64 = @bitCast(@as(u64, @truncate(x >> 128)));
-    const dw3: i64 = @bitCast(@as(u64, @truncate(x >> 192)));
-    const r = divPow10_q128res_192_recipmul(dw0, dw1, dw2, dw3, pow10);
-    const q = (@as(u128, @as(u64, @bitCast(r.quotDw1))) << 64) | @as(u128, @as(u64, @bitCast(r.quotDw0)));
-    try expectEqual(q0, q);
-    const expected: residue.Residue = if (r0 == 0)
-        residue.RESIDUE_EXACT
-    else if (2 * @as(u512, r0) < divisor)
-        residue.RESIDUE_LT_HALF
-    else if (2 * @as(u512, r0) == divisor)
-        residue.RESIDUE_HALF
-    else
-        residue.RESIDUE_GT_HALF;
-    try expectEqual(expected, r.residue);
-    // PRIMARY: bit-identical to the 4x4 256-kernel.
-    const r256 = divPow10_q128res_256_recipmul(dw0, dw1, dw2, dw3, pow10);
-    try expectEqual(r256.quotDw0, r.quotDw0);
-    try expectEqual(r256.quotDw1, r.quotDw1);
-    try expectEqual(r256.residue, r.residue);
-}
-
-test "recipmul192 quotient and residue vs reference and 4x4" {
-    const big: u128 = (@as(u128, 1) << 120) + 1234567;
-    var p: i64 = 1;
-    while (p <= 77) : (p += 1) {
-        const divisor: u512 = std.math.pow(u512, 10, @intCast(p));
-        const half: u128 = @truncate(divisor >> 1);
-        try checkComposed(big, 0, p);
-        try checkComposed(big, 1, p);
-        if (half > 0) {
-            try checkComposed(big, half, p);
-            try checkComposed(big, half + 1, p);
-        }
-        try checkComposed(12345, @truncate(divisor - 1), p);
-    }
-}

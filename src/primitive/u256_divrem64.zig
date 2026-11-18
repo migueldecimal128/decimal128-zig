@@ -48,19 +48,3 @@ pub fn divRem_q256r64_256x64(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, y0: i64
 pub fn divRem256by64_typed(x: U256, y: u64) Quot256Rem64 {
     return divRem_q256r64_256x64(x.dw0(), x.dw1(), x.dw2(), x.dw3(), @bitCast(y));
 }
-
-test "256 by 64 exact and remainder" {
-    // (2^192 + 5) / 2^32-ish; use a concrete check via native u256.
-    const x = @import("u256.zig").U256.new(7, 11, 13, 17);
-    const qr = divRem_q256r64_256x64(x.dw0(), x.dw1(), x.dw2(), x.dw3(), 1000003);
-    const q = @import("u256.zig").U256.new(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3).v;
-    const rem: u256 = @as(u64, @bitCast(qr.remDw0));
-    try std.testing.expectEqual(x.v / 1000003, q);
-    try std.testing.expectEqual(x.v % 1000003, rem);
-}
-
-test "divide by one is identity" {
-    const qr = divRem_q256r64_256x64(1, 2, 3, 4, 1);
-    try std.testing.expectEqual(@as(i64, 4), qr.quotDw3);
-    try std.testing.expectEqual(@as(i64, 0), qr.remDw0);
-}

@@ -95,6 +95,26 @@ pub const d128_isEqual = cmpmod.d128_isEqual;
 pub const d128_isLess = cmpmod.d128_isLess;
 pub const d128_isLessEqual = cmpmod.d128_isLessEqual;
 pub const d128_isUnordered = cmpmod.d128_isUnordered;
+pub const d128_isNotEqual = cmpmod.d128_isNotEqual;
+pub const d128_isGreater = cmpmod.d128_isGreater;
+pub const d128_isGreaterEqual = cmpmod.d128_isGreaterEqual;
+pub const d128_isOrdered = cmpmod.d128_isOrdered;
+pub const d128_isNotGreater = cmpmod.d128_isNotGreater;
+pub const d128_isNotLess = cmpmod.d128_isNotLess;
+pub const d128_isGreaterUnordered = cmpmod.d128_isGreaterUnordered;
+pub const d128_isLessUnordered = cmpmod.d128_isLessUnordered;
+pub const d128_isEqualSignaling_ctx = cmpmod.d128_isEqualSignaling_ctx;
+pub const d128_isNotEqualSignaling_ctx = cmpmod.d128_isNotEqualSignaling_ctx;
+pub const d128_isLessSignaling_ctx = cmpmod.d128_isLessSignaling_ctx;
+pub const d128_isLessEqualSignaling_ctx = cmpmod.d128_isLessEqualSignaling_ctx;
+pub const d128_isGreaterSignaling_ctx = cmpmod.d128_isGreaterSignaling_ctx;
+pub const d128_isGreaterEqualSignaling_ctx = cmpmod.d128_isGreaterEqualSignaling_ctx;
+pub const d128_isUnorderedSignaling_ctx = cmpmod.d128_isUnorderedSignaling_ctx;
+pub const d128_isOrderedSignaling_ctx = cmpmod.d128_isOrderedSignaling_ctx;
+pub const d128_isNotGreaterSignaling_ctx = cmpmod.d128_isNotGreaterSignaling_ctx;
+pub const d128_isNotLessSignaling_ctx = cmpmod.d128_isNotLessSignaling_ctx;
+pub const d128_isGreaterUnorderedSignaling_ctx = cmpmod.d128_isGreaterUnorderedSignaling_ctx;
+pub const d128_isLessUnorderedSignaling_ctx = cmpmod.d128_isLessUnorderedSignaling_ctx;
 
 // MARK: - Transcendental / power math (tte + rnd + ctx)
 

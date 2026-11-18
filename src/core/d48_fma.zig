@@ -102,28 +102,3 @@ pub fn d48_fma(x: D48, y: D48, c: D48) D48 {
     }
     return d48_addWide(prodSign, prodQ, prod, d48mod.d48_signFlag(c), d48mod.d48_qExp(c), d48mod.d48_u320(c));
 }
-
-const expect = std.testing.expect;
-const expectEqual = std.testing.expectEqual;
-
-fn d48eq(d: D48, sign: bool, qExp: i64, coeff: u192) bool {
-    return (d48mod.d48_signFlag(d) == sign) and (d48mod.d48_qExp(d) == qExp) and (d48mod.d48_u160(d).v == coeff);
-}
-fn f(sign: bool, qExp: i64, c: u192) D48 {
-    return d48mod.d48_fromSignQExp_160(sign, qExp, .{ .v = c });
-}
-
-test "d48 fma basic and cancellation" {
-    try expect(d48eq(d48_fma(f(false, 0, 3), f(false, 0, 4), f(false, 0, 5)), false, 0, 17));
-    try expect(d48mod.d48_isZero(d48_fma(f(false, 0, 3), f(false, 0, 4), f(true, 0, 12))));
-}
-
-test "d48 fma worst-case like-sign sum stays below 10^96" {
-    // x = y = c = 10^48 - 1 at every exponent gap 0..200 (work order §2).
-    const nines: u192 = std.math.pow(u192, 10, 48) - 1;
-    var gap: i64 = -200;
-    while (gap <= 200) : (gap += 1) {
-        const r = d48_fma(f(false, 0, nines), f(false, 0, nines), f(false, gap, nines));
-        try expectEqual(@as(i64, 48), d48mod.d48_digitLen(r));
-    }
-}

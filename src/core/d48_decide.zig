@@ -164,23 +164,3 @@ pub fn finalizeD48_ctxnull(r: D48, rounding: Round, ctxnull: ?*Context) D128 {
     const c = d48mod.d48_u320(r);
     return finalize.finalize_256_ctxnull(d48mod.d48_signFlag(r), d48mod.d48_qExp(r), U256.new(c.dw0(), c.dw1(), c.dw2(), 0), residue.RESIDUE_EXACT, rounding, ctxnull);
 }
-
-// MARK: - Tests
-
-const expect = std.testing.expect;
-
-fn amb(coeff: u320, qExp: i64, e: u320) bool {
-    return d48_ambiguous(.{ .v = coeff }, qExp, .{ .v = e });
-}
-
-test "d48_ambiguous: tails near 0, half and a unit" {
-    const p47: u320 = std.math.pow(u320, 10, 47);
-    // 48 digits at qExp −47: drops 14 digits, unit 10^14.
-    try expect(!amb(p47 + 123_456_789_012, -47, 100)); // tail far from all three
-    try expect(amb(p47 + 50, -47, 100)); // near 0
-    try expect(amb(p47 + 50_000_000_000_000 - 3, -47, 100)); // near half
-    try expect(amb(p47 + 50_000_000_000_000 + 100, -47, 100)); // near half, from above
-    try expect(!amb(p47 + 50_000_000_000_000 + 101, -47, 100)); // just outside
-    try expect(amb(p47 + 99_999_999_999_990, -47, 100)); // near the next unit
-    try expect(!amb(p47 + 50, -47, 0)); // exact values are never ambiguous
-}
