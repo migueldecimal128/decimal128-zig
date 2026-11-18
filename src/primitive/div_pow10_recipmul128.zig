@@ -61,6 +61,10 @@ const RMP10_128_S128 = [39]u8{
     34, 34, 36, 38, 41, 42, 41, 44, 44, 46, 49, 50, 50,
 };
 
+/// Single reciprocal-multiply kernel for x / 10^pow10 (128-bit dividend), pow10
+/// 1..38, returning the quotient and the classified residue. One 128*128->256
+/// multiply plus a shift, uniform across the whole range. Backs Core's divPow10
+/// dispatch for pow10 >= 2 (pow10 == 1 keeps the divide-by-10 magic).
 pub fn divPow10_q128res_128_recipmul(xDw0: i64, xDw1: i64, pow10: i64) Quot128Residue {
     if ((pow10 > 0) and (pow10 <= 38)) {
         const m = RMP10_128_M[@intCast(pow10)];

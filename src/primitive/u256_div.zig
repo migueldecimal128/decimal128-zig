@@ -15,7 +15,7 @@ const arith = @import("u128_arith.zig");
 const residue = @import("residue.zig");
 const verify = @import("../verify.zig").verify;
 
-/// x / y, x % y (256-bit quotient, 128-bit divisor).
+/// Returns `(x / y, x % y)`.
 pub fn u256DivRem128(x: U256, y: U128) Quot256Rem128 {
     if (y.dw1() == 0) { // divisor fits in 64 bits
         const qr = divRem_q256r64_256x64(x.dw0(), x.dw1(), x.dw2(), x.dw3(), y.dw0());
@@ -53,8 +53,8 @@ pub fn u256DivRem_128(x: U256, y: U128) Quot128Rem128 {
     return Quot128Rem128.new(qr.quotDw0, qr.quotDw1, qr.remDw0, qr.remDw1);
 }
 
-/// x / y with the discarded remainder's residue (128-bit divisor; quotient fits
-/// in 128 bits). The divider behind D128 divide.
+/// x / y with the residue of the discarded remainder (128-bit divisor; the
+/// quotient fits in 128 bits). The divider behind D128 divide.
 pub fn u256DivResidue_128(x: U256, y: U128) Quot128Residue {
     const qr = u256DivRem_128(x, y);
     const res = residue.residueFromRemainderDivisor_128(qr.remDw0, qr.remDw1, y.dw0(), y.dw1());

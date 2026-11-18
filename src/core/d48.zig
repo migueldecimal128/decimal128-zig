@@ -23,7 +23,8 @@ pub const D48 = struct {
     qExpAndSignBit: i32,
 };
 
-/// From an explicit sign, qExp, and a coefficient below 10^48 (held as a U192).
+/// From an explicit sign, qExp, and a coefficient below 10^48 (the value is
+/// < 2^160, held as a U192).
 pub inline fn d48_fromSignQExp_160(sign: bool, qExp: i64, coeff: U192) D48 {
     return d48_fromSignQExp_64x64x64(sign, qExp, coeff.dw0(), coeff.dw1(), coeff.dw2());
 }
@@ -57,7 +58,7 @@ pub inline fn d48_negated(x: D48) D48 {
     r.qExpAndSignBit = x.qExpAndSignBit ^ 1;
     return r;
 }
-/// The coefficient as a U192 / U320 value (the limb fields are the uniform surface).
+/// The coefficient as a U192 / U320 value.
 pub inline fn d48_u160(x: D48) U192 {
     return U192.new(x.coeffDw0, x.coeffDw1, x.coeffDw2);
 }
@@ -86,6 +87,8 @@ pub fn d48_square(x: D48) D48 {
     return d48_finalize.d48_finalize_320(false, zExp, p, residue.RESIDUE_EXACT);
 }
 
+/// n as a D48 (exact, qExp 0); |n| is taken as unsigned, so the minimum is
+/// safe.
 pub fn d48_fromInt32(n: i64) D48 {
     const mag: u64 = @abs(n); // |n|, minInt(i64) safe
     return d48_fromSignQExp_64x64x64(n < 0, 0, @bitCast(mag), 0, 0);

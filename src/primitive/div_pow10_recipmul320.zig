@@ -20,15 +20,19 @@ const tables = @import("div_pow10_recipmul320_tables.zig");
 /// BCE mask for the 128-entry RMP10_320 tables.
 pub const RMP10_320_BCE: i64 = 0x7F;
 
+/// The 320-bit-dividend recipmul divPow10 kernel for the D48 domain: x / 10^k
+/// with the residue of the discarded digits. Contract: 1 <= k <= 96, x < 10^96
+/// (every D48 intermediate).
 pub fn divPow10_q320res_320_recipmul(x: U320, k: i64) Quot320Residue {
     return recipmul320(x, k);
 }
 
 // Fixed-k entry points for d48_finalize_320's common drops: a 95-96-digit
-// product loses 47 or 48 digits, a 49-digit quotient 1. `recipmul320` is an
-// `inline fn`, so with a literal k the table reads, the shift amounts and the
-// limb selection fold at compile time.
+// product loses 47 or 48 digits, a 49-digit quotient 1. With k a constant, the
+// table reads, the shift amounts and the limb selection fold at compile time.
 pub fn divPow10_q320res_320_recipmul_48(x: U320) Quot320Residue {
+    // recipmul320 is an inline fn, so with a literal k the folding happens at
+    // compile time.
     return recipmul320(x, 48);
 }
 

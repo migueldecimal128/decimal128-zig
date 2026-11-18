@@ -27,14 +27,14 @@ const d48mod = @import("d48.zig");
 const D48 = d48mod.D48;
 const verify = @import("../verify.zig").verify;
 
-/// True if a value R = coeff·10^qExp, known only to within ±e units of its last
+/// True if a value R = coeff*10^qExp, known only to within +/-e units of its last
 /// digit, could round differently into decimal128 than R itself: the digits that
 /// rounding drops (to 34 digits, or further in the subnormal range) lie within e
 /// of 0, of half a unit, or of a whole unit. e == 0 means R is exact.
 ///
-/// The unit 10^drop is never built as a value (Z-3): each comparison against it
-/// is cmp_int_320_pow10. tail ≥ unit − e ⇔ tail + e ≥ 10^drop, and (the unit is
-/// even) |tail − unit/2| ≤ e ⇔ 2·tail − 2e ≤ 10^drop ≤ 2·tail + 2e.
+/// The unit 10^drop is never built as a value (D-4): each comparison against it
+/// is cmp_int_320_pow10. tail >= unit - e <=> tail + e >= 10^drop, and (the unit is
+/// even) |tail - unit/2| <= e <=> 2*tail - 2e <= 10^drop <= 2*tail + 2e.
 pub fn d48_ambiguous(coeff: U320, qExp: i64, e: U320) bool {
     if (coeff.isZero() or e.isZero()) {
         return false;
@@ -69,9 +69,9 @@ pub fn d48_ambiguous(coeff: U320, qExp: i64, e: U320) bool {
     return pow10m.cmp_int_320_pow10(u320m.sub_320_320x320(twoTail, twoE), drop) <= 0;
 }
 
-/// Emit an exact result c·10^q (c with trailing zeros stripped) at the exponent
+/// Emit an exact result c*10^q (c with trailing zeros stripped) at the exponent
 /// closest to `preferred`: pad zeros toward it, at most to 34 digits and not
-/// below Etiny (IEEE 754-2019 §5.2 / the D128 ops' preferred-exponent rule).
+/// below Etiny (IEEE 754-2019 Section 5.2 / the D128 ops' preferred-exponent rule).
 pub fn d48_exactWithPreferred(sign: bool, cIn: U128, qIn: i64, preferred: i64, rounding: Round, ctxnull: ?*Context) D128 {
     var c = cIn;
     var q = qIn;
@@ -113,18 +113,18 @@ pub fn d48_forceInexact(dd: D128, ctxnull: ?*Context) D128 {
 pub const TINY_SCI_EXP: i64 = -35;
 
 /// e^u for a tiny u (see TINY_SCI_EXP): 1 + u, decided by u's sign alone.
-/// Rounds 1⁺ (just above one) or 1⁻ (just below) into decimal128.
+/// Rounds 1+ (just above one) or 1- (just below) into decimal128.
 pub fn d48_onePlusTiny(positive: bool, rounding: Round, ctxnull: ?*Context) D128 {
     return d48_nudge_320(false, 0, U320.fromDw0(1), positive, rounding, ctxnull);
 }
 
-/// round(v ± tiny) for an exact value v = ±coeff·10^qExp (coeff != 0, below
-/// 10^77): v moved toward +∞ (`up`) or −∞ by less than any ulp, rounded once
-/// into decimal128, Inexact (LogP1ExpM1WorkOrder.md §3, the nudge helper;
+/// round(v +/- tiny) for an exact value v = +/-coeff*10^qExp (coeff != 0, below
+/// 10^77): v moved toward +inf (`up`) or -inf by less than any ulp, rounded once into
+/// decimal128, Inexact (LogP1ExpM1WorkOrder.md Section 3, the nudge helper;
 /// d48_onePlusTiny is v = 1). v may be a decimal128 point, a midpoint, or any
 /// other value. coeff is first scaled to at least 35 digits, so the final round
 /// always drops a digit; the tiny is then a residue below coeff's last digit:
-/// magnitude up is coeff + (0, ½), magnitude down (coeff − 1) + (½, 1).
+/// magnitude up is coeff + (0, 1/2), magnitude down (coeff - 1) + (1/2, 1).
 pub fn d48_nudge_320(sign: bool, qExp: i64, coeffIn: U320, up: bool, rounding: Round, ctxnull: ?*Context) D128 {
     var c = coeffIn;
     var q = qExp;

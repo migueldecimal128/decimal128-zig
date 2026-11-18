@@ -9,14 +9,17 @@ const cmpMagFnzFnz = @import("d128_arith_compare.zig").cmpMagFnzFnz;
 const cmp_int_128x128 = @import("../primitive/u128_arith.zig").cmp_int_128x128;
 const verify = @import("../verify.zig").verify;
 
+/// Returns `true` iff `x` totalOrders before-or-equal-to `other`.
 pub fn d128_isTotallyOrdered(x: D128, other: D128) bool {
     return d128_compareTotal(x, other) <= 0;
 }
 
+/// Returns `true` iff `|x|` totalOrders before-or-equal-to `|other|`.
 pub fn d128_isTotallyOrderedMag(x: D128, other: D128) bool {
     return d128_compareTotalMag(x, other) <= 0;
 }
 
+/// Internal: returns negative / 0 / positive, like memcmp.
 pub fn d128_compareTotal(x: D128, y: D128) i64 {
     const xSignMask = d.d128_signMask(x); // 0 or −1
     const ySignMask = d.d128_signMask(y);
@@ -95,7 +98,8 @@ inline fn cmpInt(a: i64, b: i64) i64 {
     return 0;
 }
 
-// (cmp ^ signMask) − signMask: cmp when signMask==0, −cmp when signMask==−1.
+// (cmp ^ signMask) - signMask: cmp when signMask == 0, -cmp when signMask ==
+// -1.
 inline fn negateForSign(cmp: i64, signMask: i64) i64 {
     return (cmp ^ signMask) -% signMask;
 }

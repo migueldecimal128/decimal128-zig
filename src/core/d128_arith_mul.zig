@@ -30,11 +30,13 @@ pub inline fn d128_multiply_ctx(x: D128, y: D128, ctx: *Context) D128 {
     return d128_multiply_rnd_ctxnull(x, y, ctx.round, ctx);
 }
 
-// Fast path: both coefficients fit in 64 bits (compact product), exponent sum in
-// range, and the 64×64 product fits in 112 bits (canonical significand) -> return
-// directly, no rounding, no flags. Otherwise tail-call the noinline slow entry;
-// this body stays tiny and (being `inline fn`) inlines via _tte/_rnd/_ctx.
+// Fast entry: both coefficients fit in 64 bits, the exponent sum is in range,
+// and the 64*64 product fits in 112 bits (a canonical coefficient): returns
+// directly, no rounding, no flags. Every other case tail-calls the out-of-line
+// d128_multiply_slow_rnd_ctxnull.
 pub inline fn d128_multiply_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    // The slow entry is noinline; this body is an inline fn, so it inlines via
+    // _tte/_rnd/_ctx into the operator.
     // ubdHi64 is [ qExp:14 | sign:1 | coeffHi:49 ]; a 15-bit left shift drops
     // sign+qExp, so the OR is zero iff both coeffHi49 fields are zero (both
     // coefficients fit in 64 bits). Shift as unsigned via @bitCast (no mask).
@@ -50,9 +52,10 @@ pub inline fn d128_multiply_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnu
     return d128_multiply_slow_rnd_ctxnull(x, y, rounding, ctxnull);
 }
 
-// Cold: wide 128×128->256 product (with its own fits-in-112 early-out before
-// finalize), plus the FNZ and non-finite cases. Kept out of line so the fast
-// entry stays inlinable; also called by square's fast entry.
+// Slow entry: the wide 128*128->256 product (with its own fits-in-112
+// early-out before finalize), plus the zero and non-finite cases. Kept out of
+// line so the fast entry stays small; square's fast entry also tail-calls
+// it.
 pub noinline fn d128_multiply_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const xHi49 = d.d128_hi49(x);
     const yHi49 = d.d128_hi49(y);
@@ -91,9 +94,9 @@ pub inline fn d128_square_ctx(x: D128, ctx: *Context) D128 {
     return d128_square_rnd_ctxnull(x, ctx.round, ctx);
 }
 
-// Square: x*x. The fast entry carries an x^2-specialized compact guard (single
-// operand check, sign always non-negative) and tail-calls the shared multiply
-// cold body for everything else.
+// Square: x*x. The fast entry carries a square-specialized compact guard (one
+// operand to check; the sign is always non-negative) and tail-calls the
+// multiply slow entry for everything else.
 pub inline fn d128_square_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     // See d128_multiply_rnd_ctxnull: the 15-bit left shift drops sign+qExp, so
     // this is zero iff x's coeffHi49 is zero (x fits in 64 bits).

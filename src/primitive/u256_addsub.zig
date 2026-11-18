@@ -16,11 +16,12 @@ inline fn p256(d0: i64, d1: i64, d2: i64, d3: i64) u256 {
     return U256.new(d0, d1, d2, d3).v;
 }
 
-/// 128 + 128 → 256 (never overflows: result is at most 129 bits).
+/// Returns `x + y` as a U256; cannot overflow.
 pub fn add_256_128x128(xDw0: i64, xDw1: i64, yDw0: i64, yDw1: i64) U256 {
     return U256{ .v = p128(xDw0, xDw1) + p128(yDw0, yDw1) };
 }
 
+/// Returns `x + y`, trapping on 256-bit overflow.
 pub fn add_256_256x64(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, y: i64) U256 {
     const r = @addWithOverflow(p256(xDw0, xDw1, xDw2, xDw3), @as(u256, @as(u64, @bitCast(y))));
     if (r[1] != 0) {
@@ -29,6 +30,7 @@ pub fn add_256_256x64(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, y: i64) U256 {
     return U256{ .v = r[0] };
 }
 
+/// Returns `x + y`, trapping on 256-bit overflow.
 pub fn add_256_256x128(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, yDw0: i64, yDw1: i64) U256 {
     const r = @addWithOverflow(p256(xDw0, xDw1, xDw2, xDw3), p128(yDw0, yDw1));
     if (r[1] != 0) {
@@ -37,6 +39,7 @@ pub fn add_256_256x128(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, yDw0: i64, yD
     return U256{ .v = r[0] };
 }
 
+/// Returns `x + y`, trapping on 256-bit overflow.
 pub fn add_256_256x256(
     xDw0: i64,
     xDw1: i64,
@@ -54,6 +57,7 @@ pub fn add_256_256x256(
     return U256{ .v = r[0] };
 }
 
+/// Returns `x - y`, trapping on underflow.
 pub fn sub_256_256x256(
     xDw0: i64,
     xDw1: i64,
@@ -71,8 +75,8 @@ pub fn sub_256_256x256(
     return U256{ .v = r[0] };
 }
 
-/// |x − y| and whether the operands were swapped (y > x); branch-free
-/// conditional negate via the borrow mask (D14).
+/// Returns `|x - y|` and whether the operands were swapped (y > x).
+/// Branch-free conditional negate; the borrow flag is the swap flag (D14).
 pub inline fn subAbs_d128swap_128x128(xDw0: i64, xDw1: i64, yDw0: i64, yDw1: i64) Diff128Swap {
     const x = (@as(u128, @as(u64, @bitCast(xDw1))) << 64) | @as(u128, @as(u64, @bitCast(xDw0)));
     const y = (@as(u128, @as(u64, @bitCast(yDw1))) << 64) | @as(u128, @as(u64, @bitCast(yDw0)));
@@ -83,6 +87,8 @@ pub inline fn subAbs_d128swap_128x128(xDw0: i64, xDw1: i64, yDw0: i64, yDw1: i64
     return Diff128Swap.from_diff(r, swap);
 }
 
+/// Returns `|x - y|` and whether the operands were swapped (y > x).
+/// Single-pass borrow chain + branch-free conditional negate (D2).
 pub fn subAbs_d256swap_256x128(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, yDw0: i64, yDw1: i64) Diff256Swap {
     // diff = x − y (mod 2^256), swap = borrow-out; then (diff ^ mask) −% mask
     // negates the diff when swap (D2).
@@ -94,6 +100,8 @@ pub fn subAbs_d256swap_256x128(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, yDw0:
     return Diff256Swap.from_diff(U256{ .v = (diff ^ mask) -% mask }, swap);
 }
 
+/// Returns `|x - y|` and whether the operands were swapped (y > x).
+/// Single-pass borrow chain + branch-free conditional negate (D2).
 pub fn subAbs_d256swap_256x256(
     xDw0: i64,
     xDw1: i64,

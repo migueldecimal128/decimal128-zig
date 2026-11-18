@@ -46,6 +46,12 @@ pub fn d128_pow_ctx(x: D128, y: D128, ctx: *Context) D128 {
     return d128_pow_rnd_ctxnull(x, y, ctx.round, ctx);
 }
 
+/// IEEE 754-2019 Section 9.2 pow(x, y): x raised to a decimal power. An integer
+/// y delegates to pown (or, beyond 32 bits, to powHugeIntegerY); the
+/// finite-nonzero core computes x^y = 10^(y * log10(x)) in D48 with one final
+/// rounding, then applies the GDAS preferred exponent floor(y * Q(x)).
+/// Correctly rounded, except within the documented 1-ulp gap
+/// (CrossPlatformArchitecture.md, "Transcendental accuracy").
 pub fn d128_pow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (d128_isExactIntegral(y)) {
         const n = toint.d128_toInt64TowardZero_ctxnull(y, null);
@@ -82,7 +88,7 @@ pub fn d128_pow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Contex
 }
 
 /// pow(x, y) for an integer y outside pown's i32 window (|y| >= 2^31): x's sign
-/// survives iff y is odd (IEEE 754-2019 §9.2.1); ±0 and ±1 take pown's cohorts.
+/// survives iff y is odd (IEEE 754-2019 Section 9.2.1); +/-0 and +/-1 take pown's cohorts.
 /// A finite non-zero |x| != 1 goes through powFromD48 with the result's sign; the
 /// result is never an exact decimal128 (PowHugeIntegerExponentWorkOrder.md HY-3).
 fn powHugeIntegerY(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
@@ -108,6 +114,7 @@ fn powHugeIntegerY(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     return powFromD48(x, y, 0, rounding, ctxnull, neg, true);
 }
 
+/// pow(+/-0, y), y finite non-integer. Sign is always positive (y can't be odd).
 fn powZerFnz(y: D128, ctxnull: ?*Context) D128 {
     if (d.d128_signFlag(y)) {
         return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, false); // y<0 → +inf
@@ -115,6 +122,7 @@ fn powZerFnz(y: D128, ctxnull: ?*Context) D128 {
     return d.d128_zero(false, 0); // y>0 → +0
 }
 
+/// pow(+/-inf, y), y finite non-integer.
 fn powInfFnz(y: D128) D128 {
     if (d.d128_signFlag(y)) {
         return d.d128_zero(false, 0); // y<0 → +0
@@ -122,6 +130,7 @@ fn powInfFnz(y: D128) D128 {
     return d.D128_POS_INFINITY; // y>0 → +inf
 }
 
+/// pow(x, +/-inf), x finite non-zero or +/-inf.
 fn powFnzInf(x: D128, y: D128) D128 {
     if (d.d128_isFNZ(x) and (compare.cmpMagFnzFnz(x, D128_POW_ONE) == 0)) {
         return d.d128_fromInt64(1);
@@ -155,12 +164,11 @@ fn powPreferredQExp(x: D128, y: D128) i64 {
     return imax(imin(l, Q_MAX), Q_TINY);
 }
 
-/// pow(x, y) = 10^u, u = y·log10(x), over D48, rounded once. The D48
-/// bound grows with |u|: log10(x)'s relative error ~E_LOG_D48 units becomes an
-/// absolute error |u|·1e−44 in u, a relative error ≈ 2.3·|u|·1e−44 of 10^u:
-/// < 1000·|u| units. An ambiguous result goes to the exact rules (powExact, then
-/// the tiny-argument rule); one they don't decide is rounded as is (the
-/// documented gap, CrossPlatformArchitecture.md §12).
+/// pow(x, y) = 10^u, u = y*log10(x), over D48, rounded once. The D48 bound grows
+/// with |u|: log10(x)'s relative error ~E_LOG_D48 units becomes an absolute error
+/// |u|*1e-44 in u, a relative error ~= 2.3*|u|*1e-44 of 10^u: < 1000*|u| units.
+/// An ambiguous result goes to the exact rules (powExact, then the tiny-argument
+/// rule); one they don't decide is rounded as is (the documented 1-ulp gap).
 /// `sign` is the result's sign (true only for a negative base to an odd huge
 /// integer y). `integerY`: y is an integer with |y| >= 2^31, so x^y is never an
 /// exact decimal128 -- no exact rules, and a D48 u that lands on an integer is
@@ -197,10 +205,10 @@ fn powFromD48(x: D128, y: D128, preferred: i64, rounding: Round, ctxnull: ?*Cont
     return expd48.finalizeScaled(sign, s.z, s.n, rounding, ctxnull);
 }
 
-/// x^y when it is exactly a decimal128 value (D48ZigPrototypeWorkOrder.md §6.7),
-/// for x > 0 and y not an integer; null otherwise. Write y = m/n in lowest terms
-/// (n = 2^a2·5^a5 >= 2) and x = 2^A·5^B·w with w coprime to 10. x^y is a finite
-/// decimal iff n | A, n | B and w = r^n; then x^y = 2^(A·m/n)·5^(B·m/n)·r^m. For
+/// x^y when it is exactly a decimal128 value (D48ZigPrototypeWorkOrder.md Section 6.7),
+/// for x > 0 and y not an integer; nil otherwise. Write y = m/n in lowest terms
+/// (n = 2^a2*5^a5 >= 2) and x = 2^A*5^B*w with w coprime to 10. x^y is a finite
+/// decimal iff n | A, n | B and w = r^n; then x^y = 2^(A*m/n)*5^(B*m/n)*r^m. For
 /// w > 1, r >= 3 and r^m < 10^34 bound n and m by 71, and m must be positive (a
 /// negative power of r doesn't terminate). Integer operations only; the result
 /// takes the exponent closest to `preferred` (pow's preferred exponent).
@@ -311,7 +319,8 @@ fn powExact(x: D128, y: D128, preferred: i64, rounding: Round, ctxnull: ?*Contex
 
 const POW10_34: u128 = 10_000_000_000_000_000_000_000_000_000_000_000;
 
-/// The exact integer fifth root of v, or null.
+/// The exact integer fifth root of v, or nil: binary search over r < 7*10^6
+/// (r^5 < 10^34), so no floating point and at most 23 steps.
 fn iroot5(v: u128) ?u128 {
     if (v >= POW10_34) {
         return null; // r^5 < 10^34 keeps r below 7·10^6
@@ -329,6 +338,7 @@ fn iroot5(v: u128) ?u128 {
     return if (lo * lo * lo * lo * lo == v) lo else null;
 }
 
+/// True iff x is an exact integer (a finite value with no fractional part).
 pub fn d128_isExactIntegral(x: D128) bool {
     if (!d.d128_isFIN(x)) {
         return false;
@@ -349,6 +359,7 @@ pub fn d128_isExactIntegral(x: D128) bool {
     return qr.residue == residue.RESIDUE_EXACT;
 }
 
+/// True iff x is an odd integer. The caller guarantees x is an exact integer.
 fn d128_isOddIntegral(x: D128) bool {
     const q = d.d128_qExp(x);
     if (q > 0) {

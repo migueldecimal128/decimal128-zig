@@ -26,46 +26,55 @@ pub const Context = struct {
         return Context{ .round = rounding, .flags = flags };
     }
 
-    /// IEEE 754 default context: tiesToEven over the given sink.
+    /// IEEE 754 default context. Equivalent to `Context()`.
     pub inline fn ieee754(flags: *Flags) Context {
         return Context.make(Round.ROUND_TIES_TO_EVEN, flags);
     }
 
-    /// A derived context with a new rounding direction, sharing this sink.
+    /// Returns a new context with the given rounding direction.
+    /// The returned context shares the same `flags` reference as `self`.
     pub inline fn withRounding(self: *const Context, newRounding: Round) Context {
         return Context.make(newRounding, self.flags);
     }
 
-    /// A derived context with a new rounding direction and a fresh caller sink.
+    /// Returns a new context with the given rounding direction and a
+    /// fresh, empty `Flags` sink.
     pub inline fn withRoundingAndNewFlags(newRounding: Round, newSink: *Flags) Context {
         return Context.make(newRounding, newSink);
     }
 
+    /// Whether the given exception flag is currently set.
     pub inline fn isSet(self: *const Context, exception: Exception754) bool {
         return self.flags.isSet(exception);
     }
+    /// Convenience predicate for the `overflow` flag.
     pub inline fn isOverflow(self: *const Context) bool {
         return self.isSet(.OVERFLOW);
     }
+    /// Convenience predicate for the `underflow` flag.
     pub inline fn isUnderflow(self: *const Context) bool {
         return self.isSet(.UNDERFLOW);
     }
+    /// Canonical letter rendering of the signaled exceptions (see `Flags`).
     pub inline fn exceptionLetters(self: *const Context, out: []u8) usize {
         return self.flags.exceptionLetters(out);
     }
     /// The raised exception flags as the raw `Int` bit word, bit positions per
-    /// `Exception754` (`INVALID_OPERATION=0 … INEXACT=4`). This is the Int-typed
+    /// `Exception754` (`INVALID_OPERATION=0 ... INEXACT=4`). This is the Int-typed
     /// boundary the wrapper reads to build its public `DecimalFlags` OptionSet
-    /// (CrossPlatformArchitecture.md §6.4); only the low 5 bits are ever set.
+    /// (CrossPlatformArchitecture.md Section 6.4); only the low 5 bits are ever set.
     pub inline fn exceptionFlagsInt(self: *const Context) i64 {
         return self.flags.raw();
     }
 };
 
+/// Whether this context's rounding direction is `towardNegative`.
 pub inline fn isRoundTowardNegative(ctx: *const Context) bool {
     return ctx.round.code == Round.ROUND_TOWARD_NEGATIVE.code;
 }
 
+/// The context-free counterpart of isRoundTowardNegative, used where no context
+/// is threaded: always false (the default rounding is ties-to-even).
 pub inline fn isRoundTowardNegative_quiet() bool {
     return false;
 }
@@ -75,11 +84,13 @@ pub inline fn isRoundTowardNegative_quiet() bool {
 // The `_ctxnull` inexact family require a live context (called only after a null
 // check by finalize); the div-by-zero / invalid / NaN helpers accept `?*Context`.
 
+/// Signals inexact and returns d.
 pub inline fn ctxSignalInexact_ctxnull(ctx: *Context, d: D128) D128 {
     ctx.flags.set(.INEXACT);
     return d;
 }
 
+/// Signals overflow and inexact, and returns d.
 pub inline fn ctxSignalInexactOverflow_ctxnull(ctx: *Context, d: D128) D128 {
     ctx.flags.set(.OVERFLOW);
     ctx.flags.set(.INEXACT);
@@ -92,6 +103,8 @@ pub inline fn ctxSignalInexactUnderflow_ctxnull(ctx: *Context, d: D128) D128 {
     return d;
 }
 
+/// Signals divisionByZero (when ctxnull is non-nil) and returns the infinity of
+/// the given sign.
 pub fn ctxSignalDivByZero_ctxnull(ctxnull: ?*Context, sign: bool) D128 {
     if (ctxnull) |c| {
         c.flags.set(.DIVISION_BY_ZERO);
@@ -99,6 +112,7 @@ pub fn ctxSignalDivByZero_ctxnull(ctxnull: ?*Context, sign: bool) D128 {
     return if (sign) d128mod.D128_NEG_INFINITY else d128mod.D128_POS_INFINITY;
 }
 
+/// Signals invalidOperation (when ctxnull is non-nil) and returns result.
 pub fn ctxSignalInvalidOperation_ctxnull(ctxnull: ?*Context, cause: InvalidCause, result: D128) D128 {
     _ = cause;
     if (ctxnull) |c| {
@@ -107,6 +121,9 @@ pub fn ctxSignalInvalidOperation_ctxnull(ctxnull: ?*Context, cause: InvalidCause
     return result;
 }
 
+/// Returns nan quieted and signals invalidOperation (when ctxnull is non-nil).
+/// The operand must be a NaN; callers pass one only when an operand was
+/// signaling.
 pub fn ctxSignalSNanOperandFound_ctxnull(ctxnull: ?*Context, nan: D128) D128 {
     verify(d128mod.d128_isNAN(nan), "");
     const quietedNaN = if (d128mod.d128_isSNAN(nan)) d128mod.d128_quieted(nan) else nan;
@@ -116,6 +133,9 @@ pub fn ctxSignalSNanOperandFound_ctxnull(ctxnull: ?*Context, nan: D128) D128 {
     return quietedNaN;
 }
 
+/// Selects and propagates the NaN of a two-operand operation: x's, unless only
+/// y is a NaN or only y is signaling. If either operand is signaling, the
+/// result is quieted and invalidOperation is signaled.
 pub fn ctxNanOperand2_ctxnull(ctxnull: ?*Context, x: D128, y: D128) D128 {
     verify(d128mod.d128_isNAN(x) or d128mod.d128_isNAN(y), "");
     const takeY = !d128mod.d128_isNAN(x) or (d128mod.d128_isSNAN(y) and !d128mod.d128_isSNAN(x));
@@ -128,6 +148,8 @@ pub fn ctxNanOperand2_ctxnull(ctxnull: ?*Context, x: D128, y: D128) D128 {
     return ctxSignalSNanOperandFound_ctxnull(ctxnull, theNaN);
 }
 
+/// Propagates a single NaN operand: a quiet NaN unchanged; a signaling NaN
+/// quieted, with invalidOperation signaled.
 pub fn ctxNanOperand1_ctxnull(ctxnull: ?*Context, x: D128) D128 {
     verify(d128mod.d128_isNAN(x), "");
     if (d128mod.d128_isQNAN(x)) {

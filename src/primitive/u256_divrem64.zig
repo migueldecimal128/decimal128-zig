@@ -16,6 +16,9 @@ inline fn u64c(dw: i64) u64 {
     return @bitCast(dw);
 }
 
+/// Returns `(x / y0, x % y0)` -- the simple-division unit
+/// (PrimitiveLayer.md D3, Section 4.4), full 256/64 quotient and 64-bit
+/// remainder, divisor nonzero.
 pub fn divRem_q256r64_256x64(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, y0: i64) Quot256Rem64 {
     const y: u64 = u64c(y0);
     if (y == 0) {

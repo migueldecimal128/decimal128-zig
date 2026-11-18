@@ -42,11 +42,13 @@ pub inline fn d128_subtract_ctx(x: D128, y: D128, ctx: *Context) D128 {
     return d128_subtract_rnd_ctxnull(x, y, ctx.round, ctx);
 }
 
-// Fast path: same exponent. Opposite signs -> magnitude add; same signs ->
-// magnitude subtract. A zero magnitude-subtract result falls through to the
-// noinline d128_subtract_slow_rnd_ctxnull, as does any non-fast case, so this
-// body stays tiny and (being `inline fn`) inlines via _tte/_rnd/_ctx into `-`.
+// Fast entry: same exponent and a coefficient sum that fits in 112 bits.
+// Opposite signs add the magnitudes; same signs subtract them, returning
+// directly unless the difference is zero. A zero difference, and every other
+// case, tail-calls the out-of-line d128_subtract_slow_rnd_ctxnull.
 pub inline fn d128_subtract_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    // The slow entry is noinline; this body is an inline fn, so it inlines via
+    // _tte/_rnd/_ctx into the operator.
     const xHi49 = d.d128_hi49(x);
     const yHi49 = d.d128_hi49(y);
     const hi49Sum = xHi49 + yHi49;
@@ -69,8 +71,9 @@ pub inline fn d128_subtract_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnu
     return d128_subtract_slow_rnd_ctxnull(x, y, rounding, ctxnull);
 }
 
-// Cold: NaN dispatch, and everything the same-exponent fast path did not
-// resolve — delegates to the add core via negate-and-add.
+// Slow entry: NaN operands, then everything else the fast entry did not
+// resolve, through add's non-finite, zero and finite-nonzero paths with y
+// negated (subtract(x, y) = add(x, negate(y))).
 pub noinline fn d128_subtract_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
         return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);

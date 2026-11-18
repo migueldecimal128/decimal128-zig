@@ -8,23 +8,23 @@
 
 const verify = @import("../verify.zig").verify;
 
-/// High 64 bits of the unsigned 64×64 product.
+/// High 64 bits of the unsigned 64*64 product.
 pub inline fn umulHi_64_64x64(a: i64, b: i64) i64 {
     const p: u128 = @as(u128, @as(u64, @bitCast(a))) * @as(u128, @as(u64, @bitCast(b)));
     return @bitCast(@as(u64, @truncate(p >> 64)));
 }
 
-/// Unsigned 64÷64 quotient.
+/// Unsigned 64/64 quotient.
 pub inline fn udiv_64_64x64(a: i64, b: i64) i64 {
     return @bitCast(@as(u64, @bitCast(a)) / @as(u64, @bitCast(b)));
 }
 
-/// Unsigned 64÷64 remainder.
+/// Unsigned 64/64 remainder.
 pub inline fn urem_64_64x64(a: i64, b: i64) i64 {
     return @bitCast(@as(u64, @bitCast(a)) % @as(u64, @bitCast(b)));
 }
 
-/// −1/0/+1 unsigned compare.
+/// -1/0/+1 unsigned compare.
 pub inline fn ucmp_int_64x64(a: i64, b: i64) i64 {
     const ua = @as(u64, @bitCast(a));
     const ub = @as(u64, @bitCast(b));
@@ -36,13 +36,13 @@ pub inline fn clz_int_64(a: i64) i64 {
     return @clz(@as(u64, @bitCast(a)));
 }
 
-/// Logical right shift; `n` in `0..64`.
+/// Logical right shift; `n` in `0..<64`.
 pub inline fn ushr_64_64(a: i64, n: i64) i64 {
     verify((n >= 0) and (n < 64), "");
     return @bitCast(@as(u64, @bitCast(a)) >> @intCast(n));
 }
 
-/// High 32 bits of a dword, zero-extended.
+/// High 32 bits of a dword, zero-extended (the value occupies bits 0..<32).
 pub inline fn hi32_64(dw: i64) i64 {
     return @bitCast(@as(u64, @bitCast(dw)) >> 32);
 }

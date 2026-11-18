@@ -46,6 +46,8 @@ pub fn needsRoundUp(rounding: Round, sign: bool, isOdd: bool, residue: Residue) 
     return ulpBias(forMagnitude(rounding, sign), isOdd, residue) != 0;
 }
 
+/// Bias for the magnitude-mapped rounding direction: 1 if the truncated value
+/// rounds up, 0 otherwise.
 inline fn ulpBias(roundingCode: Round, isOdd: bool, residue: Residue) i64 {
     verify((residue & ~@as(i64, 3)) == 0, "");
     const bias_map_even_odd = ULP_BIAS_MAP | (@as(i64, @intFromBool(isOdd)) << 2);
@@ -55,9 +57,39 @@ inline fn ulpBias(roundingCode: Round, isOdd: bool, residue: Residue) i64 {
     return rounding_map_shifted & 1;
 }
 
-/// Maps a (signed-space) rounding direction to the equivalent direction for
-/// operating on the unsigned magnitude. The two directional rules swap on a
-/// negative sign; the three sign-symmetric rules are unchanged.
+/// Returns the rounding-direction code to apply when operating on the
+/// magnitude of a signed value with this rounding direction.
+///
+/// For sign-magnitude representations, arithmetic is performed on the
+/// unsigned magnitude with the sign reattached at the end. This requires
+/// mapping the original (signed-space) rounding direction to an equivalent
+/// direction in magnitude space:
+///
+/// | Direction          | Positive sign | Negative sign     |
+/// |--------------------|---------------|-------------------|
+/// | `tiesToEven`       | unchanged     | unchanged         |
+/// | `tiesToAway`       | unchanged     | unchanged         |
+/// | `towardZero`       | unchanged     | unchanged         |
+/// | `towardPositive`   | unchanged     | `towardNegative`  |
+/// | `towardNegative`   | unchanged     | `towardPositive`  |
+///
+/// Rounding toward +inf on a negative value moves toward zero in magnitude
+/// space -- equivalent to rounding toward -inf on the magnitude. The two
+/// directional rules swap; the three sign-symmetric rules are unchanged.
+///
+/// Operates on raw codes (in and out): the result immediately indexes the
+/// ulp-bias table in `ulpBias`, so composing in `Int` space avoids an
+/// enum round-trip in the hot path.
+///
+/// ## Encoding
+///
+/// Branchless via a packed lookup. The map holds 4-bit nybbles indexed by
+/// `(sign ? 8 : 0) | code`:
+///
+///   Positive sign (indices 0..4):  identity map (low 32 bits)
+///   Negative sign (indices 8..12): swap of 3 and 4 (high 32 bits)
+///
+/// - Parameter sign: `true` if the operand is negative, `false` if positive.
 pub inline fn forMagnitude(roundingCode: Round, sign: bool) Round {
     const magnitude_map: i64 = 0x0003_4210_0004_3210;
     const index = (if (sign) @as(i64, 8) else 0) | roundingCode.code;
@@ -66,8 +98,43 @@ pub inline fn forMagnitude(roundingCode: Round, sign: bool) Round {
     return Round.from_code(result);
 }
 
-/// Whether overflow under this rounding direction produces infinity (vs. the
-/// largest representable finite value).
+/// Whether overflow under this rounding direction produces infinity
+/// (vs. the largest representable finite value).
+///
+/// | Rounding direction | Result    |
+/// |--------------------|-----------|
+/// | `tiesToEven`       | `true`    |
+/// | `tiesToAway`       | `true`    |
+/// | `towardZero`       | `false`   |
+/// | `towardPositive`   | `!sign`   |
+/// | `towardNegative`   | `sign`    |
+///
+/// ## Encoding
+///
+/// Branchless via a packed lookup. Each rounding mode is assigned a 4-bit
+/// nybble; within a nybble:
+///
+///     bit 0 = answer when sign = false
+///     bit 1 = answer when sign = true
+///     bits 2, 3 = unused (zero)
+///
+/// Per-mode nybble values:
+///
+/// | Mode (code)          | sign=false | sign=true | nybble |
+/// |----------------------|------------|-----------|--------|
+/// | `tiesToEven`     (0) | 1          | 1         | `0x3`  |
+/// | `tiesToAway`     (1) | 1          | 1         | `0x3`  |
+/// | `towardZero`     (2) | 0          | 0         | `0x0`  |
+/// | `towardPositive` (3) | 1          | 0         | `0x1`  |
+/// | `towardNegative` (4) | 0          | 1         | `0x2`  |
+///
+/// Nybbles are packed with code 0 in the lowest nybble:
+///
+///     code:     4     3     2     1     0
+///     nybble:  0x2   0x1   0x0   0x3   0x3
+///     table = 0x21033
+///
+/// Lookup is `(table >> (code * 4 + signBit)) & 1`.
 pub fn roundingOverflowsToInfinity(rounding: Round, sign: bool) bool {
     const table: i64 = 0x21033;
     const sign_bit: i64 = @intFromBool(sign);
@@ -75,8 +142,43 @@ pub fn roundingOverflowsToInfinity(rounding: Round, sign: bool) bool {
     return ((table >> @intCast(shift)) & 1) != 0;
 }
 
-/// Whether underflow under this rounding direction collapses to zero (vs. the
-/// smallest representable subnormal magnitude).
+/// Whether underflow under this rounding direction collapses to zero
+/// (vs. the smallest representable subnormal magnitude).
+///
+/// | Rounding direction | Result    |
+/// |--------------------|-----------|
+/// | `tiesToEven`       | `true`    |
+/// | `tiesToAway`       | `true`    |
+/// | `towardZero`       | `true`    |
+/// | `towardPositive`   | `sign`    |
+/// | `towardNegative`   | `!sign`   |
+///
+/// ## Encoding
+///
+/// Branchless via a packed lookup. Each rounding mode is assigned a 4-bit
+/// nybble; within a nybble:
+///
+///     bit 0 = answer when sign = false
+///     bit 1 = answer when sign = true
+///     bits 2, 3 = unused (zero)
+///
+/// Per-mode nybble values:
+///
+/// | Mode (code)          | sign=false | sign=true | nybble |
+/// |----------------------|------------|-----------|--------|
+/// | `tiesToEven`     (0) | 1          | 1         | `0x3`  |
+/// | `tiesToAway`     (1) | 1          | 1         | `0x3`  |
+/// | `towardZero`     (2) | 1          | 1         | `0x3`  |
+/// | `towardPositive` (3) | 0          | 1         | `0x2`  |
+/// | `towardNegative` (4) | 1          | 0         | `0x1`  |
+///
+/// Nybbles are packed with code 0 in the lowest nybble:
+///
+///     code:     4     3     2     1     0
+///     nybble:  0x1   0x2   0x3   0x3   0x3
+///     table = 0x12333
+///
+/// Lookup is `(table >> (code * 4 + signBit)) & 1`.
 pub fn roundingUnderflowsToZero(rounding: Round, sign: bool) bool {
     const table: i64 = 0x12333;
     const sign_bit: i64 = @intFromBool(sign);

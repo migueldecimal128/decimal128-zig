@@ -12,12 +12,12 @@ const verify = @import("../verify.zig").verify;
 const demand = @import("../verify.zig").demand;
 const impossible = @import("../verify.zig").impossible;
 
-/// Returns the low 128 bits of x · 10^pow10 (wrapping).
+/// Returns the low 128 bits of `x * 10^pow10` (wrapping).
 pub fn mulPow10_128_128(xDw0: i64, xDw1: i64, pow10: i64) U128 {
     return arith.mul_128_128x128(xDw0, xDw1, tables.pow10_128_dw0(pow10), tables.pow10_128_dw1(pow10));
 }
 
-/// Returns x · 10^pow10 as a U256, trapping where the result must fit.
+/// Returns `x * 10^pow10` as a U256, trapping where the result must fit.
 pub fn mulPow10_256_128(xDw0: i64, xDw1: i64, pow10: i64) U256 {
     if (pow10 <= 38) {
         return u256mul.mul_256_128x128(xDw0, xDw1, tables.pow10_128_dw0(pow10), tables.pow10_128_dw1(pow10));
@@ -29,7 +29,7 @@ pub fn mulPow10_256_128(xDw0: i64, xDw1: i64, pow10: i64) U256 {
     }
 }
 
-/// Returns x · 10^pow10, trapping where the result must fit.
+/// Returns `x * 10^pow10`, trapping where the result must fit.
 pub fn mulPow10_256_256(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, pow10: i64) U256 {
     const hiZero = (xDw2 | xDw3) == 0;
     if (pow10 <= 0) {
@@ -64,10 +64,11 @@ pub fn mulPow10_256_256(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, pow10: i64) 
     impossible("mulPow10: pow10 exceeds maximum of 77");
 }
 
-/// Returns x · 10^pow10 + addend. Platform-local helper (§3.4); sole consumer is
-/// the U256 decimal-text parse. Preconditions: pow10 in [0, 19], result fits 77
-/// digits — so the whole thing is one native u256 multiply-add.
+/// Returns `x * 10^pow10 + addend`: one native u256 multiply-add. Preconditions:
+/// `pow10` in [0, 19], result fits 77 digits.
 pub fn fusedMulPow10Add_256_256x64(x: U256, pow10: i64, addend: u64) U256 {
+    // Platform-local helper (Section 3.4); sole consumer is the U256 decimal-text
+    // parse.
     demand((pow10 >= 0) and (pow10 <= 19), "fusedMulPow10Add: pow10 outside [0, 19]");
     demand(digitLen_int_256(x.dw0(), x.dw1(), x.dw2(), x.dw3()) + pow10 <= 77, "overflows 77 digits");
     const y: u256 = @as(u256, @as(u64, @bitCast(tables.pow10_128_dw0(pow10)))); // 10^pow10 < 2^64

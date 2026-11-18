@@ -14,8 +14,10 @@
 
 const build_options = @import("build_options");
 
-/// Compile-gated state assertion (§9.1). The condition is only evaluated when
-/// the `verify` build option is set; otherwise this is a no-op.
+/// Compile-gated state assertion (CrossPlatformArchitecture.md Section 9.1):
+/// the condition is evaluated and checked only in a verify build; otherwise
+/// this is a no-op and the condition is never evaluated. An empty msg renders
+/// as "verify failed".
 pub inline fn verify(cond: bool, msg: []const u8) void {
     if (build_options.verify) {
         if (!cond) {
@@ -24,15 +26,17 @@ pub inline fn verify(cond: bool, msg: []const u8) void {
     }
 }
 
-/// Production runtime guard (§9.2). Aborts via `impossible` when `cond` is
-/// false; survives into release builds. Empty `msg` renders as a default.
+/// Production runtime guard (CrossPlatformArchitecture.md Section 9.2): always
+/// evaluated; aborts through impossible when cond is false. Message first,
+/// condition second. An empty msg renders as "demand failed".
 pub inline fn demand(cond: bool, msg: []const u8) void {
     if (!cond) {
         impossible(if (msg.len == 0) "demand failed" else msg);
     }
 }
 
-/// Unconditional abort marking unreachable code (§9.3).
+/// Unconditional abort marking unreachable code (CrossPlatformArchitecture.md
+/// Section 9.3); never returns.
 pub fn impossible(msg: []const u8) noreturn {
     @panic(msg);
 }

@@ -26,7 +26,8 @@ pub const RESIDUE_LT_HALF: Residue = 1;
 pub const RESIDUE_HALF: Residue = 2;
 pub const RESIDUE_GT_HALF: Residue = 3;
 
-/// Merge two residues from a single quantity (left = higher-order truncation).
+/// Merges two residues from a single quantity (left = the higher-order
+/// truncation).
 pub fn residueMerge(leftResidue: Residue, rightResidue: Residue) Residue {
     verify(((leftResidue | rightResidue) & ~@as(i64, 3)) == 0, "");
     return (leftResidue | (rightResidue >> 1) | (rightResidue & 1)) & 3;
@@ -40,6 +41,7 @@ pub fn residueSubtractionInverse(residue: Residue) Residue {
     return (INVERSE_MAP >> @intCast(residue << 2)) & 0x3;
 }
 
+/// Residue of a 256-bit remainder against a 256-bit divisor.
 pub fn residueFromRemainderDivisor_256(remainder: U256, divisor: U256) Residue {
     if ((remainder.dw3() >> 63) == 0) {
         if (arith.isZero_bool_128(remainder.dw2() | remainder.dw0(), remainder.dw3() | remainder.dw1())) {
@@ -127,11 +129,17 @@ pub fn residueName(residue: Residue) []const u8 {
 // 5 → HALF, 6–9 → GT_HALF, packed two bits per digit.
 const DIGIT_MAP: i64 = 0b11_11_11_11_10_01_01_01_01_00;
 
+/// Residue of a single discarded decimal digit: 0 -> EXACT, 1-4 -> LT_HALF, 5
+/// -> HALF, 6-9 -> GT_HALF.
 pub inline fn residueFromDecimalDigit(digit: i64) Residue {
     verify(digit < 10, "");
     return (DIGIT_MAP >> @intCast(digit << 1)) & 3;
 }
 
+/// Residue of the remainder of a truncating division. The divPow10 kernels
+/// classify in place and return Quot*Residue directly (the D17 shape). The
+/// _pow10 forms look up the 10^pow10 divisor; the _divisor forms take an
+/// arbitrary divisor (also used by Core's general-division residue).
 pub fn residueFromRemainderPow10_64(remainder: i64, pow10: i64) Residue {
     return residueFromRemainderDivisor_64(remainder, tables.pow10_128_dw0(pow10));
 }
@@ -150,6 +158,7 @@ pub fn residueFromRemainderDivisor_64(remainder: i64, divisor: i64) Residue {
     return RESIDUE_GT_HALF;
 }
 
+/// Residue of a 128-bit remainder against 10^pow10.
 pub fn residueFromRemainderPow10_128(remDw0: i64, remDw1: i64, pow10: i64) Residue {
     verify((pow10 >= 0) and (pow10 <= 38), "");
     return residueFromRemainderDivisor_128(remDw0, remDw1, tables.pow10_128_dw0(pow10), tables.pow10_128_dw1(pow10));

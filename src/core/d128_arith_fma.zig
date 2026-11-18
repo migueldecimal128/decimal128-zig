@@ -29,6 +29,8 @@ inline fn imax(a: i64, b: i64) i64 {
     return if (a > b) a else b;
 }
 
+/// `d128_fma_rnd_ctxnull` is the general body; the `_tte` (bare), `_rnd`,
+/// and `_ctx` forms are thin specializations.
 pub fn d128_fma_rnd_ctxnull(x: D128, y: D128, av: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const prod = mul_256_128x128(x.ubdLo64, d.d128_hi49(x), y.ubdLo64, d.d128_hi49(y));
     const prodQExp = d.d128_qExp(x) + d.d128_qExp(y);
@@ -91,6 +93,11 @@ fn fmaSlow_rnd_ctxnull(x: D128, y: D128, av: D128, prod: U256, rounding: Round, 
     return addWideAndFinalize_rnd_ctxnull(prodSign, prodQ, prod, d.d128_signFlag(av), d.d128_qExp(av), aCoeff, zeroSign, rounding, ctxnull);
 }
 
+/// NaN propagation across three operands. sNaN priority: if any operand is
+/// sNaN, signal invalid-op and pick an sNaN to quiet; otherwise pick the
+/// first qNaN in (x, y, a) order. IEEE 754 also requires invalid-op to be
+/// raised if the product would have been 0*INF, even when a NaN is being
+/// propagated.
 fn fmaNanOperand_ctxnull(x: D128, y: D128, a: D128, ctxnull: ?*Context) D128 {
     const hasSNAN = d.d128_isSNAN(x) or d.d128_isSNAN(y) or d.d128_isSNAN(a);
 
@@ -115,6 +122,8 @@ fn fmaNanOperand_ctxnull(x: D128, y: D128, a: D128, ctxnull: ?*Context) D128 {
     return quieted;
 }
 
+/// Product is zero (x or y is ZER, both finite). a is FIN. Determine the
+/// signed-zero or scaled-FNZ result per IEEE 754.
 fn fmaZeroProd_ctxnull(x: D128, y: D128, a: D128, rounding: Round, ctxnull: ?*Context) D128 {
     _ = ctxnull;
     const prodSign = d.d128_signFlag(x) != d.d128_signFlag(y);
@@ -130,11 +139,15 @@ fn fmaZeroProd_ctxnull(x: D128, y: D128, a: D128, rounding: Round, ctxnull: ?*Co
     return a;
 }
 
+/// Product is infinite. a is FIN. The product dominates; result is the
+/// signed infinity.
 fn fmaInfProdCtx(infSign: bool, a: D128) D128 {
     verify(!d.d128_isNAN(a) and d.d128_isFIN(a), "");
     return d.d128_infinity(infSign);
 }
 
+/// FNZ * FNZ + (signed zero). Result equals the product with preferred-
+/// exponent rule: result qExp = min(prodQ, aQ) when achievable.
 fn fmaFnzFnzZer_ctxnull(prodSign: bool, prodQ: i64, prod: U256, av: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const productD128 = finalize.finalize_256_ctxnull(prodSign, prodQ, prod, residue.RESIDUE_EXACT, rounding, ctxnull);
     if (d.d128_isFIN(productD128) and !d.d128_isZER(productD128)) {
@@ -182,6 +195,9 @@ fn addWideAndFinalize_rnd_ctxnull(prodSign: bool, prodQ: i64, prodCoeff: U256, a
     return addWideAndFinalizeUnlikeSign_rnd_ctxnull(mSign, mQ, mCoeff, nSign, nQ, nCoeff, zeroSign, rounding, ctxnull);
 }
 
+/// Like-sign path. Result magnitude is |m| + |n| >= |m|.
+/// shiftLeft cap = max(0, targetDigits - m.digitLen()). Truncated bits of n
+/// are at most half an ULP at qAlign, absorbed by residue.
 fn addWideAndFinalizeLikeSign_rnd_ctxnull(sign: bool, mQ: i64, mCoeff: U256, nQ: i64, nCoeff: U256, rounding: Round, ctxnull: ?*Context) D128 {
     const qDelta = mQ - nQ;
     verify(qDelta >= 0, "");

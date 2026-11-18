@@ -11,6 +11,13 @@ const D48 = d48mod.D48;
 const u320m = @import("../primitive/u320.zig");
 const mulm = @import("../primitive/u320_mul.zig");
 
+/// Magnitude comparison over D48: -1 / 0 / +1.
+///
+/// One deliberate difference from d38_cmpMag: D38 aligns by multiplying the
+/// larger-exponent coefficient up, which needs the exponent gap to fit the wide
+/// type. D48 first compares scientific
+/// exponents (exact for nonzero values), so any gap is safe; alignment then
+/// needs at most 47 extra digits.
 pub fn d48_cmpMag(x: D48, y: D48) i64 {
     const xZero = d48mod.d48_isZero(x);
     const yZero = d48mod.d48_isZero(y);

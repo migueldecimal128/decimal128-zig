@@ -16,17 +16,20 @@ inline fn u64x(y: i64) u256 {
     return @as(u256, @as(u64, @bitCast(y)));
 }
 
-/// Interior helper (§3.4, D25): 128×64 → 192, fits by construction. Consumed
-/// only by mulPow10_256_256.
+/// Returns `x * y`; the result fits in 192 bits by construction.
+///
+/// Primitive-interior helper (Section 3.4, D21 test): no core consumes it, so it
+/// has no limb form and is `internal` -- invisible outside the module.
 pub fn mul_256_128x64(xDw0: i64, xDw1: i64, y: i64) U256 {
     return U256{ .v = p128(xDw0, xDw1) *% u64x(y) };
 }
 
-/// Full-width 128×128 → 256 (fits by construction).
+/// Returns the full-width 128*128->256 product.
 pub fn mul_256_128x128(xDw0: i64, xDw1: i64, yDw0: i64, yDw1: i64) U256 {
     return U256{ .v = p128(xDw0, xDw1) *% p128(yDw0, yDw1) };
 }
 
+/// Returns `x * y`, trapping if the result exceeds 2^256.
 pub fn mul_256_256x64(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, y: i64) U256 {
     const r = @mulWithOverflow(p256(xDw0, xDw1, xDw2, xDw3), u64x(y));
     if (r[1] != 0) {
@@ -35,6 +38,7 @@ pub fn mul_256_256x64(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, y: i64) U256 {
     return U256{ .v = r[0] };
 }
 
+/// Returns `x * y`, trapping if the result exceeds 2^256.
 pub fn mul_256_256x128(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, yDw0: i64, yDw1: i64) U256 {
     const r = @mulWithOverflow(p256(xDw0, xDw1, xDw2, xDw3), p128(yDw0, yDw1));
     if (r[1] != 0) {
@@ -43,6 +47,7 @@ pub fn mul_256_256x128(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, yDw0: i64, yD
     return U256{ .v = r[0] };
 }
 
+/// Returns `x * y`, trapping if the result exceeds 2^256.
 pub fn mul_256_256x256(
     xDw0: i64,
     xDw1: i64,

@@ -13,6 +13,16 @@ inline fn imin(a: i64, b: i64) i64 {
     return if (a < b) a else b;
 }
 
+/// Returns this value with up to `maxToStrip` trailing decimal zeros
+/// removed from the coefficient, increasing `qExp` by the same count.
+/// The numeric value is unchanged.
+///
+/// Non-finite values: infinities are returned unchanged; NaNs propagate
+/// (with sNaN quieted -- no flag raised under Quiet).
+/// Zeros collapse to the canonical zero with `qExp = 0`.
+///
+/// - Parameter maxToStrip: Upper bound on zeros to remove. Defaults
+///   to 99 which effectively means "strip all available".
 pub fn d128_stripTrailingZeros(x: D128, maxToStrip: i64) D128 {
     return stripTrailingZerosImpl(x, maxToStrip, null);
 }
@@ -21,6 +31,7 @@ pub fn d128_stripTrailingZeros_ctx(x: D128, maxToStrip: i64, ctx: *Context) D128
     return stripTrailingZerosImpl(x, maxToStrip, ctx);
 }
 
+/// Shared implementation. `ctx == nil` for Quiet, non-nil for ctx-aware.
 fn stripTrailingZerosImpl(x: D128, maxToStrip: i64, ctxnull: ?*Context) D128 {
     _ = ctxnull;
     if (d.d128_isNAN(x)) {

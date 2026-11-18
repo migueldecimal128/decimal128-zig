@@ -62,7 +62,7 @@ pub const U256 = struct {
         return U256{ .v = 1 };
     }
 
-    /// Primitive-interior sugar (§3.4); core uses bitLen_int_256.
+    /// Primitive-interior sugar (Section 3.4); internal -- core uses bitLen_int_256.
     pub inline fn bitLen(self: U256) i64 {
         return 256 - @as(i64, @clz(self.v));
     }
@@ -71,6 +71,9 @@ pub const U256 = struct {
     // touches them. Parsing takes underscores and aborts on a non-digit or more than
     // 77 significant digits; printing writes into a caller buffer (D-Z7: no allocator).
 
+    /// Parses an unsigned decimal string (underscores allowed, leading zeros
+    /// stripped), accumulating 19-digit chunks. Up to 77 significant digits;
+    /// anything else is impossible.
     pub fn from(str: []const u8) U256 {
         var result = U256.zero();
         var accumulator19: u64 = 0;
@@ -173,17 +176,18 @@ pub inline fn cmp_int_256x256(
 
 // MARK: - The U256 shift family (native; §4.2)
 
-/// Returns x shifted left by exactly 1 bit (bit 255 discarded).
+/// Returns `x` shifted left by exactly 1 bit.
 pub inline fn shl1_256_256(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64) U256 {
     return U256{ .v = U256.new(xDw0, xDw1, xDw2, xDw3).v << 1 };
 }
 
-/// Returns x shifted right by exactly 1 bit (logical).
+/// Returns `x` shifted right by exactly 1 bit.
+/// The bottom bit of `hi` flows into the top bit of the new `lo`.
 pub inline fn shr1_256_256(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64) U256 {
     return U256{ .v = U256.new(xDw0, xDw1, xDw2, xDw3).v >> 1 };
 }
 
-/// Returns x shifted right by n bits (logical); n in 0..256.
+/// Returns `x` shifted right by `n` bits; `n` in `0..<256`.
 pub inline fn shr_256_256(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, n: i64) U256 {
     verify((n >= 0) and (n < 256), "");
     return U256{ .v = std.math.shr(u256, U256.new(xDw0, xDw1, xDw2, xDw3).v, n) };

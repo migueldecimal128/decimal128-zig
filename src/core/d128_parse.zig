@@ -55,6 +55,8 @@ const FiniteParseResult = struct {
 
 // MARK: - Boundary API
 
+/// Parse a `D128`, observing parse flags on `ctx` when non-nil. `ctx == nil`
+/// means a quiet parse. Returns `nil` on syntactic failure.
 pub fn d128_parse_ctxnull(s: []const u8, ctxnull: ?*Context, out: *D128) bool {
     var txt = Txt{ .s = s, .i = 0 };
     const r = parseDec34_ctxnull(&txt, ctxnull);
@@ -67,14 +69,18 @@ pub fn d128_parse_ctxnull(s: []const u8, ctxnull: ?*Context, out: *D128) bool {
     return false;
 }
 
+/// Parse a `D128` using the default decimal128 context (tiesToEven, no flag
+/// sink). Returns `nil` on syntactic failure.
 pub fn d128_parse(s: []const u8, out: *D128) bool {
     return d128_parse_ctxnull(s, null, out);
 }
 
+/// Parse a `D128`, observing flags raised during parsing on `ctx`.
 pub fn d128_parse_ctx(s: []const u8, ctx: *Context, out: *D128) bool {
     return d128_parse_ctxnull(s, ctx, out);
 }
 
+/// Parse, or return a quiet NaN on failure ("best effort", never `nil`).
 pub fn d128_parseOrNaN(s: []const u8) D128 {
     var out: D128 = undefined;
     if (d128_parse(s, &out)) {
@@ -85,10 +91,12 @@ pub fn d128_parseOrNaN(s: []const u8) D128 {
 
 // MARK: - D48 parse (exact <= 48-digit coefficient form)
 
-/// Exact `[+-]digits[.digits][(e|E)[+-]digits]` with at most 48 significant
-/// digits. The D128 parser builds a U128 coefficient, which cannot hold 48 digits,
-/// so D48 has its own: used for constants and tests only (D48 work order).
+/// Parse a `D48` exactly: an optional sign, digits with at most one '.', an
+/// optional exponent; at most 48 significant digits. Traps on malformed or
+/// inexact input. A zero parses to D48_ZERO (no -0).
 pub fn d48_parse(s: []const u8) D48 {
+    // The D128 parser builds a U128 coefficient, which cannot hold 48 digits, so D48
+    // has its own: used for constants and tests only.
     var i: usize = 0;
     var sign = false;
     if ((i < s.len) and ((s[i] == a.ascii_plus) or (s[i] == a.ascii_minus))) {
@@ -238,19 +246,19 @@ fn parseInfinityText(sign: bool, chFirst: u8, txt: *Txt) D128ParseResult {
     return D128ParseResult.success(d.d128_infinity(sign));
 }
 
-// Parse "NaN", "qNaN" or "sNaN" (case-insensitive) with an optional decimal
-// payload. The payload may be written bare (NaN123) or parenthesised
-// (NaN(123)); the two spellings produce bit-identical values.
+// Parse `NaN`, `qNaN` or `sNaN` (case-insensitive) with an optional decimal
+// payload. The payload may be written bare (`NaN123`) or parenthesised
+// (`NaN(123)`); the two spellings produce bit-identical values.
 //
-// The parenthesised form is positional and balanced: the '(' must follow the
-// word immediately, at least one digit must appear, and the ')' must be the
-// last character of the input. So "NaN()", "NaN(1", "NaN(1]", "NaN(1)2(3)"
-// and "NaN (1)" are all rejected, and "NaN[1]" / "NaN{1}" are not this form
+// The parenthesised form is positional and balanced: the `(` must follow the
+// word immediately, at least one digit must appear, and the `)` must be the
+// last character of the input. So `NaN()`, `NaN(1`, `NaN(1]`, `NaN(1)2(3)`
+// and `NaN (1)` are all rejected, and `NaN[1]` / `NaN{1}` are not this form
 // at all. The payload alphabet stays decimal digits -- this is a
-// paren-tolerant spelling of our own payload syntax, not C strtod's
-// NAN(n-char-sequence), which reads letters and underscores too.
+// paren-tolerant spelling of our own payload syntax, not C `strtod`'s
+// `NAN(n-char-sequence)`, which reads letters and underscores too.
 //
-// Rendering never emits parentheses: NaN(123) prints back as NaN123.
+// Rendering never emits parentheses: `NaN(123)` prints back as `NaN123`.
 fn parseNanText(sign: bool, chFirst: u8, txt: *Txt) D128ParseResult {
     var ch = chFirst | 0x20;
     const hasS = ch == a.ascii_s;

@@ -8,6 +8,7 @@ const u320_sqrt = @import("u320_sqrt.zig");
 const verify = @import("../verify.zig").verify;
 const U192 = @import("../primitive/u320.zig").U192;
 
+/// D48 square root (ties-to-even) via the exact scaled integer floor root.
 pub fn d48_sqrt(x: D48) D48 {
     if (d48mod.d48_isZero(x)) {
         // sqrt(±0) = +0 with halved exponent; the internal domain has no −0.

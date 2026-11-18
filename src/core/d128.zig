@@ -83,6 +83,7 @@ pub inline fn d128_signMask(x: D128) i64 {
     return (x.ubdHi64 << 14) >> 63;
 }
 
+/// The encoded exponent (quantum) of a finite x.
 pub inline fn d128_qExp(x: D128) i64 {
     return x.ubdHi64 >> 50;
 }
@@ -91,7 +92,7 @@ pub inline fn d128_qExpAndSignBit(x: D128) i64 {
     return ushr_64_64(x.ubdHi64, 49);
 }
 
-/// The coefficient: ubdLo64 plus the masked coeffHi49 (UBD.md §3.5).
+/// The coefficient as a U128.
 pub inline fn d128_u128(x: D128) U128 {
     return fromLoHi_128_64x64(x.ubdLo64, d128_hi49(x));
 }
@@ -117,6 +118,7 @@ pub inline fn d128_isNegative(x: D128) bool {
     return d128_signFlag(x);
 }
 
+/// Whether `x` is infinite or NaN.
 pub inline fn d128_isNonFinite(x: D128) bool {
     return ushr_64_64(x.ubdHi64, 60) == 7;
 }
@@ -129,8 +131,7 @@ pub inline fn d128_isFIN(x: D128) bool {
     return ushr_64_64(x.ubdHi64, 60) != 7;
 }
 
-// All non-finite values have non-zero coefficient, so only zero-cohort members
-// can have a zero significand.
+// Whether `x` is zero: a finite value whose coefficient is zero.
 pub inline fn d128_isZER(x: D128) bool {
     return ((x.ubdHi64 << 15) | x.ubdLo64) == 0;
 }
@@ -175,6 +176,7 @@ pub fn d128_isNormal(x: D128) bool {
     return d128_isFNZ(x) and (d128_sciExp(x) >= -6143);
 }
 
+/// Whether x is a canonical encoding (IEEE 754-2019 Section 3.5.2).
 pub fn d128_isCanonical(x: D128) bool {
     _ = x;
     return true;
@@ -288,7 +290,8 @@ pub fn decimalFNZ_128(sign: bool, qExp: i64, coeff: U128) D128 {
     return D128.from_sign_qexp_coeff(sign, qExp, coeff);
 }
 
-// Limb-native FNZ: pack straight from coefficient dwords, no U128 build.
+// Limb-native FNZ: pack the D128 straight from the coefficient dwords, without
+// building a U128.
 pub fn decimalFNZ_64x64(sign: bool, qExp: i64, dw0: i64, dw1: i64) D128 {
     verify((qExp >= -6176) and (qExp <= 6111), "");
     verify(!arith.isZero_bool_128(dw0, dw1), "");

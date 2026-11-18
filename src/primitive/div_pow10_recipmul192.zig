@@ -20,6 +20,13 @@ inline fn pack256(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64) u256 {
         (@as(u256, @as(u64, @bitCast(xDw1))) << 64) | @as(u256, @as(u64, @bitCast(xDw0)));
 }
 
+/// 3x3 recipmul kernel for x / 10^pow10 when the stripped dividend A = x >>
+/// (pow10 - 1) fits 3 limbs (A < 2^191), pow10 1..77. A narrowed sibling of the
+/// 4x4 divPow10_q128res_256_recipmul: the reciprocal M also fits 3 limbs, so
+/// the reciprocal multiply is a 192*192->384 comba, 9 64*64 macs against the
+/// 4x4's 16 (PrimitiveLayer.md D52). Same 128-bit quotient and classified
+/// residue. Backs Core's div_256_pow10_q128res dispatch when bitLen(x) <= 190 +
+/// pow10.
 pub fn divPow10_q128res_192_recipmul(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, pow10: i64) Quot128Residue {
     if ((pow10 > 0) and (pow10 <= 77)) {
         const k = pow10;

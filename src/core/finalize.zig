@@ -46,6 +46,17 @@ pub fn finalize_128_ctxnull(sign: bool, qExpIn: i64, coeffIn: U128, residueIn: R
     return finalize_128_nonTrivial_ctxnull(sign, qExpIn, coeffIn, residueIn, rounding, ctxnull);
 }
 
+/// Specialized finalize entry point for the unaligned add/subtract paths.
+///
+/// Contract (provable at the call sites, never fires the verifies):
+///   qExp >= -6176  AND  coeff < 10^35.  coeff may be zero (subtract cancellation).
+/// In the unaligned helpers qAlign = mQ - shift with shift <= qDelta, so
+/// qAlign >= the smaller operand's exponent >= -6176; and the coefficient is a
+/// sum/difference of <=34-digit values plus at most one guard digit, so < 10^35
+/// (=> at most one divide-by-10 of precision trimming).
+///
+/// Because the contract is narrowed and provable, this skips the general
+/// finalizer's underflow/subnormal diversion and full digit-length scan.
 pub fn finalizeAddSubFnz_128_ctxnull(sign: bool, qExpIn: i64, coeffIn: U128, residueIn: Residue, rounding: Round, ctxnull: ?*Context) D128 {
     // Contract: qExp >= -6176 and coeff < 10^35. coeff may be zero (cancellation).
     verify(qExpIn >= -6176, "");
@@ -68,6 +79,21 @@ pub fn finalizeAddSubFnz_128_ctxnull(sign: bool, qExpIn: i64, coeffIn: U128, res
     return roundAndPack_128_ctxnull(sign, qExp, coeff0, coeff1, res, rounding, ctxnull);
 }
 
+/// Further-specialized entry for the Fully/Borderline Swamped add and subtract
+/// cases, where the smaller operand lies at or below the result's least-
+/// significant digit and so contributes only a sub-ULP residue. The caller
+/// guarantees a narrower contract still:
+///
+/// - coeff != 0 and coeff < 10^34 (the larger operand filled to <= 34 digits;
+///   no precision trim is ever needed)
+/// - qExp in [-6176, 6111]
+/// - residue != RESIDUE_EXACT (a swamped operand is always inexact)
+///
+/// This collapses finalize to: round, pack, and signal inexact -- skipping the
+/// 10^34 trim compare and the general round/pack machinery. The lone non-trivial
+/// case is a round-up that rolls 10^34-1 over the decade at the max exponent.
+/// (Add passes LT_HALF; subtract passes the borrow-inverted residue. The subtract
+/// caller pre-screens out coeff == 10^33, whose borrow would need the guard digit.)
 pub fn finalizeSwampedFnz_128_ctxnull(sign: bool, qExpIn: i64, coeffIn: U128, residueIn: Residue, rounding: Round, ctxnull: ?*Context) D128 {
     // Contract: coeff != 0, coeff < 10^34, qExp in [-6176,6111], residue != EXACT.
     verify((qExpIn >= -6176) and (qExpIn <= 6111), "");
@@ -158,6 +184,10 @@ fn finalizeZero_ctxnull(sign: bool, qExp: i64, res: Residue, rounding: Round, ct
     return z;
 }
 
+/// Overflow saturation, shared with the arithmetic cores: the infinity of the
+/// given sign, or the largest finite magnitude when the rounding direction does
+/// not overflow to infinity. Signals overflow and inexact when ctxnull is
+/// non-nil.
 pub fn finalizeOverflow_ctxnull(sign: bool, rounding: Round, ctxnull: ?*Context) D128 {
     var z: D128 = undefined;
     if (round_mod.roundingOverflowsToInfinity(rounding, sign)) {
@@ -298,6 +328,8 @@ fn roundAndPack_128_ctxnull(sign: bool, qExpIn: i64, coeffDw0: i64, coeffDw1: i6
     return z;
 }
 
+/// Whether (qExp, coeff) is already a canonical decimal128: coeff < 10^34 and
+/// qExp in range.
 pub fn isCanonical34_128(qExp: i64, coeff: U128) bool {
     return tables.isLt_pow10_34_bool_128(coeff.dw0(), coeff.dw1()) and (qExp >= -6176) and (qExp <= 6111);
 }
@@ -313,6 +345,8 @@ fn finalizeClamping_128(sign: bool, coeffDw0: i64, coeffDw1: i64, qExp: i64) D12
 
 // MARK: - 256-bit finalize (wide products)
 
+/// Finalizes a 256-bit wide product (multiply, fma): the 128-bit finalizer when
+/// the high half is zero, else the full-width path.
 pub fn finalize_256_ctxnull(sign: bool, qExpIn: i64, u256In: U256, residueIn: Residue, rounding: Round, ctxnull: ?*Context) D128 {
     if (arith.isZero_bool_128(u256In.dw2(), u256In.dw3())) { // hi half zero
         return finalize_128_ctxnull(sign, qExpIn, U128{ .v = u256In.lo() }, residueIn, rounding, ctxnull);

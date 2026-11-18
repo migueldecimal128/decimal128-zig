@@ -102,6 +102,8 @@ fn propagateNAN(x: D128, y: D128) D128 {
     return d.d128_quieted(y);
 }
 
+/// Signed numeric compare for min/max. Returns -1/0/1. Assumes no NaN.
+/// Treats +0 == -0. Cohort differences yield 0.
 fn compareNumericSigned(x: D128, y: D128) i64 {
     verify(!d.d128_isNAN(x) and !d.d128_isNAN(y), "");
     if (d.bothFinite(x, y)) {
@@ -133,6 +135,7 @@ fn compareNumericSigned(x: D128, y: D128) i64 {
     return if (d.d128_signFlag(y)) 1 else -1;
 }
 
+/// Unsigned magnitude compare for min/max. Returns -1/0/1. Assumes no NaN.
 fn compareNumericMagnitude(x: D128, y: D128) i64 {
     verify(!d.d128_isNAN(x) and !d.d128_isNAN(y), "");
     if (d.d128_isFNZ(x) and d.d128_isFNZ(y)) {

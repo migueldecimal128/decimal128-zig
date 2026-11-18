@@ -48,7 +48,12 @@ pub fn sqrtFloorScaled(coeff: U128, qExp: i64, digitLen: i64) SqrtFloor {
     return SqrtFloor{ .resultQExp = resultQExp, .s = s, .residue = res };
 }
 
-/// The unique s with s^2 <= R < (s+1)^2.
+/// Exact integer floor square root: returns the unique `s` with
+/// `s^2 <= R < (s+1)^2`. Integer Newton -- one unconditional step from the seed
+/// makes the iterate an overestimate (the integer-Newton invariant
+/// `x >= floor(sqrtR)`), then it descends until it stops decreasing. A
+/// bidirectional +/-1 pin makes the exact-floor guarantee independent of any
+/// seed/rounding edge case.
 fn isqrtFloor(r: U256) U256 {
     const b = calc.bitLen_int_256(r.dw0(), r.dw1(), r.dw2(), r.dw3());
     // ~2^(b/2), within sqrt(2) of sqrt(R) and < 2^127 (fits U128).
@@ -84,7 +89,9 @@ inline fn shr1U(x: U256) U256 {
     return u256mod.shr1_256_256(x.dw0(), x.dw1(), x.dw2(), x.dw3());
 }
 
-/// R / x where x = floor(sqrt(R)) always fits U128, so this takes the 256/128 path.
+/// `R / x` where `x = floor(sqrtR)` is <=38 digits < 2^127 -- it always fits U128, so
+/// this takes the 256/128 path instead of general 256/256 Knuth. The seed
+/// widens a U128 (hi==0) and every iterate stays ~= sqrtR, so the invariant holds.
 inline fn divU(R: U256, x: U256) U256 {
     verify(arith.isZero_bool_128(x.dw2(), x.dw3()), "");
     const qr = u256DivRem128(R, U128{ .v = x.lo() });

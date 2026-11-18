@@ -79,6 +79,10 @@ pub fn d128_lnp1_rnd(x: D128, rnd: Round) D128 {
 pub fn d128_lnp1_ctx(x: D128, ctx: *Context) D128 {
     return d128_lnp1_rnd_ctxnull(x, ctx.round, ctx);
 }
+/// IEEE 754-2019 Section 9.2 lnp1(x) = ln(1 + x), computed in D48 with one
+/// final rounding: accurate for x near 0, where ln(1 + x) composed in
+/// decimal128 loses digits. Correctly rounded, except within the documented
+/// 1-ulp gap (CrossPlatformArchitecture.md, "Transcendental accuracy").
 pub fn d128_lnp1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     return logP1Dispatch(x, LOGP1_BASE_E, rounding, ctxnull);
 }
@@ -151,7 +155,7 @@ pub fn d128_exp10m1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D1
 
 // MARK: - Special values (IEEE 754-2019 §9.2, LP-6)
 
-/// Log family: −1 → −∞ with divideByZero; below −1 (and −∞) → invalid; +∞ → +∞.
+/// Log family: -1 -> -inf with divideByZero; below -1 (and -inf) -> invalid; +inf -> +inf.
 fn logP1Dispatch(x: D128, base: i64, rounding: Round, ctxnull: ?*Context) D128 {
     if (d.d128_isFIN(x)) {
         if (d.d128_isZER(x)) {
@@ -178,7 +182,7 @@ fn logP1Dispatch(x: D128, base: i64, rounding: Round, ctxnull: ?*Context) D128 {
     return d.D128_POS_INFINITY;
 }
 
-/// Exp family: +∞ → +∞, −∞ → −1 exactly, NaN propagates.
+/// Exp family: +inf -> +inf, -inf -> -1 exactly, NaN propagates.
 fn expM1NonFinite(x: D128, ctxnull: ?*Context) D128 {
     if (d.d128_isNAN(x)) {
         return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
@@ -189,7 +193,7 @@ fn expM1NonFinite(x: D128, ctxnull: ?*Context) D128 {
 
 // MARK: - Log family
 
-/// ln(1 + x) / ln(base) for a finite non-zero x > −1.
+/// ln(1 + x) / ln(base) for a finite non-zero x > -1.
 fn logP1FNZ(x: D128, base: i64, rounding: Round, ctxnull: ?*Context) D128 {
     const xd = logd48.d48_fromD128(x, d.d128_signFlag(x));
     const series = d.d128_sciExp(x) < SERIES_SCI_EXP;
@@ -260,7 +264,7 @@ fn logP1ExactPower(t: D48, base: i64) ?i64 {
 
 // MARK: - Exp family
 
-/// expm1(x) = x·Σ x^(k−1)/k!, Horner in D48 (D48_EXPM1_WEIGHTS, 9 terms): 48 digits
+/// expm1(x) = x*sum x^(k-1)/k!, Horner in D48 (D48_EXPM1_WEIGHTS, 9 terms): 48 digits
 /// relative to x for |x| < 10^-5.
 pub fn d48_expm1Series(x: D48) D48 {
     const w = &ec.D48_EXPM1_WEIGHTS;
@@ -273,7 +277,7 @@ pub fn d48_expm1Series(x: D48) D48 {
     return d48mod.d48_multiply(acc, x);
 }
 
-/// e^x − 1 for a finite non-zero x.
+/// e^x - 1 for a finite non-zero x.
 fn expM1FNZ(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const neg = d.d128_signFlag(x);
     const sci = d.d128_sciExp(x);
@@ -298,7 +302,7 @@ fn expM1FNZ(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     return expM1Kernel(expd48.expScaled_d48(x), null, rounding, ctxnull);
 }
 
-/// 10^x − 1 for a finite non-zero x.
+/// 10^x - 1 for a finite non-zero x.
 fn exp10M1FNZ(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (powm.d128_isExactIntegral(x)) {
         return exp10M1Integer(x, rounding, ctxnull);
@@ -319,9 +323,9 @@ fn exp10M1FNZ(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     return expM1Kernel(expd48.exp10Scaled_d48(xd), xd, rounding, ctxnull);
 }
 
-/// r = S − 1 for the kernel's S = z·10^n, rounded once. The bound scales with
-/// the digits the subtraction cancels: E_EXP_D48·10^max(0, sciExp(S) − sciExp(r))
-/// + 1 units of r's 48th digit. `xdOpt` is exp10m1's argument (for RN), null for expm1.
+/// r = S - 1 for the kernel's S = z*10^n, rounded once. The bound scales with
+/// the digits the subtraction cancels: E_EXP_D48*10^max(0, sciExp(S) - sciExp(r))
+/// + 1 units of r's 48th digit. `xd` is exp10m1's argument (for RN), nil for expm1.
 fn expM1Kernel(s: expd48.Scaled, xdOpt: ?D48, rounding: Round, ctxnull: ?*Context) D128 {
     const bigS = d48mod.d48_fromSignQExp_64x64x64(false, d48mod.d48_qExp(s.z) + s.n, s.z.coeffDw0, s.z.coeffDw1, s.z.coeffDw2);
     const r = d48addsub.d48_subtract(bigS, lc.D48_ONE);
@@ -340,9 +344,9 @@ fn expM1Kernel(s: expd48.Scaled, xdOpt: ?D48, rounding: Round, ctxnull: ?*Contex
     return decide.d48_forceInexact(decide.finalizeD48_ctxnull(r, rounding, ctxnull), ctxnull);
 }
 
-/// exp10m1's integer exit (LP-4): 10^k − 1 exact for |k| <= 34 (99…9 at exponent
-/// 0, −0.99…9 at exponent k); 10^k nudged down for k >= 35; −1 nudged up for
-/// k <= −35. Never through D48: for |k| >= 48 the D48 10^k − 1 is rounded.
+/// exp10m1's integer exit (LP-4): 10^k - 1 exact for |k| <= 34 (99...9 at exponent
+/// 0, -0.99...9 at exponent k); 10^k nudged down for k >= 35; -1 nudged up for
+/// k <= -35. Never through D48: for |k| >= 48 the D48 10^k - 1 is rounded.
 fn exp10M1Integer(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const neg = d.d128_signFlag(x);
     const k: i64 = if (d.d128_sciExp(x) >= 10)
@@ -362,9 +366,9 @@ fn exp10M1Integer(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     return if (k > 0) D128.from_sign_qexp_coeff(false, 0, nines) else D128.from_sign_qexp_coeff(true, k, nines);
 }
 
-/// RN (§3): exp10m1 at x = k + δ, k = round(x) in [−34, −1], sciExp(δ) + k <
-/// RN_SCI_EXP: 10^x − 1 = (10^k − 1) + 10^k·(10^δ − 1), whose second term is below
-/// D48's resolution; the result is 10^k − 1 nudged by δ's sign. null otherwise.
+/// RN (Section 3): exp10m1 at x = k + delta, k = round(x) in [-34, -1], sciExp(delta) + k <
+/// RN_SCI_EXP: 10^x - 1 = (10^k - 1) + 10^k*(10^delta - 1), whose second term is below
+/// D48's resolution; the result is 10^k - 1 nudged by delta's sign. nil otherwise.
 fn nearNegativeInteger(xd: D48, rounding: Round, ctxnull: ?*Context) ?D128 {
     if (!d48mod.d48_signFlag(xd)) {
         return null;
@@ -384,21 +388,21 @@ fn nearNegativeInteger(xd: D48, rounding: Round, ctxnull: ?*Context) ?D128 {
 
 // MARK: - Shared rules
 
-/// −1 + tiny (Inexact): e^x or 10^x below every rounding step of −1.
+/// -1 + tiny (Inexact): e^x or 10^x below every rounding step of -1.
 fn minusOnePlusTiny(rounding: Round, ctxnull: ?*Context) D128 {
     return decide.d48_nudge_320(true, 0, U320.fromDw0(1), true, rounding, ctxnull);
 }
 
-/// The decimal128 x nudged toward +∞ (`up`) or −∞: the tiny rules.
+/// The decimal128 x nudged toward +inf (`up`) or -inf: the tiny rules.
 fn nudgeD128(x: D128, up: bool, rounding: Round, ctxnull: ?*Context) D128 {
     const c = d.d128_u128(x);
     return decide.d48_nudge_320(d.d128_signFlag(x), d.d128_qExp(x), U320.new(c.dw0(), c.dw1(), 0, 0, 0), up, rounding, ctxnull);
 }
 
-/// R2 (§3), lnp1 / expm1 series path, TINY_SCI_EXP <= sciExp(x) < R2_SCI_EXP, x of
-/// at most 8 significant digits: v2 = x ∓ x²/2 (lnp1 −, expm1 +), exact, nudged
-/// toward x's sign (the x³ term has x's sign in both). Only such x can put v2 on
-/// a decimal128 point or midpoint. null when the gate fails.
+/// R2 (Section 3), lnp1 / expm1 series path, TINY_SCI_EXP <= sciExp(x) < R2_SCI_EXP, x of
+/// at most 8 significant digits: v2 = x -/+ x^2/2 (lnp1 -, expm1 +), exact, nudged
+/// toward x's sign (the x^3 term has x's sign in both). Only such x can put v2 on
+/// a decimal128 point or midpoint. nil when the gate fails.
 fn secondOrder(x: D128, isExpm1: bool, rounding: Round, ctxnull: ?*Context) ?D128 {
     if (d.d128_sciExp(x) >= R2_SCI_EXP) {
         return null;

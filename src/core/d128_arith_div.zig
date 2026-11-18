@@ -44,6 +44,9 @@ pub fn d128_divide_ctx(x: D128, y: D128, ctx: *Context) D128 {
 
 // MARK: - divideInteger
 
+/// divideInteger never rounds -- `trunc(x/y)` is exact (or NaN/Inf), so there
+/// is no `_rnd`/`_tte` rung. `_ctxnull` is the general body; `_ctx` forwards
+/// with a flag sink, and the bare form forwards with none. Mirrors remainder.
 pub fn d128_divideInteger(x: D128, y: D128) D128 {
     return d128_divideInteger_ctxnull(x, y, null);
 }
@@ -217,7 +220,12 @@ fn divFnzFnz_rnd_ctx(x: D128, y: D128, resultSign: bool, rounding: Round, ctxnul
     return finalize.finalize_128_ctxnull(resultSign, qZ, coefficient, qr.residue, rounding, ctxnull);
 }
 
-// PT fast path: divide by a power of ten. Exact, coefficient-preserving.
+// PT fast path: divide by a power of ten (value 10^(m + qExp(y))).
+// The result is exact and keeps the dividend's coefficient: `Cx * 10^(qPreferred - m)`,
+// where `qPreferred = qExp(x) - qExp(y)`. As in the general exact case, the natural
+// exponent sits `m` below the preferred exponent, so strip up to `m` trailing zeros
+// from `Cx` back toward it (no-op when `Cx` has none), then let `finalize` apply the
+// usual range/clamp/subnormal handling. Never rounds.
 fn divPow10Divisor_rnd_ctx(x: D128, resultSign: bool, qPreferred: i64, m: i64, rounding: Round, ctxnull: ?*Context) D128 {
     var qZ = qPreferred - m;
     var coefficient = d.d128_u128(x);

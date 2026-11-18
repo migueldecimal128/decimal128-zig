@@ -36,9 +36,16 @@ pub const Flags = struct {
         return self.bits;
     }
 
-    /// Canonical `xuozi`-ordered letter rendering of the signaled exceptions —
-    /// the lingua franca across the fptest/Intel/dectest suites. Writes into
-    /// `out` (>= 5 bytes) and returns the letter count (§4.7.2 caller-buffer form).
+    /// Canonical letter rendering of the signaled exceptions.
+    ///
+    /// This is *the* standard flag representation across all three test
+    /// suites (fptest, Intel, dectest) -- fptest's letter string, promoted to
+    /// the lingua franca. Maps each flag to its single letter:
+    ///
+    ///   `x` = inexact, `u` = underflow, `o` = overflow,
+    ///   `z` = divisionByZero, `i` = invalidOperation
+    ///
+    /// Returned in `xuozi` order regardless of which combination is set.
     pub fn exceptionLetters(self: Flags, out: []u8) usize {
         var n: usize = 0;
         if (self.isSet(.INEXACT)) {

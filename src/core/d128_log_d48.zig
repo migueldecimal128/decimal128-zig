@@ -26,7 +26,7 @@ const d48fma = @import("d48_fma.zig");
 const d48sqrt = @import("d48_sqrt.zig");
 const lc = @import("d48_log_constants.zig");
 
-/// D128 → D48, exact (a 34-digit coefficient fits).
+/// D128 -> D48, exact: a 34-digit coefficient fits the low two limbs.
 pub inline fn d48_fromD128(x: D128, sign: bool) D48 {
     return d48mod.d48_fromSignQExp_64x64x64(sign, d.d128_qExp(x), x.ubdLo64, d.d128_hi49(x), 0);
 }
@@ -63,7 +63,7 @@ fn extractKMostSigDigitRounded(x: D48) i64 {
 }
 
 /// The 48-digit ln / log10 of a positive finite-nonzero value, before lowering
-/// to D128; pow consumes it directly so y · log10(x) keeps full precision.
+/// to D128; pow consumes it directly so y * log10(x) keeps full precision.
 /// `xd` is the sign-stripped operand.
 pub fn d48_logMagnitude(xd: D48, isLog10: bool) D48 {
     // Argument reduction: x = k·10^e with k the rounded leading digit, so

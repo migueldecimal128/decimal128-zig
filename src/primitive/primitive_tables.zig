@@ -213,8 +213,11 @@ inline fn hi64(v: u128) i64 {
     return @bitCast(@as(u64, @truncate(v >> 64)));
 }
 
-// Region A — 10^p (p <= 38) as one u128 at index p, split into (lo, hi) dwords.
+// Region A -- 10^p (p <= 38), read as its (lo, hi) i64 dwords for the
+// core-facing surface. The index is masked with POW10_BCE so the read is
+// provably in-bounds (BCE); for in-contract p the mask is a no-op.
 pub inline fn pow10_128_dw0(p: i64) i64 {
+    // Storage: one u128 at index p, split into (lo, hi) dwords.
     verify(p <= 38, "");
     return lo64(POW10[idx(p)]);
 }
@@ -223,7 +226,8 @@ pub inline fn pow10_128_dw1(p: i64) i64 {
     return hi64(POW10[idx(p)]);
 }
 
-// Region B — 10^(39+i) as a (lo128, hi128) pair at POW10_QUAD_BASE + (i << 1).
+// Region B -- 10^(39+i) as its four dwords dw0..dw3, ascending. `i` is the
+// 0-based index into the region (i = p - 39), so core call sites need no edits.
 pub inline fn pow10_256_dw0(i: i64) i64 {
     return lo64(POW10[idx(POW10_QUAD_BASE + (i << 1))]);
 }
@@ -262,13 +266,15 @@ pub inline fn pow10U320(i: i64) u320 {
     return POW10_320[idx320(i)];
 }
 
-// POW5_64 region — 5^p (p <= 13) as a single i64 limb (5^13 < 2^31).
+// POW5_64 region -- 5^p (p <= 13) as a single i64 limb (5^13 < 2^31, so the
+// sign bit is always clear).
 pub inline fn pow5_64(p: i64) i64 {
     verify(p <= 13, "");
     return POW5_64[@intCast(p & POW5_BCE)];
 }
 
-// Whole-value 10^p as a U128 — a direct Region-A element read.
+// Whole-value read of table ENTRY e as a U128. Region-A entries are 10^e;
+// Region-B entries are the lo128/hi128 halves of 10^(39 + (e - 39)/2).
 pub inline fn pow10U128(p: i64) U128 {
     return U128{ .v = POW10[idx(p)] };
 }
@@ -277,7 +283,10 @@ pub inline fn U128_POW10_38() U128 {
     return pow10U128(38);
 }
 
-// The FNZ/canonical coefficient bound predicates over 10^34.
+// The FNZ/canonical coefficient bound predicates over 10^34, the seam form of
+// Core's `coeff < 10^34` / `coeff >= 10^34`. Naming follows isZero_bool_128. Non-verify Core reads the dword
+// surface, so the body does too. No fixed _38 pair was added: the general
+// cmp_int_128x128_pow10 (below) serves the 10^38 and variable-power compares (D40).
 pub inline fn isLt_pow10_34_bool_128(dw0: i64, dw1: i64) bool {
     return cmp_int_128x128(dw0, dw1, pow10_128_dw0(34), pow10_128_dw1(34)) < 0;
 }
@@ -285,7 +294,9 @@ pub inline fn isGe_pow10_34_bool_128(dw0: i64, dw1: i64) bool {
     return cmp_int_128x128(dw0, dw1, pow10_128_dw0(34), pow10_128_dw1(34)) >= 0;
 }
 
-// Core's cmp(coeff, 10^p) against the POW10 table; returns the cmp sign code.
+// Core's `cmp(coeff, 10^p)` against the POW10 table, with both dword lookups
+// folded into the Primitive layer so Core carries no table reads. Returns the
+// cmp_int_128x128 sign code (<0 / 0 / >0); Core applies the relational test.
 pub inline fn cmp_int_128x128_pow10(dw0: i64, dw1: i64, p: i64) i64 {
     return cmp_int_128x128(dw0, dw1, pow10_128_dw0(p), pow10_128_dw1(p));
 }

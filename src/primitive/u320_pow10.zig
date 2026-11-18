@@ -51,7 +51,7 @@ pub inline fn digitLen_320(x: U320) i64 {
 }
 
 /// Residue of `rem` against 10^p, 0 <= rem < 10^p, p <= 48: for the add/sub
-/// paths where the smaller operand drops entirely. rem < 10^48 < 2^160, so 2·rem
+/// paths where the smaller operand drops entirely. rem < 10^48 < 2^160, so 2*rem
 /// and 10^p both fit three limbs.
 pub fn residueFromRemainderPow10_320(rem: U320, p: i64) Residue {
     verify((p >= 0) and (p <= 48), "");
@@ -70,7 +70,7 @@ pub fn residueFromRemainderPow10_320(rem: U320, p: i64) Residue {
 }
 
 /// Residue of `rem` against a general divisor, 0 <= rem < divisor <= 10^96 (so
-/// 2·rem < 2^320): the D48 divide's remainder.
+/// 2*rem < 2^320): the D48 divide's remainder.
 pub fn residueFromRemainderDivisor_320(rem: U320, divisor: U320) Residue {
     verify(u320m.isLt_bool_320x320(rem, divisor), "rem >= divisor");
     if (rem.isZero()) {

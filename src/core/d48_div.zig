@@ -14,6 +14,11 @@ const pow10m = @import("../primitive/u320_pow10.zig");
 const divmg = @import("../primitive/u320_div_mg.zig");
 const verify = @import("../verify.zig").verify;
 
+/// D48 divide (ties-to-even). Mirrors d38_divide: the numerator is scaled so
+/// the quotient lands in [10^47, 10^49) -- 48 or 49 digits -- and the full U320
+/// quotient goes to d48_finalize_320, which scales the 49-digit case down. So
+/// the result always has exactly 48 digits, exact quotients included. The
+/// division is the 320/160 MG kernel.
 pub fn d48_divide(x: D48, y: D48) D48 {
     verify(!d48mod.d48_isZero(y), "");
     if (d48mod.d48_isZero(x)) {

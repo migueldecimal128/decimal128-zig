@@ -10,6 +10,11 @@ const add_128_128x128 = @import("u128_arith.zig").add_128_128x128;
 const tables = @import("primitive_tables.zig");
 const verify = @import("../verify.zig").verify;
 
+/// Strips up to `maxToStrip` trailing zero decimal digits from `c`
+/// (D18 shape). Bulk removal goes through the
+/// exact-remainder Barrett pow10 unit in chunks of BARRETT_POW10_MAX;
+/// a nonzero remainder ends the bulk phase and the dword tail helper
+/// finishes the job.
 pub fn strip_s128sc_128(cDw0: i64, cDw1: i64, maxToStrip: i64) Stripped128StripCount {
     verify((cDw0 | cDw1) != 0, "");
     var s0 = cDw0;
@@ -43,8 +48,8 @@ pub fn strip_s128sc_128(cDw0: i64, cDw1: i64, maxToStrip: i64) Stripped128StripC
     }
 }
 
-// Strips trailing zero digits from a single dword (< 10^14), descending by powers
-// of two.
+// Strips up to maxToStrip trailing zero digits from a single dword (< 10^14),
+// descending by powers of two; returns the stripped value and the count.
 fn u64StripTrailingZeroDigits(dw: u64, maxToStrip: i64) struct { stripped: u64, stripCount: i64 } {
     verify(dw != 0, "");
     verify(dw < @as(u64, @bitCast(tables.pow10_128_dw0(14))), ""); // 10^14 fits in 64 bits

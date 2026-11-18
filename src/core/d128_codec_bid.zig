@@ -24,6 +24,11 @@ const PAYLOAD64_MAX: i64 = 999999999999999; // 10^15 - 1
 
 // MARK: - Encode
 
+/// Encodes a `D128` value into its 128-bit BID representation.
+///
+/// The high 64 bits hold the sign, 17-bit combination field G, and upper 46 bits
+/// of the 110-bit trailing significand T. The low 64 bits hold the lower 64 bits
+/// of T.
 pub fn bid128Encode(dd: D128) U128 {
     var coeff: U128 = undefined;
     if (d.d128_isFIN(dd)) {
@@ -47,6 +52,12 @@ pub fn bid128Encode(dd: D128) U128 {
     return arith.fromLoHi_128_64x64(bidLo, bidHi);
 }
 
+/// Encodes the BID-128 sign bit and 17-bit G combination field, returning them
+/// positioned in the upper 18 bits of an `i64` (sign in bit 63, G in bits 62..46).
+///
+/// For finite values, G encodes the biased exponent (14 bits) shifted left by 3
+/// and OR'd with the top 3 coefficient bits.
+/// For Infinity / NaN, G uses the reserved patterns.
 fn encodeSignAndGCombinationFieldBid128(dd: D128, mostSigBits3: i64) i64 {
     const signBitLong = (d.d128_signBit(dd) << 63);
     var gCombinationField: i64 = undefined;
@@ -69,6 +80,20 @@ fn encodeSignAndGCombinationFieldBid128(dd: D128, mostSigBits3: i64) i64 {
 
 // MARK: - Decode
 
+/// Decodes a `D128` from its 128-bit BID encoding (IEEE 754-2019 Section 3.5.2).
+///
+/// Combination field decoding:
+/// G[0:1] = 00,01,10        -- Case A: biased exponent E in G[0:9],
+/// coefficient MSD bits in G[10:12]
+/// G[0:3] = 1100,1101,1110  -- Case B: biased exponent E in G[2:11],
+/// coefficient prefix = 100<G12>
+/// G[0:4] = 11110           -- Infinity (lower bits discarded)
+/// G[0:4] = 11111           -- NaN; G[5] selects signaling vs quiet,
+/// T is the payload
+///
+/// Non-canonical finite coefficients (those exceeding 10^34 - 1) are treated as
+/// zero per the IEEE specification. Non-canonical NaN payloads (>= 10^33) are
+/// zeroed by `D128.nan`.
 pub fn bid128Decode(bidHi: i64, bidLo: i64) D128 {
     const bias: i64 = 6176;
     const w5: i64 = 17;
@@ -123,12 +148,22 @@ pub fn bid128Decode(bidHi: i64, bidLo: i64) D128 {
 pub fn d128_from_bid128(bid: U128) D128 {
     return bid128Decode(bid.dw1(), bid.dw0());
 }
+/// Encode this `D128` into a 128-bit BID-encoded value.
 pub fn d128_to_bid128(x: D128) U128 {
     return bid128Encode(x);
 }
 
 // MARK: - Decimal64 (BID) decode
 
+/// Decodes a `D128` from a 64-bit BID-encoded decimal64 value (IEEE 754-2019
+/// Section 3.5.2). Every decimal64 value is a strict subset of decimal128, so this decode
+/// is exact and lossless -- there is no rounding, no context, and no signaling. The
+/// coefficient (<= 16 digits, < 2^54) and NaN payload (<= 15 digits) each fit in a
+/// single 64-bit word, so unlike `bid128Decode` this is entirely single-word.
+///
+/// Non-canonical finite coefficients (those exceeding 10^16 - 1) are treated as
+/// zero per the IEEE specification. Non-canonical NaN payloads (>= 10^15) are
+/// canonicalized to zero.
 pub fn bid64Decode(bid64: i64) D128 {
     const bias: i64 = 398;
     const w5: i64 = 13;
@@ -168,10 +203,11 @@ pub fn bid64Decode(bid64: i64) D128 {
     return d.decimalFNZ_64x64(sign, qExp, coeff, 0);
 }
 
-// Decode a D128 from a 64-bit BID-encoded decimal64 value. The bit pattern is taken
-// as an i64 (the analog of @bitCast from f64), mirroring the i64 dwords of the U128
-// seam of d128_from_bid128.
+// Decode a `D128` from a 64-bit BID-encoded decimal64 value, its bit pattern
+// taken as one 64-bit word, mirroring the seam of `d128_from_bid128`.
 pub fn d128_from_bid64(bid64: i64) D128 {
+    // The word is an i64 (the analog of @bitCast from f64), mirroring the i64 dwords
+    // of the U128 seam of d128_from_bid128.
     return bid64Decode(bid64);
 }
 

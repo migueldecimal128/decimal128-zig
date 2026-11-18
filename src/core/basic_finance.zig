@@ -35,17 +35,17 @@ const FIN_HALF_CENT = D128{ .ubdLo64 = 5, .ubdHi64 = @bitCast(@as(u64, 0xFFF4_00
 
 // MARK: - Simple & compound interest
 
-/// Simple interest earned over `periods` periods: principal × rate × periods.
+/// Simple interest earned over `periods` periods: principal * rate * periods.
 pub fn d128_simpleInterest_tte(principal: D128, rate: D128, periods: D128) D128 {
     return muls.d128_multiply_tte(muls.d128_multiply_tte(principal, rate), periods);
 }
 
-/// Future value with compound interest: principal × (1 + rate)^numPeriods.
+/// Future value with compound interest: principal * (1 + rate)^numPeriods.
 pub fn d128_compoundInterest_tte(principal: D128, rate: D128, numPeriods: i64) D128 {
     return muls.d128_multiply_tte(principal, compoundm.d128_compound_tte(rate, numPeriods));
 }
 
-/// Effective annual rate: (1 + nominalRate / timesPerYear)^timesPerYear − 1.
+/// Effective annual rate: (1 + nominalRate / timesPerYear)^timesPerYear - 1.
 pub fn d128_effectiveAnnualRate_tte(nominalRate: D128, timesPerYear: i64) D128 {
     const perPeriod = divs.d128_divide_tte(nominalRate, d.d128_fromInt64(timesPerYear));
     return submod.d128_subtract_tte(compoundm.d128_compound_tte(perPeriod, timesPerYear), FIN_ONE);
@@ -53,8 +53,8 @@ pub fn d128_effectiveAnnualRate_tte(nominalRate: D128, timesPerYear: i64) D128 {
 
 // MARK: - Mortgage / annuity payment
 
-/// Fixed-rate mortgage / annuity payment: PV × r × (1+r)^n / ((1+r)^n − 1).
-/// r = 0 → PV / n (interest-free loan).
+/// Fixed-rate mortgage / annuity payment: PV * r * (1+r)^n / ((1+r)^n - 1).
+/// r = 0 -> PV / n (interest-free loan).
 pub fn d128_mortgagePayment_tte(principal: D128, periodicRate: D128, numPayments: i64) D128 {
     if (d.d128_isZER(periodicRate)) {
         return divs.d128_divide_tte(principal, d.d128_fromInt64(numPayments));
@@ -74,9 +74,9 @@ pub const AmortizationRow = struct {
     balance: D128,
 };
 
-/// Full amortization schedule — one row per payment period, allocated with `a`
-/// (caller owns the returned slice). The final balance is clamped to exactly zero
-/// when its magnitude is below half a cent (a fixed-payment rounding artifact).
+/// Full amortization schedule -- one `AmortizationRow` per payment period. The
+/// final balance is clamped to exactly zero when its magnitude is below half a
+/// cent (fixed-payment rounding artifact).
 pub fn d128_amortizationSchedule_tte(a: std.mem.Allocator, principal: D128, periodicRate: D128, numPayments: i64) []AmortizationRow {
     demand(numPayments <= 100_000, "amortizationSchedule: numPayments exceeds 100000");
     const payment = d128_mortgagePayment_tte(principal, periodicRate, numPayments);
@@ -104,7 +104,7 @@ pub fn d128_amortizationSchedule_tte(a: std.mem.Allocator, principal: D128, peri
 
 // MARK: - Annuity present / future value
 
-/// Present value of an ordinary annuity: PMT × (1 − (1+r)^−n) / r. r = 0 → PMT × n.
+/// Present value of an ordinary annuity: PMT * (1 - (1+r)^-n) / r. r = 0 -> PMT * n.
 pub fn d128_presentValueAnnuity_tte(payment: D128, periodicRate: D128, numPeriods: i64) D128 {
     if (d.d128_isZER(periodicRate)) {
         return muls.d128_multiply_tte(payment, d.d128_fromInt64(numPeriods));
@@ -114,7 +114,7 @@ pub fn d128_presentValueAnnuity_tte(payment: D128, periodicRate: D128, numPeriod
     return divs.d128_divide_tte(muls.d128_multiply_tte(payment, oneMinus), periodicRate);
 }
 
-/// Future value of an ordinary annuity: PMT × ((1+r)^n − 1) / r. r = 0 → PMT × n.
+/// Future value of an ordinary annuity: PMT * ((1+r)^n - 1) / r. r = 0 -> PMT * n.
 pub fn d128_futureValueAnnuity_tte(payment: D128, periodicRate: D128, numPeriods: i64) D128 {
     if (d.d128_isZER(periodicRate)) {
         return muls.d128_multiply_tte(payment, d.d128_fromInt64(numPeriods));
@@ -130,12 +130,12 @@ pub fn d128_presentValue_tte(futureValue: D128, rate: D128, numPeriods: i64) D12
     return divs.d128_divide_tte(futureValue, compoundm.d128_compound_tte(rate, numPeriods));
 }
 
-/// Future value of a single present cash flow: PV × (1+r)^n.
+/// Future value of a single present cash flow: PV * (1+r)^n.
 pub fn d128_futureValue_tte(presentValue: D128, rate: D128, numPeriods: i64) D128 {
     return muls.d128_multiply_tte(presentValue, compoundm.d128_compound_tte(rate, numPeriods));
 }
 
-/// Compound annual growth rate: (FV/PV)^(1/n) − 1. PV and FV must be positive.
+/// Compound annual growth rate: (FV/PV)^(1/n) - 1. PV and FV must be positive.
 pub fn d128_cagr_tte(presentValue: D128, futureValue: D128, numPeriods: i64) D128 {
     verify(cmp.d128_isGreater(presentValue, D128_ZERO), "cagr: presentValue must be positive");
     verify(cmp.d128_isGreater(futureValue, D128_ZERO), "cagr: futureValue must be positive");
@@ -146,7 +146,7 @@ pub fn d128_cagr_tte(presentValue: D128, futureValue: D128, numPeriods: i64) D12
 // MARK: - NPV / IRR / MIRR
 
 /// Net present value of `cashFlows` discounted at `rate`. `cashFlows[0]` is the
-/// immediate (t = 0, undiscounted) flow. NPV = Σ CF_t / (1+rate)^t.
+/// immediate (t = 0, undiscounted) flow. NPV = sum CF_t / (1+rate)^t.
 pub fn d128_npv_tte(rate: D128, cashFlows: []const D128) D128 {
     var result = D128_ZERO;
     var t: i64 = 0;
@@ -157,9 +157,9 @@ pub fn d128_npv_tte(rate: D128, cashFlows: []const D128) D128 {
     return result;
 }
 
-/// Internal rate of return via Newton-Raphson with the analytic derivative.
-/// Returns `D128_QNAN0` if the derivative vanishes or it fails to converge within
-/// `maxIter`. Needs ≥ 2 cash flows.
+/// Internal rate of return -- the rate making NPV(cashFlows) = 0, via
+/// Newton-Raphson with the analytic derivative. Returns NaN if the derivative
+/// vanishes or it fails to converge within `maxIter`. Needs >= 2 cash flows.
 pub fn d128_irr_tte(cashFlows: []const D128, guess: D128, tolerance: D128, maxIter: i64) D128 {
     verify(cashFlows.len >= 2, "irr: need at least 2 cash flows");
     var rate = guess;
@@ -193,9 +193,9 @@ pub fn d128_irr_tte(cashFlows: []const D128, guess: D128, tolerance: D128, maxIt
     return D128_QNAN0; // did not converge
 }
 
-/// Modified IRR: (FV_pos / |PV_neg|)^(1/(n−1)) − 1, with negative flows discounted
-/// at `financeRate` and positive flows compounded forward at `reinvestRate`. Needs
-/// at least one negative cash flow.
+/// Modified IRR -- positive flows reinvested at `reinvestRate`, negative flows
+/// discounted at `financeRate`: (FV_pos / |PV_neg|)^(1/(n-1)) - 1. Needs at
+/// least one negative cash flow.
 pub fn d128_mirr_tte(cashFlows: []const D128, financeRate: D128, reinvestRate: D128) D128 {
     const n: i64 = @intCast(cashFlows.len);
     var pvNeg = D128_ZERO;

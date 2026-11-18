@@ -21,12 +21,12 @@ pub inline fn divRem_q128r64_128x64(xDw0: i64, xDw1: i64, y: i64) Quot128Rem64 {
     return Quot128Rem64.from_quot_rem(U128{ .v = q }, @bitCast(@as(u64, @truncate(r))));
 }
 
-/// Returns (x / y, x % y) for a 192-bit dividend (xDw2:xDw1:xDw0) and a 64-bit
+/// Returns `(x / y, x % y)` for a 192-bit dividend `(xDw2:xDw1:xDw0)` and a 64-bit
 /// divisor, when the quotient fits 128 bits (PrimitiveLayer.md D54). Precondition:
-/// xDw2 <u y, which is exactly that bound and also excludes y == 0. Two quotient
-/// words, high first: one M&G reciprocal build + two DIV2BY1 steps (the native
-/// u128 / u64 lowers to a __udivti3 call on arm64, measured slower).
+/// `xDw2 <u y`, which is exactly that bound and also excludes `y == 0`. Two quotient
+/// words, high first: one M&G reciprocal build + two DIV2BY1 steps.
 pub inline fn divRem_q128r64_192x64(xDw0: i64, xDw1: i64, xDw2: i64, y: i64) Quot128Rem64 {
+    // The native u128 / u64 lowers to a __udivti3 call on arm64, measured slower.
     const d: u64 = @bitCast(y);
     const x0: u64 = @bitCast(xDw0);
     const x1: u64 = @bitCast(xDw1);

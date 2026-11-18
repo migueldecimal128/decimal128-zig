@@ -26,6 +26,11 @@ pub fn d128_ln_ctx(x: D128, ctx: *Context) D128 {
     return d128_ln_rnd_ctxnull(x, ctx.round, ctx);
 }
 
+/// IEEE 754-2019 Section 9.2 log(x), the natural logarithm. The finite nonzero
+/// magnitude is computed in the 48-digit D48 domain (argument reduction,
+/// square-root reduction, an [11/12] Pade approximant), then rounded once with
+/// the caller's rounding. Correctly rounded, except within the documented 1-ulp
+/// gap (CrossPlatformArchitecture.md, "Transcendental accuracy").
 pub fn d128_ln_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     return logDispatch(x, false, rounding, ctxnull);
 }
@@ -43,6 +48,9 @@ pub fn d128_log10_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128
     return logDispatch(x, true, rounding, ctxnull);
 }
 
+/// The IEEE 754-2019 Section 9.2 special cases of log and log10 (zero,
+/// negative, NaN, infinity, and log10 of an exact power of ten); any other
+/// finite x goes to logImplFNZ.
 fn logDispatch(x: D128, isLog10: bool, rounding: Round, ctxnull: ?*Context) D128 {
     if (d.d128_isFIN(x)) {
         if (d.d128_isZER(x)) {
@@ -66,6 +74,7 @@ fn logDispatch(x: D128, isLog10: bool, rounding: Round, ctxnull: ?*Context) D128
     return d.D128_POS_INFINITY; // log(+inf) = +inf
 }
 
+/// The D48 magnitude (D128LogD48), rounded once into D128.
 fn logImplFNZ(x: D128, isLog10: bool, rounding: Round, ctxnull: ?*Context) D128 {
     const r = logd48.d48_logMagnitude(logd48.d48_fromD128(x, false), isLog10);
     const result = decide.finalizeD48_ctxnull(r, rounding, ctxnull);
@@ -83,7 +92,7 @@ fn logImplFNZ(x: D128, isLog10: bool, rounding: Round, ctxnull: ?*Context) D128 
     return decide.d48_forceInexact(result, ctxnull);
 }
 
-// True iff x is exactly an integer power of ten (1·10^n) — the log10 fast path.
+// True iff x is exactly an integer power of ten (1*10^n) -- the log10 fast path.
 pub fn isExactPowerOf10(x: D128) bool {
     const digitLen = d.d128_digitLen(x);
     const c = d.d128_u128(x);

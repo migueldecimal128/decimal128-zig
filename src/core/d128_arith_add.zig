@@ -45,10 +45,12 @@ pub inline fn d128_add_ctx(x: D128, y: D128, ctx: *Context) D128 {
     return d128_add_rnd_ctxnull(x, y, ctx.round, ctx);
 }
 
-// Fast path: same sign and exponent, coefficient sum fits. Everything else
-// tail-calls the noinline d128_add_slow_rnd_ctxnull, so this body stays tiny and
-// (being `inline fn`) inlines via _tte/_rnd/_ctx into the + operator.
+// Fast entry: same sign and exponent, and a coefficient sum that fits in 112
+// bits, returns directly (no rounding, no flags). Every other case tail-calls
+// the out-of-line d128_add_slow_rnd_ctxnull.
 pub inline fn d128_add_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    // The slow entry is noinline; this body is an inline fn, so it inlines via
+    // _tte/_rnd/_ctx into the operator.
     const xHi49 = d.d128_hi49(x);
     const yHi49 = d.d128_hi49(y);
     const hi49Sum = xHi49 + yHi49;
@@ -64,8 +66,8 @@ pub inline fn d128_add_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?
     return d128_add_slow_rnd_ctxnull(x, y, rounding, ctxnull);
 }
 
-// Cold: non-finite, zero, and the general finite-nonzero (aligned/unaligned)
-// cases. Kept out of line so the fast entry stays inlinable.
+// Slow entry: the non-finite, zero, and general finite-nonzero cases. Kept out
+// of line so the fast entry stays small.
 pub noinline fn d128_add_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     // Aligned unlike-sign magnitude subtraction, hoisted ahead of the cold
     // ladder. hi49Sum fitting in 48 bits proves BOTH operands finite (nonfinite
@@ -103,7 +105,10 @@ pub noinline fn d128_add_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctx
     return addFnzFnz_rnd_ctxnull(x, y, rounding, ctxnull);
 }
 
-// Module-visible: subtract's aligned magnitude-add subcase delegates here.
+// Finite-nonzero + finite-nonzero add core: nearly aligned operands are
+// aligned exactly, the rest go to the unaligned kernels. Subtract delegates
+// here through subtract(x, y) = add(x, negate(y)), so it is module-internal
+// rather than file-private.
 pub noinline fn addFnzFnz_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const qAligned = imin(d.d128_qExp(x), d.d128_qExp(y));
     const absXShift = d.d128_qExp(x) - qAligned; // one of these is zero
@@ -221,6 +226,9 @@ fn addNonFinite_rnd_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
 
 // MARK: - Shared helpers
 
+/// Lowers x's exponent toward otherExp by scaling its coefficient up into the
+/// free digits, exactly (the value is unchanged). Returns x unchanged when
+/// there is no headroom or otherExp >= qExp(x). Shared with fma.
 pub fn preferMinimumQExp_exact(x: D128, otherExp: i64) D128 {
     const xSign = d.d128_signFlag(x);
     const xQ = d.d128_qExp(x);

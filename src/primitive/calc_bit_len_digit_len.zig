@@ -12,20 +12,21 @@ inline fn p128(dw0: i64, dw1: i64) u128 {
     return (@as(u128, @as(u64, @bitCast(dw1))) << 64) | @as(u128, @as(u64, @bitCast(dw0)));
 }
 
-// Bit length of a non-negative int; calcBitLenInt(0) == 0.
+// Bit length of a non-negative Int; calcBitLenInt(0) == 0.
 inline fn calcBitLenInt(x: i64) i64 {
     verify(x >= 0, "");
     return 32 - @as(i64, @clz(@as(u32, @intCast(x))));
 }
 
-/// Decimal digit length of a small non-negative scalar (qExp etc.). Used by
-/// D128Print.
+/// Decimal digit length of a small non-negative scalar (qExp etc.): the same
+/// (bitLen * 1233) >> 12 estimate plus one POW10 compare as the 128-bit form.
 pub fn digitLen_int_32(x: i64) i64 {
     verify(x >= 0, "");
     return calcDigitLen64(calcBitLenInt(x), @as(u32, @intCast(x)));
 }
 
-// Digit length of a 64-bit value given its bit length.
+// Digit length of a 64-bit value given its bit length: the (bitLen * 1233) >>
+// 12 estimate plus one unsigned POW10 compare.
 inline fn calcDigitLen64(bitLen: i64, x: u64) i64 {
     const loDigitCount = (bitLen * 1233) >> 12;
     const hiDigitCount = loDigitCount + 1;

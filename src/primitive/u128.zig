@@ -21,7 +21,8 @@ pub const U128 = struct {
         return @bitCast(@as(u64, @truncate(self.v >> 64)));
     }
 
-    /// Parse a decimal magnitude; aborts on malformed input (debug carve-out).
+    /// Parses a decimal magnitude into a U128; malformed input is impossible (a
+    /// debug carve-out).
     pub fn from(str: []const u8) U128 {
         const c = std.fmt.parseInt(u128, str, 10) catch impossible("cannot parse a U128");
         return U128{ .v = c };

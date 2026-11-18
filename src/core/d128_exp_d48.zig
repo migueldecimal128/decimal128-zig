@@ -32,7 +32,7 @@ const INT64_MIN: i64 = std.math.minInt(i64);
 /// A D48 value z scaled by 10^n (exp/exp10 results before the final rounding).
 pub const Scaled = struct { z: D48, n: i64 };
 
-/// exp(x) = z·10^n via range reduction + [12/12] Padé of r/8 + three squarings.
+/// exp(x) = z*10^n via range reduction + [12/12] Pade of r/8 + three squarings.
 /// The caller has checked sciExp(x) < 6, so n = round(x/ln10) is small.
 pub fn expScaled_d48(x: D128) Scaled {
     const xd = logd48.d48_fromD128(x, d.d128_signFlag(x));
@@ -56,7 +56,7 @@ pub fn expScaled_d48(x: D128) Scaled {
     return .{ .z = e, .n = n };
 }
 
-/// 10^xd = z·10^n for a non-integer xd with |round(xd)| <= 6200.
+/// 10^xd = z*10^n for a non-integer xd with |round(xd)| <= 6200.
 pub fn exp10Scaled_d48(xd: D48) Scaled {
     const nDec = d48round.d48_roundToIntegralTiesToAway(xd);
     const nLong = d48round.d48_toLongOrMin(nDec);
@@ -69,7 +69,7 @@ pub fn exp10Scaled_d48(xd: D48) Scaled {
     return .{ .z = z, .n = nLong };
 }
 
-/// ±exp(z)^8 scaled by 10^n, rounded once into decimal128; a non-special exp /
+/// +/-exp(z)^8 scaled by 10^n, rounded once into decimal128; a non-special exp /
 /// exp10 / pow / large-n pown result is irrational, hence Inexact. `sign` is the
 /// result's sign: false except for pown of a negative base to an odd large n
 /// (PownLargeNWorkOrder.md LN-5).
@@ -83,8 +83,8 @@ pub fn ambiguousScaled(s: Scaled, e: U320) bool {
     return decide.d48_ambiguous(d48mod.d48_u320(s.z), d48mod.d48_qExp(s.z) + s.n, e);
 }
 
-/// ±10^xd when it needs no kernel: an exact integer power, or certain overflow /
-/// underflow. Null otherwise. `sign` as for finalizeScaled.
+/// +/-10^xd when it needs no kernel: an exact integer power, or certain overflow /
+/// underflow. nil otherwise. `sign` as for finalizeScaled.
 pub fn exp10Trivial(sign: bool, xd: D48, rounding: Round, ctxnull: ?*Context) ?D128 {
     const l = d48round.d48_toLongOrMin(xd);
     if (l != INT64_MIN) {
@@ -118,7 +118,7 @@ pub const E_EXP_D48 = U320.fromDw0(10_000);
 
 /// exp(x) for a finite non-zero x. Results within 10^4 units of a rounding
 /// boundary go to the tiny-argument rule; one it doesn't decide is rounded as
-/// is (the documented 1-ulp gap, CrossPlatformArchitecture.md §12).
+/// is (the documented 1-ulp gap, CrossPlatformArchitecture.md).
 pub fn expImplFNZ_d48(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     // |x| ≥ 10^6: exp certainly overflows (x > 0) or underflows to 0 (x < 0).
     if (d.d128_sciExp(x) >= 6) {
@@ -140,7 +140,7 @@ pub fn d128_exp10_from_d48(xd: D48, rounding: Round, ctxnull: ?*Context) D128 {
     return finalizeScaled(false, s.z, s.n, rounding, ctxnull);
 }
 
-/// exp10(x) for a finite non-zero x; the tiny rule as for exp, on u = x·ln10.
+/// exp10(x) for a finite non-zero x; the tiny rule as for exp, on u = x*ln10.
 pub fn exp10ImplFNZ_d48(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const xd = logd48.d48_fromD128(x, d.d128_signFlag(x));
     if (exp10Trivial(false, xd, rounding, ctxnull)) |t| {

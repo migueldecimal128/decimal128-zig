@@ -27,7 +27,8 @@ inline fn imin(a: i64, b: i64) i64 {
     return if (a < b) a else b;
 }
 
-/// Tolerant entry point: pow10 in 0..13000, any relation to digitLen.
+/// x / 10^pow10 with the residue of the discarded digits. Tolerant entry point:
+/// pow10 in 0...13000, in any relation to digitLen(x).
 pub fn div_128_pow10_checked_q128res(x: U128, pow10: i64) Quot128Residue {
     verify((pow10 >= 0) and (pow10 <= 13000), "");
     if (pow10 == 0) {
@@ -46,7 +47,8 @@ pub fn div_128_pow10_checked_q128res(x: U128, pow10: i64) Quot128Residue {
     return Quot128Residue.new(0, 0, res);
 }
 
-/// Requires 1 <= pow10 < digitLen(x).
+/// x / 10^pow10 with the residue of the discarded digits. Requires 1 <= pow10 <
+/// digitLen(x).
 pub fn div_128_pow10_q128res(x: U128, pow10: i64) Quot128Residue {
     verify((pow10 >= 1) and (pow10 < calc.digitLen_int_128(x.dw0(), x.dw1())), "");
     // pow10 == 1 keeps the divide-by-10 magic (single-digit residue lookup); the
@@ -83,6 +85,7 @@ pub fn div_256_pow10_checked_q256res(x: U256, pow10: i64) Quot256Residue {
 
 // MARK: - 256-bit dispatch
 
+/// currently only used by AddWide
 pub fn div_256_pow10_q256res(x: U256, pow10: i64) Quot256Residue {
     var pow10Remaining = pow10;
     var totalResidue: Residue = residue.RESIDUE_EXACT;

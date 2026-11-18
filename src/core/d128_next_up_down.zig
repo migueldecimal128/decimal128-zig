@@ -15,19 +15,41 @@ inline fn imin(a: i64, b: i64) i64 {
     return if (a < b) a else b;
 }
 
+/// The largest finite magnitude, (10^34 - 1) * 10^6111, with the given sign
+/// (also finalize's overflow saturation value).
 pub fn maxFiniteMagnitude(sign: bool) D128 {
     const coeff = arith.sub_128_128x128(tables.pow10_128_dw0(34), tables.pow10_128_dw1(34), 1, 0);
     return d.decimalFNZ_128(sign, 6111, coeff);
 }
 
+/// The smallest finite (subnormal) magnitude, 1 * 10^-6176, with the given
+/// sign.
 pub fn minFiniteMagnitude(sign: bool) D128 {
     return d.decimalFNZ_64x64(sign, -6176, 1, 0);
 }
 
+/// Returns the smallest representable value greater than `x`.
+/// IEEE 754-2019 Section 5.3.1 `nextUp`.
+///
+/// - For finite values, walks one ulp toward +inf.
+/// - `+inf` returns `+inf`; `-inf` returns the most-negative finite.
+/// - `+0` and `-0` return the smallest positive subnormal.
+/// - A quiet NaN is returned unchanged.
+/// - A signaling NaN is quieted; under a context, `invalidOperation`
+///   is signaled. Under Quiet (`ctx == nil`), no flag is raised.
 pub fn d128_nextUp_ctxnull(x: D128, ctxnull: ?*Context) D128 {
     return nextUpOrDown_ctxnull(x, true, ctxnull);
 }
 
+/// Returns the largest representable value smaller than `x`.
+/// IEEE 754-2019 Section 5.3.1 `nextDown`.
+///
+/// - For finite values, walks one ulp toward -inf.
+/// - `-inf` returns `-inf`; `+inf` returns the most-positive finite.
+/// - `+0` and `-0` return the smallest negative subnormal magnitude.
+/// - A quiet NaN is returned unchanged.
+/// - A signaling NaN is quieted; under a context, `invalidOperation`
+///   is signaled. Under Quiet (`ctx == nil`), no flag is raised.
 pub fn d128_nextDown_ctxnull(x: D128, ctxnull: ?*Context) D128 {
     return nextUpOrDown_ctxnull(x, false, ctxnull);
 }
@@ -59,6 +81,7 @@ fn nextUpOrDown_ctxnull(x: D128, isUp: bool, ctxnull: ?*Context) D128 {
     return ctx_mod.signalSNanOperandFound_quiet(x);
 }
 
+/// Walk one ulp away from zero (increase magnitude).
 fn nextFnzAwayFromZero(x: D128) D128 {
     verify(d.d128_isFNZ(x), "");
     const signX = d.d128_signFlag(x);
@@ -83,6 +106,7 @@ fn nextFnzAwayFromZero(x: D128) D128 {
     return d.decimalFNZ_128(signX, qExp, coeff);
 }
 
+/// Walk one ulp toward zero (decrease magnitude).
 fn nextFnzTowardZero(x: D128) D128 {
     verify(d.d128_isFNZ(x), "");
     const signX = d.d128_signFlag(x);

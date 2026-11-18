@@ -20,6 +20,9 @@ inline fn pack256(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64) u256 {
         (@as(u256, @as(u64, @bitCast(xDw1))) << 64) | @as(u256, @as(u64, @bitCast(xDw0)));
 }
 
+/// Dword accessors over the single interleaved RMP10_256_M table (D50); dw0..dw3
+/// are the four 64-bit dwords of M in ascending significance. Mirrors
+/// pow10_256_dw*.
 pub inline fn rmp10_256_dw0(k: i64) i64 {
     return @bitCast(@as(u64, @truncate(tables.rmp10_256_m(k))));
 }
@@ -33,6 +36,11 @@ pub inline fn rmp10_256_dw3(k: i64) i64 {
     return @bitCast(@as(u64, @truncate(tables.rmp10_256_m(k) >> 192)));
 }
 
+/// Single reciprocal-multiply kernel for x / 10^pow10 (256-bit dividend,
+/// coefficient above 128 bits), pow10 1..77, returning the 128-bit quotient and
+/// the classified residue. One 256*256->512 multiply plus a shift, uniform
+/// across the whole range (PrimitiveLayer.md D47). Backs Core's
+/// div_256_pow10_q128res dispatch when the high half is nonzero.
 pub fn divPow10_q128res_256_recipmul(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, pow10: i64) Quot128Residue {
     if ((pow10 > 0) and (pow10 <= 77)) {
         const k = pow10;

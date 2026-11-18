@@ -45,8 +45,9 @@ fn copyLiteral(ascii: []u8, s: []const u8) i64 {
     return @intCast(s.len);
 }
 
-/// Render x in the given style into out (NUL-terminated; out must hold >= 64
-/// bytes). Returns the string length.
+/// Renders `x` as text in `formatStyle`, one of the `FORMAT_*` styles. Writes into
+/// `out` (NUL-terminated; `out` must hold >= 64 bytes) and returns the string
+/// length.
 pub fn d128_format(x: D128, formatStyle: i64, out: []u8) i64 {
     return d128ToString(x, formatStyle, out);
 }

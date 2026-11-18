@@ -51,7 +51,8 @@ pub fn d48_roundToIntegralTowardNegative(x: D48) D48 {
     return d48mod.d48_fromSignQExp_160(sign, 0, quot.toU192());
 }
 
-/// Exact D48 → i64, or INT64_MIN when x is non-integral or out of range.
+/// Returns x's exact integer value when x is an exact integer in i64 range;
+/// otherwise the sentinel `i64.min`.
 pub fn d48_toLongOrMin(x: D48) i64 {
     if (d48mod.d48_isZero(x)) {
         return 0;

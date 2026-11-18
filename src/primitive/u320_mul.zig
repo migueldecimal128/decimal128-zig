@@ -10,7 +10,8 @@ const U192 = u320m.U192;
 const U320 = u320m.U320;
 const tables = @import("primitive_tables.zig");
 
-/// x · y for two D48 coefficients (each < 2^160, so the product is < 2^320).
+/// x * y for two D48 coefficients (each < 2^160, so the product is < 2^320):
+/// the 3x3 comba, nine limb products.
 pub inline fn mul_320_192x192(x: U192, y: U192) U320 {
     const r = @mulWithOverflow(@as(u320, x.v), @as(u320, y.v));
     verify(r[1] == 0, "mul_320_192x192 overflow");
@@ -19,8 +20,8 @@ pub inline fn mul_320_192x192(x: U192, y: U192) U320 {
 
 pub const Wide640 = struct { lo: U320, hi: U320 };
 
-/// The full 640-bit product x · y as (lo, hi) halves. The recipmul divPow10
-/// kernel's reciprocal multiply.
+/// The full 640-bit product x * y as (lo, hi) halves: the 5x5 comba, 25 limb
+/// products. The recipmul divPow10 kernel's reciprocal multiply.
 pub fn mulWide_640_320x320(x: U320, y: U320) Wide640 {
     const p: u640 = @as(u640, x.v) * @as(u640, y.v);
     return .{ .lo = U320{ .v = @truncate(p) }, .hi = U320{ .v = @truncate(p >> 320) } };
@@ -28,12 +29,15 @@ pub fn mulWide_640_320x320(x: U320, y: U320) Wide640 {
 
 // MARK: - Width-aware multiply by 10^k (Z-3)
 
-/// x · 10^k, 0 <= k <= 96; the product must fit 320 bits.
+/// x * 10^k, 0 <= k <= 96; the product must fit 320 bits.
 ///
 /// 10^k is read at its own width, never built as a five-limb value: 1 limb for
 /// k <= 19 (10^19 < 2^64), 2 for k <= 38 (region A), 3 for k <= 57 (10^57 <
 /// 2^192; region B's top dword is zero), 4 for k <= 77 (region B), 5 for
-/// 78..96 (region C).
+/// 78..96 (region C). Only x's nonzero limbs take part, so a three-limb D48
+/// coefficient times 10^k (k <= 19) costs three limb products, not fifteen.
+/// Region B's zero low dword for k >= 64 is part of the value (2^64 divides
+/// 10^k), not padding, and is not special-cased.
 pub inline fn mulPow10_320(x: U320, k: i64) U320 {
     verify((k >= 0) and (k <= 96), "");
     if (k == 0) {
@@ -59,15 +63,16 @@ pub inline fn mulPow10_320(x: U320, k: i64) U320 {
     return mulTrunc_320(x, tables.pow10U320(k - 78));
 }
 
-/// x · m for a narrower-or-equal m, the product known to fit 320 bits.
+/// x * m for an mLen-limb m, the product known to fit 320 bits: operand-scanning
+/// schoolbook over x's nonzero limbs and m's limbs only.
 inline fn mulTrunc_320(x: U320, m: anytype) U320 {
     const r = @mulWithOverflow(x.v, @as(u320, m));
     verify(r[1] == 0, "mulPow10_320 overflow");
     return U320{ .v = r[0] };
 }
 
-/// x · y for a one-limb y; the product must fit 320 bits. (exp's range
-/// reduction n · ln10.)
+/// x * y for a one-limb y; the product must fit 320 bits (exp's range
+/// reduction n * ln10).
 pub inline fn mul_320_320x64(x: U320, y: i64) U320 {
     return mulTrunc_320(x, @as(u64, @bitCast(y)));
 }

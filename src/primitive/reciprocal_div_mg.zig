@@ -15,8 +15,9 @@ const U64_MAX: u64 = ~@as(u64, 0);
 
 // --- Single-word reciprocal (M&G Alg. 3, GMP invert_limb) ---
 
-/// Reciprocal v of a normalized 1-word divisor d (top bit set):
-/// v = floor((2^128 − 1) / d) − 2^64. The value DIV2BY1 (Alg. 4) consumes.
+/// Single-word reciprocal `v` of a normalized 1-word divisor `d` (top bit set):
+/// `v = floor((2^128 - 1) / d) - 2^64`. The value DIV2BY1 (Alg. 4) consumes.
+/// One 128/64 divide. Precondition: `d` normalized (`d >= 2^63`).
 pub fn vReciprocal_64_64_mg(d: i64) i64 {
     const ud: u64 = @bitCast(d);
     const x: u64 = (0 -% ud) -% 1; // < ud since ud is normalized (>= 2^63)
@@ -26,8 +27,10 @@ pub fn vReciprocal_64_64_mg(d: i64) i64 {
 
 // --- Two-word reciprocal (extends Alg. 3; GMP invert_pi1) ---
 
-/// Reciprocal v of the normalized 2-word divisor (d1:d0) (d1's top bit set).
-/// The value DIV3BY2 (Alg. 5) consumes. One 128÷64 divide.
+/// Single-word reciprocal `v` of the normalized 2-word divisor `(d1:d0)` (d1's
+/// top bit set): extends the Alg. 3 single-word reciprocal of `d1` to the
+/// two-word divisor. Returns the value DIV3BY2 (Alg. 5) consumes. One 128/64
+/// divide. Precondition: `d1 >= 2^63`.
 pub fn vReciprocal_64_128_mg(d1in: i64, d0in: i64) i64 {
     const d1: u64 = @bitCast(d1in);
     const d0: u64 = @bitCast(d0in);
@@ -57,8 +60,9 @@ pub fn vReciprocal_64_128_mg(d1in: i64, d0in: i64) i64 {
 
 // --- 2-by-1 word division (M&G Alg. 4, GMP udiv_qrnnd_preinv) ---
 
-/// Divide the 2-word numerator (u1:u0) by the normalized 1-word divisor d using
-/// the precomputed reciprocal v. Requires u1 < d. No hardware divide.
+/// Divide the 2-word numerator `(u1:u0)` by the normalized 1-word divisor `d`
+/// (top bit set) using the precomputed reciprocal `v`. Requires `u1 < d`.
+/// Returns the 64-bit quotient and the `< d` remainder. No hardware divide.
 pub fn divRem_q64r64_128x64x64_v_mg(nHiIn: i64, nLoIn: i64, din: i64, vin: i64) Quot64Rem64 {
     const nHi: u64 = @bitCast(nHiIn);
     const nLo: u64 = @bitCast(nLoIn);
@@ -85,9 +89,9 @@ pub fn divRem_q64r64_128x64x64_v_mg(nHiIn: i64, nLoIn: i64, din: i64, vin: i64) 
 
 // --- 3-by-2 word division (M&G Alg. 5, GMP udiv_qr_3by2) ---
 
-/// Divide the 3-word numerator (n2:n1:n0) by the normalized 2-word divisor
-/// (d1:d0) using the precomputed reciprocal v. Requires (n2:n1) < (d1:d0). No
-/// hardware divide.
+/// Divide the 3-word numerator `(n2:n1:n0)` by the normalized 2-word divisor
+/// `(d1:d0)` using the precomputed reciprocal `v`. Requires `(n2:n1) < (d1:d0)`.
+/// Returns the 64-bit quotient and the `< d` 128-bit remainder. No hardware divide.
 pub fn divRem_q64r128_192x128x64_v_mg(n2in: i64, n1in: i64, n0in: i64, d1in: i64, d0in: i64, vin: i64) Quot64Rem128 {
     const n2: u64 = @bitCast(n2in);
     const n1: u64 = @bitCast(n1in);

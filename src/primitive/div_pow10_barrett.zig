@@ -21,9 +21,10 @@ const verify = @import("../verify.zig").verify;
 
 const MASK54L: i64 = 0x003F_FFFF_FFFF_FFFF;
 
-/// Computes x / 10^pow10 with the exact remainder. The 2^k factor is peeled off
-/// as a shift (its discarded low bits fold back into the final remainder); the
-/// 5^k factor goes through the Barrett kernel.
+/// Computes `x / 10^pow10` and returns the exact remainder.
+///
+/// Strategy: `10 = 2 * 5`, so dividing by `10^k` = dividing by `2^k` then by `5^k`.
+/// The `2^k` part is a shift; the `5^k` part uses Barrett reduction.
 pub fn divPow10_q128r64_128_barrett(xDw0: i64, xDw1: i64, pow10: i64) Quot128Rem64 {
     const dw0: u64 = @bitCast(xDw0);
     verify(pow10 >= 1, "");
@@ -47,8 +48,10 @@ inline fn barrett_128_pow5_q128r64(x: U128, pow5: i64) Quot128Rem64 {
     return barrett_128_32_mu_q128r64(x.dw0(), x.dw1(), denom, mu);
 }
 
-// Divides a 128-bit dividend by 5^pow5 over 32-bit chunks: three Barrett steps
-// fold the high dword and the two 32-bit halves of the low dword, high to low.
+// 32-bit chunk kernel: divides a 128-bit dividend by denom (a tabulated 5^k,
+// with its reciprocal mu), three Barrett steps folding the high dword and the
+// two 32-bit halves of the low dword, high to low. Shared with the 256-bit
+// chunk ladder.
 fn barrett_128_32_mu_q128r64(xDw0: i64, xDw1: i64, denom: i64, mu: i64) Quot128Rem64 {
     const dwA = tier0.lo32_64(xDw0); // low 32 of dw0
     const dwB = tier0.hi32_64(xDw0); // high 32 of dw0
@@ -69,6 +72,7 @@ fn barrett_128_32_mu_q128r64(xDw0: i64, xDw1: i64, denom: i64, mu: i64) Quot128R
     return Quot128Rem64.new(q0, q1, rA);
 }
 
+/// `x / 10^pow10` (128-bit dividend): quotient + classified residue.
 pub fn divPow10_q128res_128_barrett(xDw0: i64, xDw1: i64, pow10: i64) Quot128Residue {
     verify((pow10 >= 1) and (pow10 <= tables.BARRETT_POW10_MAX), "");
     const qr = divPow10_q128r64_128_barrett(xDw0, xDw1, pow10);
@@ -76,6 +80,7 @@ pub fn divPow10_q128res_128_barrett(xDw0: i64, xDw1: i64, pow10: i64) Quot128Res
     return Quot128Residue.new(qr.quotDw0, qr.quotDw1, res);
 }
 
+/// `x / 10^pow10` (256-bit dividend): 256-bit quotient + classified residue.
 pub fn divPow10_q256res_256_barrett(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, pow10: i64) Quot256Residue {
     verify((pow10 >= 1) and (pow10 <= tables.BARRETT_POW10_MAX), "");
     const qr = divPow10_q256r64_256_barrett(xDw0, xDw1, xDw2, xDw3, pow10);
@@ -83,8 +88,10 @@ pub fn divPow10_q256res_256_barrett(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, 
     return Quot256Residue.new(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3, res);
 }
 
-/// Computes x / 10^pow10 (256-bit dividend) and the exact remainder: 10^k =
-/// 2^k · 5^k, so divide by 2^k (a shift) then by 5^k (Barrett).
+/// Computes `x / 10^pow10` (256-bit dividend) and returns the exact remainder.
+///
+/// Strategy: `10 = 2 * 5`, so dividing by `10^k` = dividing by `2^k` then by `5^k`.
+/// The `2^k` part is a shift; the `5^k` part uses Barrett reduction.
 pub fn divPow10_q256r64_256_barrett(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, pow10: i64) Quot256Rem64 {
     verify((pow10 >= 1) and (pow10 <= tables.BARRETT_POW10_MAX), "");
     const loBits = xDw0 & ((@as(i64, 1) << @intCast(pow10)) - 1);
@@ -95,7 +102,8 @@ pub fn divPow10_q256r64_256_barrett(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, 
     return Quot256Rem64.new(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3, remainder10);
 }
 
-// Computes x / 5^pow5 by Barrett reduction, specialized by pow5 and bit length.
+// Computes `x / 5^pow5` using Barrett reduction. Specialized by `pow5` and
+// dividend bit length.
 fn barrett_256_pow5_q256r64(x: U256, pow5: i64) Quot256Rem64 {
     verify((pow5 >= 1) and (pow5 <= tables.BARRETT_POW10_MAX), "");
     const denom = tables.pow5_64(pow5);

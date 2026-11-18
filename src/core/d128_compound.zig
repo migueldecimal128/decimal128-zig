@@ -52,6 +52,9 @@ pub fn d128_compound_ctx(x: D128, n: i64, ctx: *Context) D128 {
     return d128_compound_rnd_ctxnull(x, n, ctx.round, ctx);
 }
 
+/// IEEE 754-2019 Section 9.2 compound(x, n) = (1 + x)^n for x >= -1 and integer
+/// n. Correctly rounded, except within the documented 1-ulp gap
+/// (CrossPlatformArchitecture.md, "Transcendental accuracy").
 pub fn d128_compound_rnd_ctxnull(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     if (d.d128_isFIN(x)) {
         if (d.d128_isZER(x)) {
@@ -130,8 +133,8 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     return compoundZeroResult(x, n, compoundPowerD48(t, span <= d48mod.D48_DIGITS, n, rounding, ctxnull));
 }
 
-/// x = −1 exactly (n != 0): +∞ with divideByZero for n < 0, else +0 with the
-/// preferred exponent ⌊n·min(0, Q(x))⌋.
+/// x = -1 exactly (n != 0): +inf with divideByZero for n < 0, else +0 with the
+/// preferred exponent floor(n*min(0, Q(x))).
 fn compoundMinusOne(x: D128, n: i64, ctxnull: ?*Context) D128 {
     if (n < 0) {
         return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, false); // +inf
@@ -140,7 +143,7 @@ fn compoundMinusOne(x: D128, n: i64, ctxnull: ?*Context) D128 {
     return d.d128_zero(false, nCapped * imin(0, d.d128_qExp(x)));
 }
 
-/// A zero power takes the preferred exponent ⌊|n|·min(0, Q(x))⌋.
+/// A zero power takes the preferred exponent floor(|n|*min(0, Q(x))).
 fn compoundZeroResult(x: D128, n: i64, result: D128) D128 {
     if (d.d128_isZER(result)) {
         // |n| capped so the product stays in range; Q(x) <= -1 already gives <= -10^4.
@@ -151,7 +154,7 @@ fn compoundZeroResult(x: D128, n: i64, result: D128) D128 {
     return result;
 }
 
-/// t^n (n ∉ {0, 1}) for t = 1 + x > 0 held in D48, rounded once into decimal128.
+/// t^n (n not in {0, 1}) for t = 1 + x > 0 held in D48, rounded once into decimal128.
 /// `tExact`: t is 1 + x exactly (else it is rounded to odd and the result inexact).
 fn compoundPowerD48(t: D48, tExact: bool, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     // The exact rules need t exact and its stripped coefficient in a U128.
@@ -177,8 +180,8 @@ fn compoundPowerD48(t: D48, tExact: bool, n: i64, rounding: Round, ctxnull: ?*Co
 
 /// The digit span of 1 + x: from 10^max(sciExp(x), 0) down to 10^min(qExp(x), 0).
 /// A span of at most k means 1 + x is exact in k digits. Over 48 it is not exact:
-/// that needs |x| < 10^−14 or x >= 10^48, where nothing cancels. (Cancellation only
-/// shortens span-35 sums, x in (−1, −0.1] with qExp −34; they take the D48 path.)
+/// that needs |x| < 10^-14 or x >= 10^48, where nothing cancels. (Cancellation only
+/// shortens span-35 sums, x in (-1, -0.1] with qExp -34; they take the D48 path.)
 fn compoundOnePlusXSpan(x: D128) i64 {
     return imax(d.d128_sciExp(x), 0) - imin(d.d128_qExp(x), 0) + 1;
 }
@@ -187,9 +190,9 @@ fn compoundOnePlusXSpan(x: D128) i64 {
 /// 48). Round-to-odd truncates and, if anything was dropped, makes the last digit
 /// odd: of the two 48-digit neighbours of 1 + x exactly one is odd, and t is one
 /// of them. If t is even, step one unit toward 1 + x. The side comes from the
-/// residual r = (1 + x) − t, whose inner difference is exact in D48: span > 48
-/// means x >= 10^48 (t − x is a few units of t's last digit) or |x| < 10^−14
-/// (t − 1 has at most 34 digits); the outer one only needs its sign, which
+/// residual r = (1 + x) - t, whose inner difference is exact in D48: span > 48
+/// means x >= 10^48 (t - x is a few units of t's last digit) or |x| < 10^-14
+/// (t - 1 has at most 34 digits); the outer one only needs its sign, which
 /// rounding keeps.
 fn compoundRoundToOdd(x: D128, t48: D48) D48 {
     const one = D48_COMPOUND_ONE;

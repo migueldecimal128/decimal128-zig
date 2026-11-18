@@ -26,6 +26,8 @@ pub fn uIntToASCII(digitPrintCount: i64, uu: i64, ascii: []u8, off: i64) void {
     u64ToASCII(digitPrintCount, uu, ascii, off);
 }
 
+/// Render the low `digitPrintCount` decimal digits of `value` into `ascii`
+/// starting at `off`. Returns `digitPrintCount`.
 pub fn u64ToASCII(digitPrintCount: i64, value: i64, ascii: []u8, off: i64) void {
     var digitsRemaining = digitPrintCount;
     var ich = off + digitsRemaining;
@@ -43,6 +45,8 @@ pub fn u64ToASCII(digitPrintCount: i64, value: i64, ascii: []u8, off: i64) void 
     }
 }
 
+/// Render the low `digitPrintCount` decimal digits of `value` into `ascii`
+/// starting at `off`. Returns `digitPrintCount`.
 pub fn u128ToASCII(digitPrintCount: i64, value: U128, ascii: []u8, off: i64) void {
     var hi = value.dw1();
     var lo = value.dw0();

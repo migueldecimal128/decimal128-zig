@@ -61,6 +61,9 @@ pub fn d128_pown_ctx(x: D128, n: i64, ctx: *Context) D128 {
     return d128_pown_rnd_ctxnull(x, n, ctx.round, ctx);
 }
 
+/// IEEE 754-2019 Section 9.2 pown(x, n): x raised to a signed integer power.
+/// Correctly rounded, except within the documented 1-ulp gap
+/// (CrossPlatformArchitecture.md, "Transcendental accuracy").
 pub fn d128_pown_rnd_ctxnull(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     if (d.d128_isFIN(x)) {
         if (d.d128_isZER(x)) {
@@ -189,9 +192,9 @@ pub const POWN_LARGE_N: u64 = 1 << 31;
 
 // MARK: - D48-base bodies (shared with compound, CompoundD48OnePlusXWorkOrder.md CX-2)
 
-/// Left-to-right binary exponentiation m^n (n >= 1; n = 1 returns m) in the
-/// 48-digit D48 domain. Stops at the first guard-band crossing and returns that
-/// value: the caller tests d48_qExp against POWN_QEXP_OVER / POWN_QEXP_UNDER.
+/// Left-to-right binary exponentiation m^n (n >= 1) in the 48-digit D48 domain.
+/// Stops at the first guard-band crossing and returns that value: the caller
+/// tests d48_qExp against POWN_QEXP_OVER / POWN_QEXP_UNDER.
 pub fn pown_d48Ladder(m: D48, n: u64) D48 {
     if (n == 1) {
         return m; // the top-bit shift needs n >= 2
@@ -248,8 +251,8 @@ pub fn pown_d48Negative(m: D48, absPow: u64, rounding: Round, ctxnull: ?*Context
     return decide.d48_forceInexact(decide.finalizeD48_ctxnull(d48div.d48_divide(d48mod.d48_fromInt32(1), z), rounding, ctxnull), ctxnull);
 }
 
-/// log1p(ε) for |ε| < 10^-5: ε·Σ (−1)^(k+1)·ε^(k−1)/k, Horner in D48. Ten terms
-/// reach 48 digits relative to ε however small ε is; the general
+/// log1p(eps) for |eps| < 10^-5: eps*sum (-1)^(k+1)*eps^(k-1)/k, Horner in D48. Ten terms
+/// reach 48 digits relative to eps however small eps is; the general
 /// d48_logMagnitude is only absolutely accurate near 1.
 pub fn d48_log1pSeries(eps: D48) D48 {
     const w = &lc.D48_LOG1P_WEIGHTS;
@@ -262,15 +265,15 @@ pub fn d48_log1pSeries(eps: D48) D48 {
     return d48mod.d48_multiply(acc, eps);
 }
 
-/// ±(1 + ε)^n for |n| > 2^31, rounded once: ε = |x| − 1 (pown) or x (compound),
-/// exact in D48. |ε| >= 10^-5 certainly overflows or fully underflows; below it
-/// z = n·log1p(ε)/ln10 has absolute error about 10^-43 for any finite result, so
+/// +/-(1 + eps)^n for |n| > 2^31, rounded once: eps = |x| - 1 (pown) or x (compound),
+/// exact in D48. |eps| >= 10^-5 certainly overflows or fully underflows; below it
+/// z = n*log1p(eps)/ln10 has absolute error about 10^-43 for any finite result, so
 /// 10^z keeps about 8 guard digits whatever n is. No exact rule applies (x^n is
-/// exact here only for |x| ∈ {1, 10}, handled before), so a result too close to
+/// exact here only for |x| in {1, 10}, handled before), so a result too close to
 /// a rounding boundary is rounded as is: the documented 1-ulp gap, which here
 /// includes bases a few ulps from 1 in every mode (PownLargeNWorkOrder.md LN-6).
-/// `tinyRule` (compound only, whose ε can be far below 10^-34): |z| < 10^-35
-/// makes 10^z 1 ± tiny, decided by z's sign.
+/// `tinyRule` (compound only, whose eps can be far below 10^-34): |z| < 10^-35
+/// makes 10^z 1 +/- tiny, decided by z's sign.
 pub fn pown_largeN(eps: D48, n: i64, resultSign: bool, tinyRule: bool, rounding: Round, ctxnull: ?*Context) D128 {
     verify((@abs(n) > POWN_LARGE_N) and !d48mod.d48_isZero(eps), "");
     // |n·ln(1 + ε)| > 2·10^4: the magnitude exceeds 1 iff ε and n share a sign (LN-3).
@@ -322,24 +325,24 @@ pub fn pown_positiveExactCoeff(cIn: u128, n: u64) bool {
     return true;
 }
 
+/// Clamps an exponent to +/-10^9; finalize turns it into the overflow or
+/// underflow it stands for.
 fn saturate(v: i128) i64 {
     const lim: i128 = 1_000_000_000;
     return @intCast(@max(-lim, @min(lim, v)));
 }
 
-/// Exact 1/x^m (m >= 1) when it exists in decimal128, else null
-/// Strip x's trailing zeros: x = c'·10^e.
-/// 1/x^m is a terminating decimal iff c' = 2^a or 5^b (or 1), and fits 34 digits
-/// iff a·m <= 48 (5^48 < 10^34) or b·m <= 112 (2^112 < 10^34). The result takes
-/// the exponent closest to the preferred n·Q(x). m is |n| as u64 and every
-/// product with it is i128 (Z-8).
+/// Exact 1/x^m (m >= 1) when it exists in decimal128, else nil. Strip x's
+/// trailing zeros: x = c'*10^e. 1/x^m is a terminating decimal iff c' = 2^a or
+/// 5^b (or 1), and fits 34 digits iff a*m <= 48 (5^48 < 10^34) or b*m <= 112
+/// (2^112 < 10^34). The result takes the exponent closest to the preferred n*Q(x).
 fn pownNegativeExact(x: D128, m: u64, rounding: Round, ctxnull: ?*Context) ?D128 {
     return pown_negativeExactCoeff(d.d128_signFlag(x), d.d128_u128(x).v, d.d128_qExp(x), d.d128_qExp(x), m, rounding, ctxnull);
 }
 
-/// pownNegativeExact on a value ±c·10^qExp (m >= 1); an exact result takes the
-/// exponent nearest −m·preferredBaseQExp (the base's quantum exponent before any
-/// trailing zeros were stripped).
+/// pownNegativeExact on a value c*10^qExp with sign `xSign` (m >= 1); an exact
+/// result takes the exponent nearest -m*`preferredBaseQExp` (the base's quantum
+/// exponent before any trailing zeros were stripped).
 pub fn pown_negativeExactCoeff(xSign: bool, c: u128, qExp: i64, preferredBaseQExp: i64, m: u64, rounding: Round, ctxnull: ?*Context) ?D128 {
     const p2: u7 = @intCast(@ctz(c));
     var odd = c >> p2;
@@ -378,7 +381,7 @@ pub fn pown_negativeExactCoeff(xSign: bool, c: u128, qExp: i64, preferredBaseQEx
     return decide.d48_exactWithPreferred(sign, U128{ .v = coeff }, saturate(-k - e * mi), saturate(-mi * preferredBaseQExp), rounding, ctxnull);
 }
 
-/// pown for n <= −2: the exact rule, else pown_d48Negative.
+/// pown for n <= -2: the exact rule, else pown_d48Negative.
 fn pownFNZ_negative_d48(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     verify(n <= -2, "");
     const absPow: u64 = @intCast(-n);
@@ -388,13 +391,15 @@ fn pownFNZ_negative_d48(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D1
     return pown_d48Negative(logd48.d48_fromD128(x, d.d128_signFlag(x)), absPow, rounding, ctxnull);
 }
 
-// ±1 carrying quantum exponent qExp (in [−33, 0]); coefficient is 10^(−qExp).
+// +/-1 carrying quantum exponent `qExp` (in [-33, 0]); coefficient is 10^(-qExp).
 pub fn d128_oneWithQExp(sign: bool, qExp: i64) D128 {
     const p = -qExp;
     const coeff = arith.fromLoHi_128_64x64(tables.pow10_128_dw0(p), tables.pow10_128_dw1(p));
     return D128.from_sign_qexp_coeff(sign, qExp, coeff);
 }
 
+/// +/-10^n with the preferred cohort exponent `preferredQExp`; `finalize` clamps
+/// the exponent into range / overflows in the large-n branch.
 fn tenPowN(sign: bool, n: i64, preferredQExp: i64, rounding: Round, ctxnull: ?*Context) D128 {
     const coeffExp = n - preferredQExp;
     if ((coeffExp <= 0) or (coeffExp > 33)) {

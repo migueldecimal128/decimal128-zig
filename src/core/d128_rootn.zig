@@ -47,6 +47,9 @@ pub fn d128_rootn_ctx(x: D128, n: i64, ctx: *Context) D128 {
     return d128_rootn_rnd_ctxnull(x, n, ctx.round, ctx);
 }
 
+/// IEEE 754-2019 Section 9.2 rootn(x, n) = x^(1/n) for integer n != 0.
+/// Correctly rounded, except within the documented 1-ulp gap
+/// (CrossPlatformArchitecture.md, "Transcendental accuracy").
 pub fn d128_rootn_rnd_ctxnull(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     if (n == 0) {
         return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .ROOTN_BAD_ARGS, d.D128_QNAN0);
@@ -148,11 +151,11 @@ fn rootnGeneral_d48(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     return expd48.finalizeScaled(sign, s.z, s.n, rounding, ctxnull);
 }
 
-/// If y = cy·10^qy is exactly |x|^(1/n), return ±y at the exponent nearest the
-/// preferred ⌊Q(x)/n⌋ (RootnGeneralNWorkOrder.md RN-3); null otherwise. Integers
-/// only, with x and y stripped of trailing zeros: n > 0 needs qx = n·qy and
+/// If y = cy*10^qy is exactly |x|^(1/n), return +/-y at the exponent nearest the
+/// preferred floor(Q(x)/n) (RootnGeneralNWorkOrder.md RN-3); nil otherwise. Integers
+/// only, with x and y stripped of trailing zeros: n > 0 needs qx = n*qy and
 /// cy^n = cx (cx < 10^34, so the power is abandoned once it passes cx); n < 0
-/// needs cx·cy^|n| = 10^k with k = n·qy − qx, so both coefficients are 2^a·5^b
+/// needs cx*cy^|n| = 10^k with k = n*qy - qx, so both coefficients are 2^a*5^b
 /// and it reduces to exponent arithmetic.
 fn rootnExactGeneral(x: D128, n: i64, cy: u128, qy: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
     const ys = stripTens(cy, qy);
@@ -207,10 +210,10 @@ fn rootnExactGeneral(x: D128, n: i64, cy: u128, qy: i64, rounding: Round, ctxnul
     return decide.d48_exactWithPreferred(d.d128_signFlag(x), U128{ .v = ys.c }, ys.q, preferred, rounding, ctxnull);
 }
 
-/// x^(±1/2^shifts) for x > 0 over D48, rounded once. The boundary test
-/// gates the exactness check (rootnExact); a result it doesn't decide is rounded
-/// as is, and is inexact. Error bound: each sqrt halves the error so far and adds ½ ulp
-/// (< 1 ulp in total), 1/z adds ½: under 1.5 units; 40 leaves wide slack.
+/// x^(+/-1/2^shifts) for x > 0 over D48, rounded once. The boundary test gates the
+/// exactness check (rootnExact); a result it doesn't decide is rounded as is, and
+/// is inexact. Error bound: each sqrt halves the error so far and adds 1/2 ulp (< 1
+/// ulp in total), 1/z adds 1/2: under 1.5 units; 40 leaves wide slack.
 fn rootnChain_d48(x: D128, shifts: i64, invert: bool, rounding: Round, ctxnull: ?*Context) D128 {
     var z = logd48.d48_fromD128(x, false);
     var j: i64 = 0;
@@ -231,6 +234,7 @@ fn rootnChain_d48(x: D128, shifts: i64, invert: bool, rounding: Round, ctxnull: 
     return decide.d48_forceInexact(decide.finalizeD48_ctxnull(z, rounding, ctxnull), ctxnull);
 }
 
+/// (c, q) with c free of trailing zeros: the same value c*10^q.
 fn stripTens(cIn: u128, qIn: i64) struct { c: u128, q: i64 } {
     var c = cIn;
     var q = qIn;
@@ -241,7 +245,7 @@ fn stripTens(cIn: u128, qIn: i64) struct { c: u128, q: i64 } {
     return .{ .c = c, .q = q };
 }
 
-/// c = 2^a · 5^b exactly, or null.
+/// c = 2^a * 5^b exactly, or nil.
 fn twoFive(cIn: u128) ?struct { a: i64, b: i64 } {
     const a: i64 = @ctz(cIn);
     var c = cIn >> @intCast(a);
@@ -253,9 +257,13 @@ fn twoFive(cIn: u128) ?struct { a: i64, b: i64 } {
     return if (c == 1) .{ .a = a, .b = b } else null;
 }
 
-/// If y = candidate is exactly x^(±1/2^shifts), return it at the exponent closest
-/// to the preferred one the D128 chain would give (sqrt: floor(Q/2) per step;
-/// 1/z: −Q(z)). Exact test in integers: y^(2^s) == x, or y^(2^s)·x == 1.
+/// If y = candidate is exactly x^(+/-1/2^shifts), return it at the exponent
+/// closest to the preferred one the D128 chain would give (sqrt: floor(Q/2) per step;
+/// 1/z: -Q(z)). Exact test in integers: y^(2^s) == x, or y^(2^s)*x == 1.
+///
+/// y^(2^s) == x needs the power to equal x's coefficient (< 2^113), so it is
+/// computed in U128 and abandoned on overflow; y^(2^s)*x = 10^k needs both
+/// stripped coefficients to be 2^a*5^b, which reduces it to exponent arithmetic.
 fn rootnExact(x: D128, shifts: i64, invert: bool, candidate: D128, rounding: Round, ctxnull: ?*Context) ?D128 {
     if (!d.d128_isFNZ(candidate)) {
         return null;

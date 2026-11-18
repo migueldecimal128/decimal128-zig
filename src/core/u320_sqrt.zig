@@ -21,6 +21,9 @@ pub const SqrtFloor48 = struct {
     residue: Residue,
 };
 
+/// Scales the coefficient into a 95-96 digit integer R whose exact floor root
+/// has 48 digits, then classifies the exact remainder. The root is the Newton
+/// isqrt_320 kernel.
 pub fn sqrtFloorScaled48(coeff: U192, qExp: i64, digitLen: i64) SqrtFloor48 {
     verify(!coeff.isZero(), "");
     var scaleUp = 96 - digitLen;
