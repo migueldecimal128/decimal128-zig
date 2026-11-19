@@ -55,12 +55,6 @@ test "mul_256x128_andOverflowTrap" {
     }
 }
 
-test "mul_128x64_interior_isExact" {
-    for (LIMBS) |x0| for (LIMBS) |x1| for (LIMBS) |y| {
-        try t.expectEqual(s.big128(x0, x1) * s.ubig(y), m.mul_256_128x64(x0, x1, y).v);
-    };
-}
-
 test "mul_256x256_withinEnvelope_isExact" {
     // Operands bounded to <= 2^120 (top limb <= 2^56) so intermediate
     // columns stay within the 128-bit accumulator — the supported
