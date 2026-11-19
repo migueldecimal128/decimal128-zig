@@ -45,7 +45,7 @@ pub const Rounding = enum(i64) {
     towardNegative = 4,
 
     /// Bridge to the package-internal `Round` value.
-    pub inline fn coreRound(self: Rounding) Round {
+    inline fn coreRound(self: Rounding) Round {
         return Round.from_code(@intFromEnum(self));
     }
 
@@ -764,6 +764,7 @@ pub const DecimalContext = struct {
     /// Setting it preserves any flags already accumulated (the underlying sink is shared across the
     /// rounding change).
     rounding: Rounding,
+    /// The package-internal flag sink. Not surfaced: read it through `raisedFlags`.
     flags: Flags,
 
     /// Creates a context with the given rounding and an empty flag sink.
