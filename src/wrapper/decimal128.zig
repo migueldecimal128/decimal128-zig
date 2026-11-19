@@ -729,6 +729,15 @@ pub const Decimal128 = struct {
         const n = core.d128_format(self.core, style.code(), buf);
         return buf[0..@intCast(n)];
     }
+    /// The GDAS "to-scientific-string" rendering (plain when the adjusted
+    /// exponent allows, scientific otherwise) -- the form `BigDecimal.toString`
+    /// and Python's `decimal.Decimal` produce.
+    pub fn format(self: Decimal128, w: *std.Io.Writer) std.Io.Writer.Error!void {
+        // Zig's hook for the `{f}` specifier: the automatic style through a stack
+        // buffer, so printing never allocates.
+        var buf: [64]u8 = undefined;
+        try w.writeAll(self.string(.automatic, &buf));
+    }
 };
 
 /// Collapse the two directions of a total-order `≤` test to a three-way result.
