@@ -223,8 +223,11 @@ test "resultDigests" {
     var threaded: std.Io.Threaded = .init(a, .{});
     const io = threaded.io();
 
-    const recEnv = std.c.getenv("PARITY_DIGEST_RECORD");
-    const record = (recEnv != null) and eql(std.mem.span(recEnv.?), "1");
+    const recEnv: ?[]const u8 = std.testing.environ.getAlloc(a, "PARITY_DIGEST_RECORD") catch |e| switch (e) {
+        error.EnvironmentVariableMissing => null,
+        else => std.debug.panic("PARITY_DIGEST_RECORD: {s}", .{@errorName(e)}),
+    };
+    const record = (recEnv != null) and eql(recEnv.?, "1");
     const text = std.Io.Dir.cwd().readFileAlloc(io, DIGESTS_PATH, a, .limited(MAX_FILE)) catch |e|
         std.debug.panic("cannot read {s}: {s}", .{ DIGESTS_PATH, @errorName(e) });
     var failures: usize = 0;
