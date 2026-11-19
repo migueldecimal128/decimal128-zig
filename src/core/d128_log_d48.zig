@@ -15,7 +15,6 @@ const residue = @import("../primitive/residue.zig");
 const finalize = @import("finalize.zig");
 const U256 = @import("../primitive/u256.zig").U256;
 const u320m = @import("../primitive/u320.zig");
-const U192 = u320m.U192;
 const U320 = u320m.U320;
 const recip = @import("../primitive/div_pow10_recipmul320.zig");
 const decide = @import("d48_decide.zig");
@@ -75,7 +74,7 @@ pub fn d48_logMagnitude(xd: D48, isLog10: bool) D48 {
         eExp += 1;
     }
 
-    const divisor = d48mod.d48_fromSignQExp_160(false, eExp, U192{ .v = @intCast(k) });
+    const divisor = d48mod.d48_fromSignQExp_64x64x64(false, eExp, k, 0, 0);
     var cPrime = d48div.d48_divide(xd, divisor);
 
     // Square-root reduction until |c' − 1| < 0.02; ln(c') = 2^N · ln(c'^(1/2^N)).
