@@ -95,7 +95,7 @@ test "classification" {
     try t.expect(Decimal128.signalingNaN.isSignalingNaN());
     try t.expect(d(0).isFinite());
     try t.expect(d(-1).isSignNegative());
-    try t.expect(d(1).isSignPositive());
+    try t.expect(!d(1).isSignNegative());
 }
 
 test "roundingModeBridge" {

@@ -615,7 +615,7 @@ fn compareFptest(case: *const Case, actual: Decimal128, ctx: *DecimalContext, ch
     } else if ((exp.len > 0) and (exp[0] == 'S')) {
         value_ok = actual.isSignalingNaN();
     } else if (eq(exp, "+inf")) {
-        value_ok = actual.isInfinite() and actual.isSignPositive();
+        value_ok = actual.isInfinite() and !actual.isSignNegative();
     } else if (eq(exp, "-inf")) {
         value_ok = actual.isInfinite() and actual.isSignNegative();
     } else {

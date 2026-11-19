@@ -336,10 +336,6 @@ pub const Decimal128 = struct {
     pub inline fn isSignNegative(self: Decimal128) bool {
         return core.d128_isNegative(self.core);
     }
-    /// `true` if the sign bit is clear.
-    pub inline fn isSignPositive(self: Decimal128) bool {
-        return !core.d128_isNegative(self.core);
-    }
     /// The IEEE 754 class of this value.
     pub inline fn decimalClass(self: Decimal128) DecimalClass {
         return @enumFromInt(core.d128_ieeeClass(self.core));
