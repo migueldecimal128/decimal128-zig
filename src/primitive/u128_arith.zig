@@ -30,12 +30,12 @@ pub inline fn mul_128_128x128(xDw0: i64, xDw1: i64, yDw0: i64, yDw1: i64) U128 {
 
 pub inline fn shl_128_128(xDw0: i64, xDw1: i64, n: i64) U128 {
     verify((n >= 0) and (n < 128), "");
-    return U128{ .v = std.math.shl(u128, packv(xDw0, xDw1), n) };
+    return U128{ .v = packv(xDw0, xDw1) << @as(u7, @intCast(n)) };
 }
 
 pub inline fn shr_128_128(xDw0: i64, xDw1: i64, n: i64) U128 {
     verify((n >= 0) and (n < 128), "");
-    return U128{ .v = std.math.shr(u128, packv(xDw0, xDw1), n) };
+    return U128{ .v = packv(xDw0, xDw1) >> @as(u7, @intCast(n)) };
 }
 
 pub inline fn and_128_128x128(xDw0: i64, xDw1: i64, yDw0: i64, yDw1: i64) U128 {

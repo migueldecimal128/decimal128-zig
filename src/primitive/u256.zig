@@ -190,7 +190,7 @@ pub inline fn shr1_256_256(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64) U256 {
 /// Returns `x` shifted right by `n` bits; `n` in `0..<256`.
 pub inline fn shr_256_256(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, n: i64) U256 {
     verify((n >= 0) and (n < 256), "");
-    return U256{ .v = std.math.shr(u256, U256.new(xDw0, xDw1, xDw2, xDw3).v, n) };
+    return U256{ .v = U256.new(xDw0, xDw1, xDw2, xDw3).v >> @as(u8, @intCast(n)) };
 }
 
 /// Primitive-interior typed spelling (§3.4); internal — invisible to core.
