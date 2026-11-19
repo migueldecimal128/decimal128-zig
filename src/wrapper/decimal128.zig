@@ -795,13 +795,6 @@ pub const DecimalContext = struct {
         self.flags = Flags.new();
     }
 
-    /// Canonical `xuozi`-ordered letter rendering of the raised flags into `out`
-    /// (>= 5 bytes); returns the written slice.
-    pub fn exceptionLetters(self: *const DecimalContext, out: []u8) []const u8 {
-        const n = self.flags.exceptionLetters(out);
-        return out[0..n];
-    }
-
     /// Parses a decimal string the IEEE 754 / GDAS way: an over-precision literal is rounded to 34
     /// digits by this context's `rounding` (raising `inexact`), and a malformed string yields a
     /// quiet NaN with `invalidOperation` raised -- never a trap or `null`. Flags accumulate into

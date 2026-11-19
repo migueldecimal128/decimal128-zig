@@ -768,7 +768,7 @@ fn finish(case: *const Case, value_ok: bool, check_flags: bool, ctx: *DecimalCon
     out.failed += 1;
     if (out.failures.items.len < FAILURE_CAP) {
         var fb: [8]u8 = undefined;
-        const got_flags = ctx.exceptionLetters(&fb);
+        const got_flags = flagLetters(ctx.raisedFlags(), &fb);
         const line = std.fmt.allocPrint(a, "[{s}] {s}: {s}\n  value got {s} want {s} ok={} | flags got '{s}' want '{s}' ok={}", .{
             @tagName(case.source), case.operation, case.text, got_repr, case.result, value_ok, got_flags, case.expected_flags, flags_ok,
         }) catch "?";
@@ -790,6 +790,31 @@ fn flagsMatch(case: *const Case, ctx: *DecimalContext) bool {
         got = got.subtracting(DecimalFlags.underflow);
     }
     return got.eql(expected);
+}
+
+fn flagLetters(f: DecimalFlags, out: []u8) []const u8 {
+    var n: usize = 0;
+    if (f.contains(DecimalFlags.inexact)) {
+        out[n] = 'x';
+        n += 1;
+    }
+    if (f.contains(DecimalFlags.underflow)) {
+        out[n] = 'u';
+        n += 1;
+    }
+    if (f.contains(DecimalFlags.overflow)) {
+        out[n] = 'o';
+        n += 1;
+    }
+    if (f.contains(DecimalFlags.divisionByZero)) {
+        out[n] = 'z';
+        n += 1;
+    }
+    if (f.contains(DecimalFlags.invalidOperation)) {
+        out[n] = 'i';
+        n += 1;
+    }
+    return out[0..n];
 }
 
 fn flagsFromLetters(letters: []const u8) DecimalFlags {
