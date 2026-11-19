@@ -332,7 +332,7 @@ pub const Decimal128 = struct {
     pub inline fn isCanonical(self: Decimal128) bool {
         return core.d128_isCanonical(self.core);
     }
-    /// The sign of this value. NaN and zero carry a sign like any other value.
+    /// `true` if the sign of this value is negative. NaN and zero carry a sign like any other value.
     pub inline fn isSignNegative(self: Decimal128) bool {
         return core.d128_isNegative(self.core);
     }
