@@ -28,14 +28,20 @@ pub const DecimalClass = enums.DecimalClass;
 
 // MARK: - Rounding
 
-/// A rounding direction for inexact results, per IEEE 754-2019. The idiomatic
-/// camelCase face of the core's load-bearing `Round` codes; the values mirror
-/// the core ordering exactly.
+/// A rounding direction for inexact results, per IEEE 754-2019.
+///
+/// The wrapper face of the core's `Round` codes (CrossPlatformArchitecture.md Section 6.4); the raw
+/// values mirror the core ordering exactly.
 pub const Rounding = enum(i64) {
+    /// Round to nearest, ties to even.
     tiesToEven = 0,
+    /// Round to nearest, ties away from zero.
     tiesToAway = 1,
+    /// Round toward zero (truncate).
     towardZero = 2,
+    /// Round toward positive infinity (ceiling).
     towardPositive = 3,
+    /// Round toward negative infinity (floor).
     towardNegative = 4,
 
     /// Bridge to the package-internal `Round` value.
@@ -70,21 +76,20 @@ pub const Rounding = enum(i64) {
         return .{ .core = core.d128_divide_rnd(a.core, b.core, self.coreRound()) };
     }
 
-    /// `x` rounded to an integral (no fractional digits) in this direction.
-    /// Quiet — raises no flags.
+    /// `x` rounded to an integral (no fractional digits) in this direction. Quiet -- raises no
+    /// flags.
     pub fn roundToIntegral(self: Rounding, x: Decimal128) Decimal128 {
         return .{ .core = core.d128_roundToIntegral_rnd(x.core, self.coreRound()) };
     }
 
-    /// `x` re-expressed to share `other`'s quantum (IEEE `quantize`), rounding
-    /// the coefficient in this direction. Quiet — raises no flags.
+    /// `x` re-expressed to share `other`'s quantum (IEEE `quantize`), rounding the coefficient in
+    /// this direction. Quiet -- raises no flags.
     pub fn quantized(self: Rounding, x: Decimal128, other: Decimal128) Decimal128 {
         return .{ .core = core.d128_quantize_rnd(x.core, other.core, self.coreRound()) };
     }
 
-    /// Converts `x` to `i64`, discarding any fraction in this direction, no flag
-    /// tracking. A NaN/infinite/out-of-range operand returns an unspecified
-    /// sentinel.
+    /// Converts `x` to `i64`, discarding any fraction in this direction, with no flag tracking. A
+    /// NaN/infinite/out-of-range operand returns an unspecified sentinel.
     pub fn toInt64(self: Rounding, x: Decimal128) i64 {
         return switch (self) {
             .tiesToEven => core.d128_toInt64TiesToEven_ctxnull(x.core, null),
@@ -95,8 +100,9 @@ pub const Rounding = enum(i64) {
         };
     }
 
-    /// Like `toInt64`, but the signaling form (IEEE convertToIntegerExact).
-    /// Without a context there is no sink, so the `inexact` signal is dropped.
+    /// Like `toInt64`, but the signaling form (IEEE convertToIntegerExact). Without a context there
+    /// is no sink, so the `inexact` signal is dropped; use `DecimalContext.toInt64SignalingInexact`
+    /// to capture it.
     pub fn toInt64SignalingInexact(self: Rounding, x: Decimal128) i64 {
         return switch (self) {
             .tiesToEven => core.d128_toInt64TiesToEvenSignalInexact_ctxnull(x.core, null),
@@ -107,8 +113,9 @@ pub const Rounding = enum(i64) {
         };
     }
 
-    /// Converts `x` to `u64`, discarding any fraction in this direction, no flag
-    /// tracking. A NaN/infinite/negative/out-of-range operand returns 0.
+    /// Converts `x` to `u64`, discarding any fraction in this direction, with no flag tracking. A
+    /// NaN/infinite/negative/out-of-range operand returns an unspecified sentinel (`0`); guard with
+    /// `x.fitsUInt64` if that matters.
     pub fn toUInt64(self: Rounding, x: Decimal128) u64 {
         return switch (self) {
             .tiesToEven => core.d128_toUInt64TiesToEven_ctxnull(x.core, null),
@@ -119,8 +126,9 @@ pub const Rounding = enum(i64) {
         };
     }
 
-    /// Like `toUInt64`, but the signaling form (IEEE convertToIntegerExact).
-    /// Without a context there is no sink, so the `inexact` signal is dropped.
+    /// Like `toUInt64`, but the signaling form (IEEE convertToIntegerExact). Without a context
+    /// there is no sink, so the `inexact` signal is dropped; use
+    /// `DecimalContext.toUInt64SignalingInexact` to capture it.
     pub fn toUInt64SignalingInexact(self: Rounding, x: Decimal128) u64 {
         return switch (self) {
             .tiesToEven => core.d128_toUInt64TiesToEvenSignalInexact_ctxnull(x.core, null),
@@ -139,106 +147,91 @@ pub const Rounding = enum(i64) {
     pub fn squareRoot(self: Rounding, x: Decimal128) Decimal128 {
         return .{ .core = core.d128_sqrt_rnd(x.core, self.coreRound()) };
     }
-    /// `a × b + c` (fused multiply-add) with a single rounding in this direction.
+    /// `a * b + c` (fused multiply-add) with a single rounding in this direction.
     pub fn fma(self: Rounding, a: Decimal128, b: Decimal128, c: Decimal128) Decimal128 {
         return .{ .core = core.d128_fma_rnd(a.core, b.core, c.core, self.coreRound()) };
     }
-    /// `x²` (`x × x`), rounded in this direction.
+    /// `x^2` (`x * x`), rounded in this direction.
     pub fn square(self: Rounding, x: Decimal128) Decimal128 {
         return .{ .core = core.d128_square_rnd(x.core, self.coreRound()) };
     }
-    /// `eˣ`, rounded in this direction.
-    /// Correctly rounded, except that for arguments very close to 1 (for `exp`
-    /// and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
-    /// a directed rounding mode (CrossPlatformArchitecture.md, “Transcendental
-    /// accuracy”).
+    /// `e^x`, rounded in this direction. Correctly rounded, except that for arguments very close to
+    /// 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, almost always in a
+    /// directed rounding mode (CrossPlatformArchitecture.md, "Transcendental accuracy").
     pub fn exp(self: Rounding, x: Decimal128) Decimal128 {
         return .{ .core = core.d128_exp_rnd(x.core, self.coreRound()) };
     }
-    /// `10ˣ`, rounded in this direction.
-    /// Correctly rounded, except that for arguments very close to 1 (for `exp`
-    /// and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
-    /// a directed rounding mode (CrossPlatformArchitecture.md, “Transcendental
-    /// accuracy”).
+    /// `10^x`, rounded in this direction. Correctly rounded, except that for arguments very close
+    /// to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
+    /// a directed rounding mode (CrossPlatformArchitecture.md, "Transcendental accuracy").
     pub fn exp10(self: Rounding, x: Decimal128) Decimal128 {
         return .{ .core = core.d128_exp10_rnd(x.core, self.coreRound()) };
     }
-    /// `ln x`, rounded in this direction.
-    /// Correctly rounded, except that for arguments very close to 1 (for `exp`
-    /// and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
-    /// a directed rounding mode (CrossPlatformArchitecture.md, “Transcendental
-    /// accuracy”).
+    /// `ln x`, rounded in this direction. Correctly rounded, except that for arguments very close
+    /// to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
+    /// a directed rounding mode (CrossPlatformArchitecture.md, "Transcendental accuracy").
     pub fn ln(self: Rounding, x: Decimal128) Decimal128 {
         return .{ .core = core.d128_ln_rnd(x.core, self.coreRound()) };
     }
-    /// `log₁₀ x`, rounded in this direction.
-    /// Correctly rounded, except that for arguments very close to 1 (for `exp`
-    /// and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
-    /// a directed rounding mode (CrossPlatformArchitecture.md, “Transcendental
-    /// accuracy”).
+    /// `log10 x`, rounded in this direction. Correctly rounded, except that for arguments very
+    /// close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, almost
+    /// always in a directed rounding mode (CrossPlatformArchitecture.md, "Transcendental
+    /// accuracy").
     pub fn log10(self: Rounding, x: Decimal128) Decimal128 {
         return .{ .core = core.d128_log10_rnd(x.core, self.coreRound()) };
     }
-    /// `ln(1 + x)`, rounded in this direction.
-    /// Correctly rounded, except that a result very close to a rounding boundary
-    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
-    /// “Transcendental accuracy”).
+    /// `ln(1 + x)`, rounded in this direction. Correctly rounded, except that a result very close
+    /// to a rounding boundary can be 1 ulp off in a directed rounding mode
+    /// (CrossPlatformArchitecture.md, "Transcendental accuracy"; LogP1ExpM1WorkOrder.md).
     pub fn lnp1(self: Rounding, x: Decimal128) Decimal128 {
         return .{ .core = core.d128_lnp1_rnd(x.core, self.coreRound()) };
     }
-    /// `log₂(1 + x)`, rounded in this direction.
-    /// Correctly rounded, except that a result very close to a rounding boundary
-    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
-    /// “Transcendental accuracy”).
+    /// `log2(1 + x)`, rounded in this direction. Correctly rounded, except that a result very close
+    /// to a rounding boundary can be 1 ulp off in a directed rounding mode
+    /// (CrossPlatformArchitecture.md, "Transcendental accuracy"; LogP1ExpM1WorkOrder.md).
     pub fn log2p1(self: Rounding, x: Decimal128) Decimal128 {
         return .{ .core = core.d128_log2p1_rnd(x.core, self.coreRound()) };
     }
-    /// `log₁₀(1 + x)`, rounded in this direction.
-    /// Correctly rounded, except that a result very close to a rounding boundary
-    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
-    /// “Transcendental accuracy”).
+    /// `log10(1 + x)`, rounded in this direction. Correctly rounded, except that a result very
+    /// close to a rounding boundary can be 1 ulp off in a directed rounding mode
+    /// (CrossPlatformArchitecture.md, "Transcendental accuracy"; LogP1ExpM1WorkOrder.md).
     pub fn log10p1(self: Rounding, x: Decimal128) Decimal128 {
         return .{ .core = core.d128_log10p1_rnd(x.core, self.coreRound()) };
     }
-    /// `eˣ − 1`, rounded in this direction.
-    /// Correctly rounded, except that a result very close to a rounding boundary
-    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
-    /// “Transcendental accuracy”).
+    /// `e^x - 1`, rounded in this direction. Correctly rounded, except that a result very close to
+    /// a rounding boundary can be 1 ulp off in a directed rounding mode
+    /// (CrossPlatformArchitecture.md, "Transcendental accuracy"; LogP1ExpM1WorkOrder.md).
     pub fn expm1(self: Rounding, x: Decimal128) Decimal128 {
         return .{ .core = core.d128_expm1_rnd(x.core, self.coreRound()) };
     }
-    /// `10ˣ − 1`, rounded in this direction.
-    /// Correctly rounded, except that a result very close to a rounding boundary
-    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
-    /// “Transcendental accuracy”).
+    /// `10^x - 1`, rounded in this direction. Correctly rounded, except that a result very close to
+    /// a rounding boundary can be 1 ulp off in a directed rounding mode
+    /// (CrossPlatformArchitecture.md, "Transcendental accuracy"; LogP1ExpM1WorkOrder.md).
     pub fn exp10m1(self: Rounding, x: Decimal128) Decimal128 {
         return .{ .core = core.d128_exp10m1_rnd(x.core, self.coreRound()) };
     }
-    /// `xⁿ` for an integer power `n` (IEEE `pown`), rounded in this direction.
-    /// Correctly rounded, except that for arguments very close to 1 (for `exp`
-    /// and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
-    /// a directed rounding mode (CrossPlatformArchitecture.md, “Transcendental
-    /// accuracy”).
+    /// `x^n` for an integer power `n` (IEEE 754 `pown`), rounded in this direction. Correctly
+    /// rounded, except that for arguments very close to 1 (for `exp` and `exp10`, very close to 0)
+    /// the result can be 1 ulp off, almost always in a directed rounding mode
+    /// (CrossPlatformArchitecture.md, "Transcendental accuracy").
     pub fn raisedToInt(self: Rounding, x: Decimal128, n: i64) Decimal128 {
         return .{ .core = core.d128_pown_rnd(x.core, n, self.coreRound()) };
     }
-    /// `xˣ` for a decimal power (IEEE `pow`), rounded in this direction.
-    /// Correctly rounded, except that for arguments very close to 1 (for `exp`
-    /// and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
-    /// a directed rounding mode (CrossPlatformArchitecture.md, “Transcendental
-    /// accuracy”).
+    /// `x^exponent` for a decimal power `exponent` (IEEE 754 `pow`), rounded in this direction.
+    /// Correctly rounded, except that for arguments very close to 1 (for `exp` and `exp10`, very
+    /// close to 0) the result can be 1 ulp off, almost always in a directed rounding mode
+    /// (CrossPlatformArchitecture.md, "Transcendental accuracy").
     pub fn raisedTo(self: Rounding, x: Decimal128, exponent: Decimal128) Decimal128 {
         return .{ .core = core.d128_pow_rnd(x.core, exponent.core, self.coreRound()) };
     }
-    /// The `n`th root of `x` (IEEE `rootn`), rounded in this direction.
-    /// Correctly rounded, except that for arguments very close to 1 (for `exp`
-    /// and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
-    /// a directed rounding mode (CrossPlatformArchitecture.md, “Transcendental
-    /// accuracy”).
+    /// The `n`th root of `x` (IEEE 754 `rootn`), rounded in this direction. Correctly rounded,
+    /// except that for arguments very close to 1 (for `exp` and `exp10`, very close to 0) the
+    /// result can be 1 ulp off, almost always in a directed rounding mode
+    /// (CrossPlatformArchitecture.md, "Transcendental accuracy").
     pub fn root(self: Rounding, x: Decimal128, n: i64) Decimal128 {
         return .{ .core = core.d128_rootn_rnd(x.core, n, self.coreRound()) };
     }
-    /// `(1 + x)ⁿ` (IEEE `compound`), rounded in this direction.
+    /// `(1 + x)^n` (IEEE 754 `compound`), rounded in this direction.
     pub fn compounded(self: Rounding, x: Decimal128, n: i64) Decimal128 {
         return .{ .core = core.d128_compound_rnd(x.core, n, self.coreRound()) };
     }
@@ -247,6 +240,13 @@ pub const Rounding = enum(i64) {
 // MARK: - Decimal128
 
 /// An IEEE 754-2019 decimal128 floating-point value.
+///
+/// `Decimal128` is the public face of the library: it wraps the internal engine value and adapts it
+/// to the language's conventions.
+///
+/// The bare arithmetic operations (`+ - * /`) round ties-to-even with no flag tracking. For an
+/// explicit rounding direction use the `Rounding` methods; to also record IEEE 754 exception flags
+/// use the `DecimalContext` methods.
 pub const Decimal128 = struct {
     /// The package-internal engine value. Not surfaced: the whole point of the
     /// wrapper is that callers never see `D128` or the `d128_*` boundary.
@@ -265,7 +265,7 @@ pub const Decimal128 = struct {
 
     // MARK: - Construction
 
-    /// A value exactly equal to the given integer.
+    /// Creates a value exactly equal to the given integer.
     pub inline fn fromInt(value: i64) Decimal128 {
         return .{ .core = core.d128_fromInt64(value) };
     }
@@ -283,8 +283,9 @@ pub const Decimal128 = struct {
         return null;
     }
 
-    /// Parses a decimal string, returning a quiet NaN instead of `null` when the
-    /// text is invalid. Rounds ties-to-even and raises no flags. For IEEE/GDAS
+    /// Parses a decimal string, returning a quiet NaN instead of `null` when the text is not a
+    /// valid decimal128 string. Rounds ties-to-even and raises no flags -- the only difference from
+    /// `parse` is that failure is reported in-band as a NaN rather than as `null`. For IEEE/GDAS
     /// parse semantics (rounding + flags) use `DecimalContext.parseOrNaN`.
     pub fn parseOrNaN(text: []const u8) Decimal128 {
         return .{ .core = core.d128_parseOrNaN(text) };
@@ -322,15 +323,16 @@ pub const Decimal128 = struct {
     pub inline fn isNormal(self: Decimal128) bool {
         return core.d128_isNormal(self.core);
     }
-    /// `true` if this value is finite, nonzero, and below the normal range.
+    /// `true` if this value is finite, nonzero, and below the normal range (reduced precision).
     pub inline fn isSubnormal(self: Decimal128) bool {
         return core.d128_isSubnormal(self.core);
     }
-    /// `true` if this value is in canonical encoding (always `true` here).
+    /// `true` if this value is in canonical encoding (always `true` for the library's internal
+    /// representation).
     pub inline fn isCanonical(self: Decimal128) bool {
         return core.d128_isCanonical(self.core);
     }
-    /// `true` if the sign bit is set (negative, including `-0` and `-NaN`).
+    /// The sign of this value. NaN and zero carry a sign like any other value.
     pub inline fn isSignNegative(self: Decimal128) bool {
         return core.d128_isNegative(self.core);
     }
@@ -345,19 +347,19 @@ pub const Decimal128 = struct {
 
     // MARK: - Bare arithmetic (ties-to-even, quiet — no flags)
 
-    /// `self + other`, rounded ties-to-even.
+    /// The sum of the operands, rounded ties-to-even, with no flag tracking.
     pub fn add(self: Decimal128, other: Decimal128) Decimal128 {
         return .{ .core = core.d128_add_tte(self.core, other.core) };
     }
-    /// `self - other`, rounded ties-to-even.
+    /// The difference of the operands, rounded ties-to-even, with no flag tracking.
     pub fn subtract(self: Decimal128, other: Decimal128) Decimal128 {
         return .{ .core = core.d128_subtract_tte(self.core, other.core) };
     }
-    /// `self * other`, rounded ties-to-even.
+    /// The product of the operands, rounded ties-to-even, with no flag tracking.
     pub fn multiply(self: Decimal128, other: Decimal128) Decimal128 {
         return .{ .core = core.d128_multiply_tte(self.core, other.core) };
     }
-    /// `self / other`, rounded ties-to-even.
+    /// The quotient of the operands, rounded ties-to-even, with no flag tracking.
     pub fn divide(self: Decimal128, other: Decimal128) Decimal128 {
         return .{ .core = core.d128_divide_tte(self.core, other.core) };
     }
@@ -366,7 +368,7 @@ pub const Decimal128 = struct {
     pub fn magnitude(self: Decimal128) Decimal128 {
         return .{ .core = core.d128_abs(self.core) };
     }
-    /// The additive inverse (`-self`).
+    /// Bit-level negation: the operand with its sign flipped. Never rounds and raises no flags.
     pub fn negated(self: Decimal128) Decimal128 {
         return .{ .core = core.d128_negate(self.core) };
     }
@@ -377,131 +379,134 @@ pub const Decimal128 = struct {
     pub fn squareRoot(self: Decimal128) Decimal128 {
         return .{ .core = core.d128_sqrt_tte(self.core) };
     }
-    /// `self²` (`self × self`), rounded ties-to-even.
+    /// This value squared (`self * self`), rounded ties-to-even.
     pub fn square(self: Decimal128) Decimal128 {
         return .{ .core = core.d128_square_tte(self.core) };
     }
-    /// `self + (lhs × rhs)` computed with a single rounding (ties-to-even).
-    pub fn addingProduct(self: Decimal128, lhs: Decimal128, rhs: Decimal128) Decimal128 {
-        return .{ .core = core.d128_fma_tte(lhs.core, rhs.core, self.core) };
+    /// `self + (a * b)` computed with a single rounding (ties-to-even).
+    pub fn addingProduct(self: Decimal128, a: Decimal128, b: Decimal128) Decimal128 {
+        return .{ .core = core.d128_fma_tte(a.core, b.core, self.core) };
     }
-    /// `eˣ`, rounded ties-to-even.
-    /// Correctly rounded, except that for arguments very close to 1 (for `exp`
-    /// and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
-    /// a directed rounding mode (CrossPlatformArchitecture.md, “Transcendental
-    /// accuracy”).
+    /// e raised to this value (`e^x`), rounded ties-to-even. Correctly rounded, except that for
+    /// arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp
+    /// off, almost always in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// "Transcendental accuracy").
     pub fn exp(self: Decimal128) Decimal128 {
         return .{ .core = core.d128_exp_tte(self.core) };
     }
-    /// `10ˣ`, rounded ties-to-even.
-    /// Correctly rounded, except that for arguments very close to 1 (for `exp`
-    /// and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
-    /// a directed rounding mode (CrossPlatformArchitecture.md, “Transcendental
-    /// accuracy”).
+    /// 10 raised to this value (`10^x`), rounded ties-to-even. Correctly rounded, except that for
+    /// arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp
+    /// off, almost always in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// "Transcendental accuracy").
     pub fn exp10(self: Decimal128) Decimal128 {
         return .{ .core = core.d128_exp10_tte(self.core) };
     }
-    /// `ln x`, rounded ties-to-even.
-    /// Correctly rounded, except that for arguments very close to 1 (for `exp`
-    /// and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
-    /// a directed rounding mode (CrossPlatformArchitecture.md, “Transcendental
-    /// accuracy”).
+    /// The natural logarithm (`ln x`), rounded ties-to-even. Correctly rounded, except that for
+    /// arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp
+    /// off, almost always in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// "Transcendental accuracy").
     pub fn ln(self: Decimal128) Decimal128 {
         return .{ .core = core.d128_ln_tte(self.core) };
     }
-    /// `log₁₀ x`, rounded ties-to-even.
-    /// Correctly rounded, except that for arguments very close to 1 (for `exp`
-    /// and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
-    /// a directed rounding mode (CrossPlatformArchitecture.md, “Transcendental
-    /// accuracy”).
+    /// The base-10 logarithm (`log10 x`), rounded ties-to-even. Correctly rounded, except that for
+    /// arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp
+    /// off, almost always in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// "Transcendental accuracy").
     pub fn log10(self: Decimal128) Decimal128 {
         return .{ .core = core.d128_log10_tte(self.core) };
     }
-    /// `ln(1 + self)`, rounded ties-to-even (IEEE `logp1`).
-    /// Correctly rounded, except that a result very close to a rounding boundary
-    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
-    /// “Transcendental accuracy”).
+    /// The natural logarithm of one plus this value (`ln(1 + x)`), accurate for x near 0 where
+    /// computing `ln` of `1 + x` would lose digits, rounded ties-to-even (IEEE 754 `logp1`).
+    /// Correctly rounded, except that a result very close to a rounding boundary can be 1 ulp off
+    /// in a directed rounding mode (CrossPlatformArchitecture.md, "Transcendental accuracy";
+    /// LogP1ExpM1WorkOrder.md).
     pub fn lnp1(self: Decimal128) Decimal128 {
         return .{ .core = core.d128_lnp1_tte(self.core) };
     }
-    /// `log₂(1 + self)`, rounded ties-to-even (IEEE `log2p1`).
-    /// Correctly rounded, except that a result very close to a rounding boundary
-    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
-    /// “Transcendental accuracy”).
+    /// The base-2 logarithm of one plus this value (`log2(1 + x)`), rounded ties-to-even (IEEE 754
+    /// `log2p1`). Correctly rounded, except that a result very close to a rounding boundary can be
+    /// 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md, "Transcendental
+    /// accuracy"; LogP1ExpM1WorkOrder.md).
     pub fn log2p1(self: Decimal128) Decimal128 {
         return .{ .core = core.d128_log2p1_tte(self.core) };
     }
-    /// `log₁₀(1 + self)`, rounded ties-to-even (IEEE `log10p1`).
-    /// Correctly rounded, except that a result very close to a rounding boundary
-    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
-    /// “Transcendental accuracy”).
+    /// The base-10 logarithm of one plus this value (`log10(1 + x)`), rounded ties-to-even (IEEE
+    /// 754 `log10p1`). Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md, "Transcendental
+    /// accuracy"; LogP1ExpM1WorkOrder.md).
     pub fn log10p1(self: Decimal128) Decimal128 {
         return .{ .core = core.d128_log10p1_tte(self.core) };
     }
-    /// `eˣ − 1`, rounded ties-to-even (IEEE `expm1`).
-    /// Correctly rounded, except that a result very close to a rounding boundary
-    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
-    /// “Transcendental accuracy”).
+    /// `e` raised to this value, minus one (`e^x - 1`), accurate for x near 0 where computing
+    /// `exp(x) - 1` would cancel, rounded ties-to-even (IEEE 754 `expm1`). Correctly rounded,
+    /// except that a result very close to a rounding boundary can be 1 ulp off in a directed
+    /// rounding mode (CrossPlatformArchitecture.md, "Transcendental accuracy";
+    /// LogP1ExpM1WorkOrder.md).
     pub fn expm1(self: Decimal128) Decimal128 {
         return .{ .core = core.d128_expm1_tte(self.core) };
     }
-    /// `10ˣ − 1`, rounded ties-to-even (IEEE `exp10m1`).
-    /// Correctly rounded, except that a result very close to a rounding boundary
-    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
-    /// “Transcendental accuracy”).
+    /// 10 raised to this value, minus one (`10^x - 1`), rounded ties-to-even (IEEE 754 `exp10m1`).
+    /// Correctly rounded, except that a result very close to a rounding boundary can be 1 ulp off
+    /// in a directed rounding mode (CrossPlatformArchitecture.md, "Transcendental accuracy";
+    /// LogP1ExpM1WorkOrder.md).
     pub fn exp10m1(self: Decimal128) Decimal128 {
         return .{ .core = core.d128_exp10m1_tte(self.core) };
     }
-    /// `selfⁿ` for an integer power `n` (IEEE `pown`), rounded ties-to-even.
-    /// Correctly rounded, except that for arguments very close to 1 (for `exp`
-    /// and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
-    /// a directed rounding mode (CrossPlatformArchitecture.md, “Transcendental
-    /// accuracy”).
+    /// This value raised to the integer power `n` (`self^n`), rounded ties-to-even (IEEE 754
+    /// `pown`). Correctly rounded, except that for arguments very close to 1 (for `exp` and
+    /// `exp10`, very close to 0) the result can be 1 ulp off, almost always in a directed rounding
+    /// mode (CrossPlatformArchitecture.md, "Transcendental accuracy").
     pub fn raisedToInt(self: Decimal128, n: i64) Decimal128 {
         return .{ .core = core.d128_pown_tte(self.core, n) };
     }
-    /// `selfˣ` for a decimal power (IEEE `pow`), rounded ties-to-even.
-    /// Correctly rounded, except that for arguments very close to 1 (for `exp`
-    /// and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
-    /// a directed rounding mode (CrossPlatformArchitecture.md, “Transcendental
-    /// accuracy”).
+    /// This value raised to the decimal power `exponent` (`self^exponent`), rounded ties-to-even
+    /// (IEEE 754 `pow`). A negative base with a non-integer exponent yields NaN
+    /// (`invalidOperation`). Correctly rounded, except that for arguments very close to 1 (for
+    /// `exp` and `exp10`, very close to 0) the result can be 1 ulp off, almost always in a directed
+    /// rounding mode (CrossPlatformArchitecture.md, "Transcendental accuracy").
     pub fn raisedTo(self: Decimal128, exponent: Decimal128) Decimal128 {
         return .{ .core = core.d128_pow_tte(self.core, exponent.core) };
     }
-    /// The `n`th root (IEEE `rootn`), rounded ties-to-even.
-    /// Correctly rounded, except that for arguments very close to 1 (for `exp`
-    /// and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
-    /// a directed rounding mode (CrossPlatformArchitecture.md, “Transcendental
-    /// accuracy”).
+    /// The `n`th root of this value (`self^(1/n)`), rounded ties-to-even (IEEE 754 `rootn`). An
+    /// even-degree root of a negative value yields NaN (`invalidOperation`); `n` must be non-zero.
+    /// Correctly rounded, except that for arguments very close to 1 (for `exp` and `exp10`, very
+    /// close to 0) the result can be 1 ulp off, almost always in a directed rounding mode
+    /// (CrossPlatformArchitecture.md, "Transcendental accuracy").
     pub fn root(self: Decimal128, n: i64) Decimal128 {
         return .{ .core = core.d128_rootn_tte(self.core, n) };
     }
-    /// `(1 + self)ⁿ` (IEEE `compound`), rounded ties-to-even.
+    /// `(1 + self)` raised to the integer power `n` (IEEE 754 `compound`), rounded ties-to-even --
+    /// the compound growth of a rate `self` over `n` periods. `self` must be >= -1 (else NaN,
+    /// `invalidOperation`).
     pub fn compounded(self: Decimal128, n: i64) Decimal128 {
         return .{ .core = core.d128_compound_tte(self.core, n) };
     }
-    /// The truncating remainder of `self / other` (fmod / C `%` semantics).
+    /// The truncating remainder of `self / other` -- quotient truncated toward zero (fmod / C `%`
+    /// semantics).
     pub fn remainderTrunc(self: Decimal128, other: Decimal128) Decimal128 {
         return .{ .core = core.d128_remainderTrunc(self.core, other.core) };
     }
-    /// The IEEE 754 near remainder of `self / other`.
+    /// The IEEE 754 near remainder of `self / other` -- quotient rounded to nearest, ties to even.
     pub fn remainderNear(self: Decimal128, other: Decimal128) Decimal128 {
         return .{ .core = core.d128_remainderNear(self.core, other.core) };
     }
-    /// The integer part of `self / other`, truncated toward zero (IEEE
-    /// `divideInteger`), rounded ties-to-even.
+    /// The integer part of `self / other`, truncated toward zero (IEEE 754 `divideInteger` / GDAS
+    /// divide-integer), rounded ties-to-even.
     pub fn integerDivided(self: Decimal128, other: Decimal128) Decimal128 {
         return .{ .core = core.d128_divideInteger(self.core, other.core) };
     }
-    /// The adjusted (scientific) exponent as a `Decimal128` (IEEE `logB`).
+    /// The adjusted (scientific) exponent of this value as a `Decimal128` (IEEE 754 `logB`):
+    /// `floor(log10|self|)` for finite nonzero values, `-inf` for zero, `+inf` for infinity, NaN
+    /// for NaN.
     pub fn logB(self: Decimal128) Decimal128 {
         return .{ .core = core.d128_logB_ctxnull(self.core, null) };
     }
 
     // MARK: - Rounding / quantum (bare)
 
-    /// This value rounded to an integral (no fractional digits), ties-to-even,
-    /// quiet — raises no flags.
+    /// This value rounded to an integral (no fractional digits), ties-to-even, quiet -- raises no
+    /// flags. For a different direction use a `Rounding` value's `roundToIntegral`; for flag
+    /// tracking use `DecimalContext.roundToIntegral`.
     pub fn rounded(self: Decimal128) Decimal128 {
         return .{ .core = core.d128_roundToIntegral_rnd(self.core, Round.ROUND_TIES_TO_EVEN) };
     }
@@ -513,47 +518,52 @@ pub const Decimal128 = struct {
     pub fn nextDown(self: Decimal128) Decimal128 {
         return .{ .core = core.d128_nextDown_ctxnull(self.core, null) };
     }
-    /// This value multiplied by `10ⁿ` by adjusting the exponent (IEEE `scaleB`).
+    /// This value multiplied by `10^n` by adjusting the exponent (IEEE `scaleB`), without changing
+    /// the coefficient when it stays in range.
     pub fn scaled(self: Decimal128, n: i64) Decimal128 {
         return .{ .core = core.d128_scaleB_ctxnull(self.core, n, null) };
     }
-    /// This value re-expressed to share `other`'s quantum (IEEE `quantize`),
-    /// rounding ties-to-even.
+    /// This value re-expressed to have the same quantum (exponent) as `other`, rounding the
+    /// coefficient as needed (IEEE `quantize`).
     pub fn quantized(self: Decimal128, other: Decimal128) Decimal128 {
         return .{ .core = core.d128_quantize_tte(self.core, other.core) };
     }
-    /// Whether this value and `other` already share the same quantum.
+    /// `true` if this value and `other` already share the same quantum (exponent).
     pub fn hasSameQuantum(self: Decimal128, other: Decimal128) bool {
         return core.d128_isSameQuantum(self.core, other.core);
     }
-    /// This value's quantum exponent `q` (its quantum is `1 × 10^q`), no flags.
+    /// This value's quantum exponent `q` (its quantum is `1 * 10^q`), with no flag tracking.
+    /// NaN/infinite operands return an unspecified sentinel; use `DecimalContext.quantumExponent`
+    /// to capture `invalidOperation`.
     pub fn quantumExponent(self: Decimal128) i64 {
         return core.d128_quantumInt_ctxnull(self.core, null);
     }
-    /// This value with trailing decimal zeros stripped (IEEE `stripTrailingZeros`).
+    /// This value with all trailing decimal zeros removed from the coefficient (exponent raised to
+    /// match), preserving the numeric value (IEEE 754 `stripTrailingZeros`). Zeros collapse to
+    /// canonical `0E+0`.
     pub fn strippingTrailingZeros(self: Decimal128) Decimal128 {
         return .{ .core = core.d128_stripTrailingZeros(self.core, 99) };
     }
 
     // MARK: - Ordering / comparison
 
-    /// The lesser of `x` and `y`; NaN if either is NaN (IEEE `minimum`).
+    /// The lesser of `x` and `y`; NaN if either is NaN.
     pub fn minimum(x: Decimal128, y: Decimal128) Decimal128 {
         return .{ .core = core.d128_minimum(x.core, y.core) };
     }
-    /// The greater of `x` and `y`; NaN if either is NaN (IEEE `maximum`).
+    /// The greater of `x` and `y`; NaN if either is NaN.
     pub fn maximum(x: Decimal128, y: Decimal128) Decimal128 {
         return .{ .core = core.d128_maximum(x.core, y.core) };
     }
-    /// The lesser-magnitude operand; NaN if either is NaN.
+    /// The operand with the lesser magnitude (NaN if either is NaN).
     pub fn minimumMagnitude(x: Decimal128, y: Decimal128) Decimal128 {
         return .{ .core = core.d128_minimumMagnitude(x.core, y.core) };
     }
-    /// The greater-magnitude operand; NaN if either is NaN.
+    /// The operand with the greater magnitude (NaN if either is NaN).
     pub fn maximumMagnitude(x: Decimal128, y: Decimal128) Decimal128 {
         return .{ .core = core.d128_maximumMagnitude(x.core, y.core) };
     }
-    /// The lesser of `x` and `y`, ignoring a single NaN operand (IEEE `minimumNumber`).
+    /// The lesser of `x` and `y`, ignoring a single NaN operand.
     pub fn minimumNumber(x: Decimal128, y: Decimal128) Decimal128 {
         return .{ .core = core.d128_minimumNumber(x.core, y.core) };
     }
@@ -570,21 +580,21 @@ pub const Decimal128 = struct {
         return .{ .core = core.d128_maximumMagnitudeNumber(x.core, y.core) };
     }
 
-    /// The quiet IEEE 754 partial comparison of `self` to `other`. NaN operands
-    /// yield `.unordered`; a signaling-NaN operand additionally raises
-    /// `invalidOperation` — use `DecimalContext.comparePartial` to capture it.
+    /// The quiet IEEE 754 partial comparison of `self` to `other`. NaN operands yield `unordered`;
+    /// a signaling-NaN operand additionally raises `invalidOperation` -- use
+    /// `DecimalContext.comparePartial` to capture that flag.
     pub fn comparePartial(self: Decimal128, other: Decimal128) DecimalComparison {
         return DecimalComparison.fromCode(core.d128_comparePartial(self.core, other.core));
     }
-    /// IEEE 754 equality (`+0 == -0`, NaN compares unequal).
+    /// `true` if `self == other` under IEEE rules (`+0 == -0`, NaN compares unequal).
     pub fn isEqual(self: Decimal128, other: Decimal128) bool {
         return core.d128_isEqual(self.core, other.core);
     }
-    /// `self < other` under IEEE rules (false if either is NaN).
+    /// `true` if `self < other` under IEEE rules (false if either is NaN).
     pub fn isLess(self: Decimal128, other: Decimal128) bool {
         return core.d128_isLess(self.core, other.core);
     }
-    /// `self <= other` under IEEE rules (false if either is NaN).
+    /// `true` if `self <= other` under IEEE rules (false if either is NaN).
     pub fn isLessThanOrEqual(self: Decimal128, other: Decimal128) bool {
         return core.d128_isLessEqual(self.core, other.core);
     }
@@ -592,43 +602,44 @@ pub const Decimal128 = struct {
     pub fn isUnordered(self: Decimal128, other: Decimal128) bool {
         return core.d128_isUnordered(self.core, other.core);
     }
-    /// IEEE 754 inequality (NaN compares unequal, so this is `true` for NaN).
+    /// `true` if `self != other` under IEEE rules (`true` if either operand is NaN).
     pub fn isNotEqual(self: Decimal128, other: Decimal128) bool {
         return core.d128_isNotEqual(self.core, other.core);
     }
-    /// `self > other` under IEEE rules (false if either is NaN).
+    /// `true` if `self > other` under IEEE rules (false if either is NaN).
     pub fn isGreater(self: Decimal128, other: Decimal128) bool {
         return core.d128_isGreater(self.core, other.core);
     }
-    /// `self >= other` under IEEE rules (false if either is NaN).
+    /// `true` if `self >= other` under IEEE rules (false if either is NaN).
     pub fn isGreaterThanOrEqual(self: Decimal128, other: Decimal128) bool {
         return core.d128_isGreaterEqual(self.core, other.core);
     }
-    /// `true` if neither operand is NaN.
+    /// `true` if neither operand is NaN (the two are ordered).
     pub fn isOrdered(self: Decimal128, other: Decimal128) bool {
         return core.d128_isOrdered(self.core, other.core);
     }
-    /// NOT(`self > other`): `true` when `<=` or unordered.
+    /// `true` if `NOT(self > other)`: `self <= other` or the two are unordered.
     pub fn isNotGreater(self: Decimal128, other: Decimal128) bool {
         return core.d128_isNotGreater(self.core, other.core);
     }
-    /// NOT(`self < other`): `true` when `>=` or unordered.
+    /// `true` if `NOT(self < other)`: `self >= other` or the two are unordered.
     pub fn isNotLess(self: Decimal128, other: Decimal128) bool {
         return core.d128_isNotLess(self.core, other.core);
     }
-    /// `self > other` or unordered.
+    /// `true` if `self > other` or the two are unordered.
     pub fn isGreaterUnordered(self: Decimal128, other: Decimal128) bool {
         return core.d128_isGreaterUnordered(self.core, other.core);
     }
-    /// `self < other` or unordered.
+    /// `true` if `self < other` or the two are unordered.
     pub fn isLessUnordered(self: Decimal128, other: Decimal128) bool {
         return core.d128_isLessUnordered(self.core, other.core);
     }
 
     // MARK: - Total order (never unordered)
 
-    /// The IEEE 754 total-ordering predicate: a reflexive ordering over *all*
-    /// values including NaNs, signed zeros, and cohort members.
+    /// The IEEE 754 total-ordering predicate: a single, reflexive ordering over *all* values
+    /// including NaNs, signed zeros, and cohort members. Unlike `<`, this never returns
+    /// "unordered".
     pub fn isTotallyOrdered(self: Decimal128, other: Decimal128) bool {
         return core.d128_isTotallyOrdered(self.core, other.core);
     }
@@ -636,7 +647,8 @@ pub const Decimal128 = struct {
     pub fn isTotallyOrderedByMagnitude(self: Decimal128, other: Decimal128) bool {
         return core.d128_isTotallyOrderedMag(self.core, other.core);
     }
-    /// The three-way total-ordering comparison. Never `.unordered`.
+    /// The IEEE 754 total-ordering comparison: a reflexive ordering over *all* values -- NaNs,
+    /// signed zeros, and distinct cohorts included -- so it never returns `unordered`.
     pub fn totalOrdering(self: Decimal128, other: Decimal128) DecimalComparison {
         return totalThreeWay(self.isTotallyOrdered(other), other.isTotallyOrdered(self));
     }
@@ -650,24 +662,32 @@ pub const Decimal128 = struct {
 
     // MARK: - Integer conversion (fallible-exact)
 
-    /// `true` iff finite and within `i64` range under any rounding direction.
+    /// `true` if this value is finite and lies in `std.math.minInt(i64)...Int64.max` -- the
+    /// rounding-independent guarantee that an `i64` conversion under any direction cannot overflow.
+    /// This is a *range* test only; it does not check integrality (`3.7` fits). NaN and infinity
+    /// are `false`.
     pub fn fitsInt64(self: Decimal128) bool {
         return core.d128_fitsInt64(self.core);
     }
-    /// `true` iff finite, non-negative in value, and within `u64` range.
+    /// `true` if this value is finite, non-negative in value, and lies in `0...UInt64.max`. `-0`
+    /// fits (it converts to `0`); a negative nonzero value does not. Like `fitsInt64`, a range test
+    /// only -- it does not check integrality. NaN and infinity are `false`.
     pub fn fitsUInt64(self: Decimal128) bool {
         return core.d128_fitsUInt64(self.core);
     }
-    /// The exact `i64` value only when this is an exact integer in range, else
-    /// `null` (no truncation or clamping). For rounding, use a `Rounding`/
-    /// `DecimalContext` form.
+    /// Converts the value to `i64` only when it is an *exact integer* in range, returning `null`
+    /// otherwise. A fractional part, NaN, infinity, or out-of-range magnitude all yield `null` --
+    /// there is no truncation or clamping. To round a fraction, use a directed
+    /// `Rounding`/`DecimalContext` form; to test range only, use `fitsInt64`.
     pub fn toInt64Exactly(self: Decimal128) ?i64 {
         if (!core.d128_isEqual(self.core, core.d128_roundToIntegralTowardZero(self.core))) return null;
         if (!core.d128_fitsInt64(self.core)) return null;
         return core.d128_toInt64TowardZero_ctxnull(self.core, null);
     }
-    /// The exact `u64` value only when this is an exact integer in range, else
-    /// `null`. `-0` converts to `0`.
+    /// Converts the value to `u64` only when it is an *exact integer* in range, returning `null`
+    /// otherwise. A fractional part, negative nonzero value, NaN, infinity, or out-of-range
+    /// magnitude all yield `null` -- no truncation or clamping. `-0` converts to `0`. To test range
+    /// only, use `fitsUInt64`.
     pub fn toUInt64Exactly(self: Decimal128) ?u64 {
         if (!core.d128_isEqual(self.core, core.d128_roundToIntegralTowardZero(self.core))) return null;
         if (!core.d128_fitsUInt64(self.core)) return null;
@@ -676,36 +696,40 @@ pub const Decimal128 = struct {
 
     // MARK: - Interchange encodings (BID / DPD)
 
-    /// Decodes a value from its BID128 interchange encoding.
+    /// Decodes a value from its BID128 interchange encoding (128-bit IEEE 754).
     pub fn fromBid128(pattern: u128) Decimal128 {
         return .{ .core = core.d128_from_bid128(.{ .v = pattern }) };
     }
-    /// This value's BID128 interchange encoding.
+    /// This value's BID128 interchange encoding (128-bit IEEE 754).
     pub fn toBid128(self: Decimal128) u128 {
         return core.d128_to_bid128(self.core).v;
     }
-    /// Decodes a value from its DPD128 interchange encoding.
+    /// Decodes a value from its DPD128 interchange encoding (128-bit IEEE 754).
     pub fn fromDpd128(pattern: u128) Decimal128 {
         return .{ .core = core.d128_from_dpd128(.{ .v = pattern }) };
     }
-    /// This value's DPD128 interchange encoding.
+    /// This value's DPD128 interchange encoding (128-bit IEEE 754).
     pub fn toDpd128(self: Decimal128) u128 {
         return core.d128_to_dpd128(self.core).v;
     }
-    /// Decodes a value from its BID64 (decimal64) encoding — exact, never rounds.
+    /// Decodes a value from its BID64 interchange encoding (64-bit IEEE 754 decimal64). Every
+    /// decimal64 value is a subset of decimal128, so this widening decode is exact -- never
+    /// rounding or signaling.
     pub fn fromBid64(pattern: i64) Decimal128 {
         return .{ .core = core.d128_from_bid64(pattern) };
     }
-    /// Decodes a value from its DPD64 (decimal64) encoding — exact, never rounds.
+    /// Decodes a value from its DPD64 interchange encoding (64-bit IEEE 754 decimal64). Every
+    /// decimal64 value is a subset of decimal128, so this widening decode is exact -- never
+    /// rounding or signaling.
     pub fn fromDpd64(pattern: i64) Decimal128 {
         return .{ .core = core.d128_from_dpd64(pattern) };
     }
 
     // MARK: - Formatting
 
-    /// Renders this value in the given style into `buf`, returning the written
-    /// slice (a sub-slice of `buf`). `buf` should be >= 64 bytes. No allocation.
+    /// Renders this value in the given style.
     pub fn string(self: Decimal128, style: DecimalStyle, buf: []u8) []const u8 {
+        // Writes into `buf` (>= 64 bytes) and returns the written sub-slice; no allocation.
         const n = core.d128_format(self.core, style.code(), buf);
         return buf[0..@intCast(n)];
     }
@@ -719,15 +743,21 @@ fn totalThreeWay(leftBelowEqual: bool, rightBelowEqual: bool) DecimalComparison 
 
 // MARK: - DecimalContext
 
-/// An IEEE 754 arithmetic context: a rounding direction plus an accumulating
-/// sink of raised exception flags.
+/// An IEEE 754 arithmetic context: a rounding direction plus an accumulating sink of raised
+/// exception flags.
 ///
-/// Pass a context (by pointer) to the receiver-method operation family to (a)
-/// round by the context's `rounding` and (b) record any IEEE exceptions.
-/// Flags accumulate across operations until `clearFlags()`. A `DecimalContext`
-/// owns its flag sink; every operation rebuilds a core `Context` referring to
-/// that owned sink, so the context is safe to move before first use.
+/// An operation called on a context (a) rounds by the context's `rounding` and (b) records any IEEE
+/// exceptions into `raisedFlags`. Flags accumulate across operations until `clearFlags`.
+///
+/// A `DecimalContext` is a mutable reference type and is not thread-safe: it is for use within a
+/// single task, matching the core's contract. `Decimal128` values themselves are immutable and safe
+/// to share; only the flag-tracking context is not. Use one context per task and read `raisedFlags`
+/// (a value snapshot) when done.
 pub const DecimalContext = struct {
+    /// The rounding direction applied to inexact results.
+    ///
+    /// Setting it preserves any flags already accumulated (the underlying sink is shared across the
+    /// rounding change).
     rounding: Rounding,
     flags: Flags,
 
@@ -767,9 +797,13 @@ pub const DecimalContext = struct {
         return out[0..n];
     }
 
-    /// Parses a decimal string the IEEE 754 / GDAS way: an over-precision literal
-    /// is rounded to 34 digits by this context's `rounding` (raising `inexact`),
-    /// and a malformed string yields a quiet NaN with `invalidOperation` raised.
+    /// Parses a decimal string the IEEE 754 / GDAS way: an over-precision literal is rounded to 34
+    /// digits by this context's `rounding` (raising `inexact`), and a malformed string yields a
+    /// quiet NaN with `invalidOperation` raised -- never a trap or `null`. Flags accumulate into
+    /// this context.
+    ///
+    /// Contrast `parse`, which is context-free and reports unparseable input as a failure rather
+    /// than a NaN. Use `parseOrNaN` when you want IEEE conversion semantics and flag visibility.
     pub fn parseOrNaN(self: *DecimalContext, text: []const u8) Decimal128 {
         var ctx = self.coreCtx();
         var out: D128 = undefined;
@@ -798,7 +832,8 @@ pub const DecimalContext = struct {
         return self.run2(core.d128_divide_ctx, a, b);
     }
 
-    /// `a × b + c` (fused multiply-add) with a single rounding, flag-tracked.
+    /// `a * b + c` (fused multiply-add) with a single rounding, flag-tracked through this context.
+    /// Matches Python `decimal.Context.fma` / GDAS `fusedMultiplyAdd`.
     pub fn fma(self: *DecimalContext, a: Decimal128, b: Decimal128, c: Decimal128) Decimal128 {
         var ctx = self.coreCtx();
         const r = core.d128_fma_ctx(a.core, b.core, c.core, &ctx);
@@ -806,125 +841,114 @@ pub const DecimalContext = struct {
         return .{ .core = r };
     }
 
-    /// The square root of `x`, rounded and flag-tracked.
+    /// The square root of `x`, rounded and flag-tracked through this context.
     pub fn squareRoot(self: *DecimalContext, x: Decimal128) Decimal128 {
         return self.run1(core.d128_sqrt_ctx, x);
     }
-    /// `eˣ`, flag-tracked.
-    /// Correctly rounded, except that for arguments very close to 1 (for `exp`
-    /// and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
-    /// a directed rounding mode (CrossPlatformArchitecture.md, “Transcendental
-    /// accuracy”).
+    /// `e^x`, flag-tracked through this context. Correctly rounded, except that for arguments very
+    /// close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, almost
+    /// always in a directed rounding mode (CrossPlatformArchitecture.md, "Transcendental
+    /// accuracy").
     pub fn exp(self: *DecimalContext, x: Decimal128) Decimal128 {
         return self.run1(core.d128_exp_ctx, x);
     }
-    /// `10ˣ`, flag-tracked.
-    /// Correctly rounded, except that for arguments very close to 1 (for `exp`
-    /// and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
-    /// a directed rounding mode (CrossPlatformArchitecture.md, “Transcendental
-    /// accuracy”).
+    /// `10^x`, flag-tracked through this context. Correctly rounded, except that for arguments very
+    /// close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, almost
+    /// always in a directed rounding mode (CrossPlatformArchitecture.md, "Transcendental
+    /// accuracy").
     pub fn exp10(self: *DecimalContext, x: Decimal128) Decimal128 {
         return self.run1(core.d128_exp10_ctx, x);
     }
-    /// `ln x`, flag-tracked.
-    /// Correctly rounded, except that for arguments very close to 1 (for `exp`
-    /// and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
-    /// a directed rounding mode (CrossPlatformArchitecture.md, “Transcendental
-    /// accuracy”).
+    /// `ln x`, flag-tracked through this context. Correctly rounded, except that for arguments very
+    /// close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, almost
+    /// always in a directed rounding mode (CrossPlatformArchitecture.md, "Transcendental
+    /// accuracy").
     pub fn ln(self: *DecimalContext, x: Decimal128) Decimal128 {
         return self.run1(core.d128_ln_ctx, x);
     }
-    /// `log₁₀ x`, flag-tracked.
-    /// Correctly rounded, except that for arguments very close to 1 (for `exp`
-    /// and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
-    /// a directed rounding mode (CrossPlatformArchitecture.md, “Transcendental
-    /// accuracy”).
+    /// `log10 x`, flag-tracked through this context. Correctly rounded, except that for arguments
+    /// very close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, almost
+    /// always in a directed rounding mode (CrossPlatformArchitecture.md, "Transcendental
+    /// accuracy").
     pub fn log10(self: *DecimalContext, x: Decimal128) Decimal128 {
         return self.run1(core.d128_log10_ctx, x);
     }
-    /// `ln(1 + x)`, flag-tracked.
-    /// Correctly rounded, except that a result very close to a rounding boundary
-    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
-    /// “Transcendental accuracy”).
+    /// `ln(1 + x)`, flag-tracked through this context. Correctly rounded, except that a result very
+    /// close to a rounding boundary can be 1 ulp off in a directed rounding mode
+    /// (CrossPlatformArchitecture.md, "Transcendental accuracy"; LogP1ExpM1WorkOrder.md).
     pub fn lnp1(self: *DecimalContext, x: Decimal128) Decimal128 {
         return self.run1(core.d128_lnp1_ctx, x);
     }
-    /// `log₂(1 + x)`, flag-tracked.
-    /// Correctly rounded, except that a result very close to a rounding boundary
-    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
-    /// “Transcendental accuracy”).
+    /// `log2(1 + x)`, flag-tracked through this context. Correctly rounded, except that a result
+    /// very close to a rounding boundary can be 1 ulp off in a directed rounding mode
+    /// (CrossPlatformArchitecture.md, "Transcendental accuracy"; LogP1ExpM1WorkOrder.md).
     pub fn log2p1(self: *DecimalContext, x: Decimal128) Decimal128 {
         return self.run1(core.d128_log2p1_ctx, x);
     }
-    /// `log₁₀(1 + x)`, flag-tracked.
-    /// Correctly rounded, except that a result very close to a rounding boundary
-    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
-    /// “Transcendental accuracy”).
+    /// `log10(1 + x)`, flag-tracked through this context. Correctly rounded, except that a result
+    /// very close to a rounding boundary can be 1 ulp off in a directed rounding mode
+    /// (CrossPlatformArchitecture.md, "Transcendental accuracy"; LogP1ExpM1WorkOrder.md).
     pub fn log10p1(self: *DecimalContext, x: Decimal128) Decimal128 {
         return self.run1(core.d128_log10p1_ctx, x);
     }
-    /// `eˣ − 1`, flag-tracked.
-    /// Correctly rounded, except that a result very close to a rounding boundary
-    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
-    /// “Transcendental accuracy”).
+    /// `e^x - 1`, flag-tracked through this context. Correctly rounded, except that a result very
+    /// close to a rounding boundary can be 1 ulp off in a directed rounding mode
+    /// (CrossPlatformArchitecture.md, "Transcendental accuracy"; LogP1ExpM1WorkOrder.md).
     pub fn expm1(self: *DecimalContext, x: Decimal128) Decimal128 {
         return self.run1(core.d128_expm1_ctx, x);
     }
-    /// `10ˣ − 1`, flag-tracked.
-    /// Correctly rounded, except that a result very close to a rounding boundary
-    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
-    /// “Transcendental accuracy”).
+    /// `10^x - 1`, flag-tracked through this context. Correctly rounded, except that a result very
+    /// close to a rounding boundary can be 1 ulp off in a directed rounding mode
+    /// (CrossPlatformArchitecture.md, "Transcendental accuracy"; LogP1ExpM1WorkOrder.md).
     pub fn exp10m1(self: *DecimalContext, x: Decimal128) Decimal128 {
         return self.run1(core.d128_exp10m1_ctx, x);
     }
-    /// `x²` (`x × x`), flag-tracked.
+    /// `x^2` (`x * x`), rounded and flag-tracked through this context.
     pub fn square(self: *DecimalContext, x: Decimal128) Decimal128 {
         return self.run1(core.d128_square_ctx, x);
     }
-    /// `xˣ` for a decimal power (IEEE `pow`), flag-tracked.
-    /// Correctly rounded, except that for arguments very close to 1 (for `exp`
-    /// and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
-    /// a directed rounding mode (CrossPlatformArchitecture.md, “Transcendental
-    /// accuracy”).
+    /// `x^exponent` for a decimal power `exponent` (IEEE 754 `pow`), flag-tracked. Correctly
+    /// rounded, except that for arguments very close to 1 (for `exp` and `exp10`, very close to 0)
+    /// the result can be 1 ulp off, almost always in a directed rounding mode
+    /// (CrossPlatformArchitecture.md, "Transcendental accuracy").
     pub fn raisedTo(self: *DecimalContext, x: Decimal128, exponent: Decimal128) Decimal128 {
         return self.run2(core.d128_pow_ctx, x, exponent);
     }
-    /// `xⁿ` for an integer power `n` (IEEE `pown`), flag-tracked.
-    /// Correctly rounded, except that for arguments very close to 1 (for `exp`
-    /// and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
-    /// a directed rounding mode (CrossPlatformArchitecture.md, “Transcendental
-    /// accuracy”).
+    /// `x^n` for an integer power `n` (IEEE 754 `pown`), flag-tracked. Correctly rounded, except
+    /// that for arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result can
+    /// be 1 ulp off, almost always in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// "Transcendental accuracy").
     pub fn raisedToInt(self: *DecimalContext, x: Decimal128, n: i64) Decimal128 {
         return self.run1i(core.d128_pown_ctx, x, n);
     }
-    /// The `n`th root of `x` (IEEE `rootn`), flag-tracked.
-    /// Correctly rounded, except that for arguments very close to 1 (for `exp`
-    /// and `exp10`, very close to 0) the result can be 1 ulp off, almost always in
-    /// a directed rounding mode (CrossPlatformArchitecture.md, “Transcendental
-    /// accuracy”).
+    /// The `n`th root of `x` (IEEE 754 `rootn`), flag-tracked. Correctly rounded, except that for
+    /// arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp
+    /// off, almost always in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// "Transcendental accuracy").
     pub fn root(self: *DecimalContext, x: Decimal128, n: i64) Decimal128 {
         return self.run1i(core.d128_rootn_ctx, x, n);
     }
-    /// `(1 + x)ⁿ` (IEEE `compound`), flag-tracked.
+    /// `(1 + x)^n` (IEEE 754 `compound`), flag-tracked.
     pub fn compounded(self: *DecimalContext, x: Decimal128, n: i64) Decimal128 {
         return self.run1i(core.d128_compound_ctx, x, n);
     }
 
-    /// `x` rounded to an integral by this context's direction, recording
-    /// `inexact` if a fraction was discarded.
+    /// `x` rounded to an integral by this context's direction, recording `inexact` into the context
+    /// if rounding discarded a fraction.
     pub fn roundToIntegral(self: *DecimalContext, x: Decimal128) Decimal128 {
         return self.run1(core.d128_roundToIntegralSignalInexact, x);
     }
 
-    /// The truncating remainder of `a / b`, flag-tracked.
+    /// The remainder of `a / b` with the quotient truncated toward zero, flag-tracked (e.g.
+    /// `invalidOperation` for a zero divisor).
     pub fn remainderTrunc(self: *DecimalContext, a: Decimal128, b: Decimal128) Decimal128 {
         return self.run2(core.d128_remainderTrunc_ctx, a, b);
     }
-    /// The IEEE 754 near remainder of `a / b`, flag-tracked.
+    /// The IEEE 754 remainder of `a / b` (quotient to nearest, ties to even), flag-tracked.
     pub fn remainderNear(self: *DecimalContext, a: Decimal128, b: Decimal128) Decimal128 {
         return self.run2(core.d128_remainderNear_ctx, a, b);
     }
-    /// The integer part of `a / b` (IEEE `divideInteger`), flag-tracked.
+    /// The integer part of `a / b`, truncated toward zero (IEEE 754 `divideInteger`), flag-tracked.
     pub fn integerDivided(self: *DecimalContext, a: Decimal128, b: Decimal128) Decimal128 {
         return self.run2(core.d128_divideInteger_ctx, a, b);
     }
@@ -946,33 +970,26 @@ pub const DecimalContext = struct {
         return self.run2(core.d128_maximumMagnitudeNumber_ctx, x, y);
     }
 
-    /// The lesser of `x` and `y`; NaN if either is NaN (IEEE `minimum`); flag-tracked
-    /// (a signaling-NaN operand raises `invalidOperation`). Differs from
-    /// `minimumNumber` only in quiet-NaN handling.
+    /// The lesser of `x` and `y`; NaN if either is NaN. Flag-tracked (a signaling NaN raises
+    /// `invalidOperation`).
     pub fn minimum(self: *DecimalContext, x: Decimal128, y: Decimal128) Decimal128 {
         return self.run2(core.d128_minimum_ctx, x, y);
     }
-    /// The greater of `x` and `y`; NaN if either is NaN (IEEE `maximum`); flag-tracked
-    /// (a signaling-NaN operand raises `invalidOperation`). Differs from
-    /// `maximumNumber` only in quiet-NaN handling.
+    /// The greater of `x` and `y`; NaN if either is NaN. Flag-tracked.
     pub fn maximum(self: *DecimalContext, x: Decimal128, y: Decimal128) Decimal128 {
         return self.run2(core.d128_maximum_ctx, x, y);
     }
-    /// The lesser-magnitude operand; NaN if either is NaN; flag-tracked
-    /// (a signaling-NaN operand raises `invalidOperation`). Differs from
-    /// `minimumMagnitudeNumber` only in quiet-NaN handling.
+    /// The lesser-magnitude operand; NaN if either is NaN. Flag-tracked.
     pub fn minimumMagnitude(self: *DecimalContext, x: Decimal128, y: Decimal128) Decimal128 {
         return self.run2(core.d128_minimumMagnitude_ctx, x, y);
     }
-    /// The greater-magnitude operand; NaN if either is NaN; flag-tracked
-    /// (a signaling-NaN operand raises `invalidOperation`). Differs from
-    /// `maximumMagnitudeNumber` only in quiet-NaN handling.
+    /// The greater-magnitude operand; NaN if either is NaN. Flag-tracked.
     pub fn maximumMagnitude(self: *DecimalContext, x: Decimal128, y: Decimal128) Decimal128 {
         return self.run2(core.d128_maximumMagnitude_ctx, x, y);
     }
 
-    /// The adjusted (scientific) exponent of `x` as a `Decimal128` (IEEE `logB`),
-    /// flag-tracked.
+    /// The adjusted (scientific) exponent of `x` as a `Decimal128` (IEEE 754 `logB`), flag-tracked
+    /// (`divisionByZero` for a zero operand, `invalidOperation` for a signaling NaN).
     pub fn logB(self: *DecimalContext, x: Decimal128) Decimal128 {
         var ctx = self.coreCtx();
         const r = core.d128_logB_ctxnull(x.core, &ctx);
@@ -980,26 +997,28 @@ pub const DecimalContext = struct {
         return .{ .core = r };
     }
 
-    /// `x` re-expressed to share `other`'s quantum (IEEE `quantize`), flag-tracked.
+    /// `x` re-expressed to share `other`'s quantum (IEEE `quantize`), flag-tracked through this
+    /// context.
     pub fn quantized(self: *DecimalContext, x: Decimal128, other: Decimal128) Decimal128 {
         return self.run2(core.d128_quantize_ctx, x, other);
     }
-    /// `x` multiplied by `10ⁿ` (IEEE `scaleB`), flag-tracked.
+    /// `x` multiplied by `10^n` (IEEE `scaleB`), flag-tracked through this context.
     pub fn scaled(self: *DecimalContext, x: Decimal128, n: i64) Decimal128 {
         var ctx = self.coreCtx();
         const r = core.d128_scaleB_ctxnull(x.core, n, &ctx);
         self.flags = ctx.flags.*;
         return .{ .core = r };
     }
-    /// `x`'s quantum exponent `q`. NaN/infinite operands raise `invalidOperation`
-    /// and return an unspecified sentinel.
+    /// `x`'s quantum exponent `q` (its quantum is `1 * 10^q`). NaN/infinite operands raise
+    /// `invalidOperation` into this context and return an unspecified sentinel.
     pub fn quantumExponent(self: *DecimalContext, x: Decimal128) i64 {
         var ctx = self.coreCtx();
         const r = core.d128_quantumInt_ctxnull(x.core, &ctx);
         self.flags = ctx.flags.*;
         return r;
     }
-    /// `x` with trailing zeros stripped (IEEE `stripTrailingZeros`), flag-tracked.
+    /// `x` with trailing zeros stripped (IEEE `stripTrailingZeros`), flag-tracked through this
+    /// context.
     pub fn strippingTrailingZeros(self: *DecimalContext, x: Decimal128) Decimal128 {
         var ctx = self.coreCtx();
         const r = core.d128_stripTrailingZeros_ctx(x.core, 99, &ctx);
@@ -1007,111 +1026,102 @@ pub const DecimalContext = struct {
         return .{ .core = r };
     }
 
-    /// The quiet IEEE 754 comparison of `a` to `b`, recording any raised flag.
+    /// The quiet IEEE 754 comparison of `a` to `b`, recording any raised flag (`invalidOperation`
+    /// on a signaling-NaN operand) into this context. NaN operands yield `unordered`.
     pub fn comparePartial(self: *DecimalContext, a: Decimal128, b: Decimal128) DecimalComparison {
         var ctx = self.coreCtx();
         const code = core.d128_comparePartial_ctx(a.core, b.core, &ctx);
         self.flags = ctx.flags.*;
         return DecimalComparison.fromCode(code);
     }
-    /// The signaling IEEE 754 comparison of `a` to `b`: any NaN operand raises
-    /// `invalidOperation` into this context.
+    /// The signaling IEEE 754 comparison of `a` to `b`: *any* NaN operand (quiet or signaling)
+    /// raises `invalidOperation` into this context. Returns `unordered` for NaN.
     pub fn comparePartialSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) DecimalComparison {
         var ctx = self.coreCtx();
         const code = core.d128_comparePartialSignaling_ctx(a.core, b.core, &ctx);
         self.flags = ctx.flags.*;
         return DecimalComparison.fromCode(code);
     }
-    /// Signaling predicate: `a == b`; any NaN operand raises `invalidOperation`
-    /// into this context.
+    /// `true` if `a == b`; any NaN operand raises `invalidOperation` into this context.
     pub fn isEqualSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
         var ctx = self.coreCtx();
         const r = core.d128_isEqualSignaling_ctx(a.core, b.core, &ctx);
         self.flags = ctx.flags.*;
         return r;
     }
-    /// Signaling predicate: `a != b`; any NaN operand raises `invalidOperation`
-    /// into this context.
+    /// `true` if `a != b`; any NaN operand raises `invalidOperation` into this context.
     pub fn isNotEqualSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
         var ctx = self.coreCtx();
         const r = core.d128_isNotEqualSignaling_ctx(a.core, b.core, &ctx);
         self.flags = ctx.flags.*;
         return r;
     }
-    /// Signaling predicate: `a < b`; any NaN operand raises `invalidOperation`
-    /// into this context.
+    /// `true` if `a < b`; any NaN operand raises `invalidOperation` into this context.
     pub fn isLessSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
         var ctx = self.coreCtx();
         const r = core.d128_isLessSignaling_ctx(a.core, b.core, &ctx);
         self.flags = ctx.flags.*;
         return r;
     }
-    /// Signaling predicate: `a <= b`; any NaN operand raises `invalidOperation`
-    /// into this context.
+    /// `true` if `a <= b`; any NaN operand raises `invalidOperation` into this context.
     pub fn isLessThanOrEqualSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
         var ctx = self.coreCtx();
         const r = core.d128_isLessEqualSignaling_ctx(a.core, b.core, &ctx);
         self.flags = ctx.flags.*;
         return r;
     }
-    /// Signaling predicate: `a > b`; any NaN operand raises `invalidOperation`
-    /// into this context.
+    /// `true` if `a > b`; any NaN operand raises `invalidOperation` into this context.
     pub fn isGreaterSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
         var ctx = self.coreCtx();
         const r = core.d128_isGreaterSignaling_ctx(a.core, b.core, &ctx);
         self.flags = ctx.flags.*;
         return r;
     }
-    /// Signaling predicate: `a >= b`; any NaN operand raises `invalidOperation`
-    /// into this context.
+    /// `true` if `a >= b`; any NaN operand raises `invalidOperation` into this context.
     pub fn isGreaterThanOrEqualSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
         var ctx = self.coreCtx();
         const r = core.d128_isGreaterEqualSignaling_ctx(a.core, b.core, &ctx);
         self.flags = ctx.flags.*;
         return r;
     }
-    /// Signaling predicate: either operand is NaN; any NaN operand raises `invalidOperation`
-    /// into this context.
+    /// `true` if either operand is NaN; any NaN operand raises `invalidOperation` into this
+    /// context.
     pub fn isUnorderedSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
         var ctx = self.coreCtx();
         const r = core.d128_isUnorderedSignaling_ctx(a.core, b.core, &ctx);
         self.flags = ctx.flags.*;
         return r;
     }
-    /// Signaling predicate: neither operand is NaN; any NaN operand raises `invalidOperation`
-    /// into this context.
+    /// `true` if neither operand is NaN; any NaN operand raises `invalidOperation` into this
+    /// context.
     pub fn isOrderedSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
         var ctx = self.coreCtx();
         const r = core.d128_isOrderedSignaling_ctx(a.core, b.core, &ctx);
         self.flags = ctx.flags.*;
         return r;
     }
-    /// Signaling predicate: NOT(`a > b`); any NaN operand raises `invalidOperation`
-    /// into this context.
+    /// `true` if NOT(`a > b`); any NaN operand raises `invalidOperation` into this context.
     pub fn isNotGreaterSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
         var ctx = self.coreCtx();
         const r = core.d128_isNotGreaterSignaling_ctx(a.core, b.core, &ctx);
         self.flags = ctx.flags.*;
         return r;
     }
-    /// Signaling predicate: NOT(`a < b`); any NaN operand raises `invalidOperation`
-    /// into this context.
+    /// `true` if NOT(`a < b`); any NaN operand raises `invalidOperation` into this context.
     pub fn isNotLessSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
         var ctx = self.coreCtx();
         const r = core.d128_isNotLessSignaling_ctx(a.core, b.core, &ctx);
         self.flags = ctx.flags.*;
         return r;
     }
-    /// Signaling predicate: `a > b` or unordered; any NaN operand raises `invalidOperation`
-    /// into this context.
+    /// `true` if `a > b` or unordered; any NaN operand raises `invalidOperation` into this context.
     pub fn isGreaterUnorderedSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
         var ctx = self.coreCtx();
         const r = core.d128_isGreaterUnorderedSignaling_ctx(a.core, b.core, &ctx);
         self.flags = ctx.flags.*;
         return r;
     }
-    /// Signaling predicate: `a < b` or unordered; any NaN operand raises `invalidOperation`
-    /// into this context.
+    /// `true` if `a < b` or unordered; any NaN operand raises `invalidOperation` into this context.
     pub fn isLessUnorderedSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) bool {
         var ctx = self.coreCtx();
         const r = core.d128_isLessUnorderedSignaling_ctx(a.core, b.core, &ctx);
@@ -1119,8 +1129,9 @@ pub const DecimalContext = struct {
         return r;
     }
 
-    /// Converts `x` to `i64`, discarding any fraction by this context's rounding.
-    /// Raises `invalidOperation` for a NaN/infinite/out-of-range operand.
+    /// Converts `x` to `i64`, discarding any fraction by this context's `rounding`. Raises
+    /// `invalidOperation` into the context for a NaN/infinite/out-of-range operand; does not raise
+    /// `inexact` for a discarded fraction -- use `toInt64SignalingInexact` for that.
     pub fn toInt64(self: *DecimalContext, x: Decimal128) i64 {
         var ctx = self.coreCtx();
         const r = switch (self.rounding) {
@@ -1133,7 +1144,7 @@ pub const DecimalContext = struct {
         self.flags = ctx.flags.*;
         return r;
     }
-    /// Like `toInt64`, but additionally raises `inexact` when a fraction is
+    /// Like `toInt64`, but additionally raises `inexact` into the context when a fractional part is
     /// discarded (IEEE convertToIntegerExact).
     pub fn toInt64SignalingInexact(self: *DecimalContext, x: Decimal128) i64 {
         var ctx = self.coreCtx();
@@ -1148,8 +1159,9 @@ pub const DecimalContext = struct {
         return r;
     }
 
-    /// Converts `x` to `u64`, discarding any fraction by this context's rounding.
-    /// Raises `invalidOperation` for a NaN/infinite/negative/out-of-range operand.
+    /// Converts `x` to `u64`, discarding any fraction by this context's `rounding`. Raises
+    /// `invalidOperation` into the context for a NaN/infinite/negative/out-of-range operand; does
+    /// not raise `inexact` for a discarded fraction -- use `toUInt64SignalingInexact` for that.
     pub fn toUInt64(self: *DecimalContext, x: Decimal128) u64 {
         var ctx = self.coreCtx();
         const r = switch (self.rounding) {
@@ -1162,8 +1174,8 @@ pub const DecimalContext = struct {
         self.flags = ctx.flags.*;
         return r;
     }
-    /// Like `toUInt64`, but additionally raises `inexact` when a fraction is
-    /// discarded (IEEE convertToIntegerExact).
+    /// Like `toUInt64`, but additionally raises `inexact` into the context when a fractional part
+    /// is discarded (IEEE convertToIntegerExact).
     pub fn toUInt64SignalingInexact(self: *DecimalContext, x: Decimal128) u64 {
         var ctx = self.coreCtx();
         const r = switch (self.rounding) {

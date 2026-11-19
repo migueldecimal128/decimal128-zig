@@ -16,40 +16,43 @@ const Decimal128 = dec.Decimal128;
 
 /// One row in an amortization schedule.
 pub const AmortizationRow = struct {
+    /// The 1-based payment period.
     period: i64,
+    /// The fixed payment made this period.
     payment: Decimal128,
+    /// The interest portion of this period's payment.
     interest: Decimal128,
+    /// The principal portion of this period's payment.
     principalPaid: Decimal128,
+    /// The remaining balance after this period's payment.
     balance: Decimal128,
 };
 
-/// Financial calculations built on `Decimal128`. An uninstantiable namespace:
-/// every member is an associated function (`Finance.npv(...)`); it has no fields
-/// and is never constructed.
+/// Financial calculations built on `Decimal128` (IEEE 754-2019 decimal128).
 pub const Finance = struct {
-    /// Simple interest earned over `periods` periods: principal × rate × periods.
+    /// Simple interest earned over `periods` periods: principal * rate * periods.
     pub fn simpleInterest(principal: Decimal128, rate: Decimal128, periods: Decimal128) Decimal128 {
         return .{ .core = core.d128_simpleInterest_tte(principal.core, rate.core, periods.core) };
     }
 
-    /// Future value with compound interest: principal × (1 + rate)^periods.
+    /// Future value with compound interest: principal * (1 + rate)^numPeriods.
     pub fn compoundInterest(principal: Decimal128, rate: Decimal128, numPeriods: i64) Decimal128 {
         return .{ .core = core.d128_compoundInterest_tte(principal.core, rate.core, numPeriods) };
     }
 
-    /// Effective annual rate: (1 + nominalRate / timesPerYear)^timesPerYear − 1.
+    /// Effective annual rate: (1 + nominalRate / timesPerYear)^timesPerYear - 1.
     pub fn effectiveAnnualRate(nominalRate: Decimal128, timesPerYear: i64) Decimal128 {
         return .{ .core = core.d128_effectiveAnnualRate_tte(nominalRate.core, timesPerYear) };
     }
 
-    /// Fixed-rate mortgage / annuity payment. `periodicRate` = 0 → principal / numPayments.
+    /// Fixed-rate mortgage / annuity payment. `periodicRate` = 0 -> principal / numPayments.
     pub fn mortgagePayment(principal: Decimal128, periodicRate: Decimal128, numPayments: i64) Decimal128 {
         return .{ .core = core.d128_mortgagePayment_tte(principal.core, periodicRate.core, numPayments) };
     }
 
-    /// Full amortization schedule — one `AmortizationRow` per payment period,
-    /// allocated with `a` (the caller owns and frees the returned slice).
+    /// Full amortization schedule -- one `AmortizationRow` per payment period.
     pub fn amortizationSchedule(a: std.mem.Allocator, principal: Decimal128, periodicRate: Decimal128, numPayments: i64) []AmortizationRow {
+        // The rows are allocated with `a`; the caller owns and frees the returned slice.
         const coreRows = core.d128_amortizationSchedule_tte(a, principal.core, periodicRate.core, numPayments);
         defer a.free(coreRows);
         const rows = a.alloc(AmortizationRow, coreRows.len) catch @panic("oom: amortizationSchedule");
@@ -65,42 +68,42 @@ pub const Finance = struct {
         return rows;
     }
 
-    /// Present value of an ordinary annuity. `periodicRate` = 0 → payment × numPeriods.
+    /// Present value of an ordinary annuity. `periodicRate` = 0 -> payment * numPeriods.
     pub fn presentValueAnnuity(payment: Decimal128, periodicRate: Decimal128, numPeriods: i64) Decimal128 {
         return .{ .core = core.d128_presentValueAnnuity_tte(payment.core, periodicRate.core, numPeriods) };
     }
 
-    /// Future value of an ordinary annuity. `periodicRate` = 0 → payment × numPeriods.
+    /// Future value of an ordinary annuity. `periodicRate` = 0 -> payment * numPeriods.
     pub fn futureValueAnnuity(payment: Decimal128, periodicRate: Decimal128, numPeriods: i64) Decimal128 {
         return .{ .core = core.d128_futureValueAnnuity_tte(payment.core, periodicRate.core, numPeriods) };
     }
 
-    /// Present value of a single future cash flow: fv / (1+rate)^numPeriods.
+    /// Present value of a single future cash flow: futureValue / (1+rate)^numPeriods.
     pub fn presentValue(fv: Decimal128, rate: Decimal128, numPeriods: i64) Decimal128 {
         return .{ .core = core.d128_presentValue_tte(fv.core, rate.core, numPeriods) };
     }
 
-    /// Future value of a single present cash flow: pv × (1+rate)^numPeriods.
+    /// Future value of a single present cash flow: presentValue * (1+rate)^numPeriods.
     pub fn futureValue(pv: Decimal128, rate: Decimal128, numPeriods: i64) Decimal128 {
         return .{ .core = core.d128_futureValue_tte(pv.core, rate.core, numPeriods) };
     }
 
-    /// Compound annual growth rate: (fv/pv)^(1/numPeriods) − 1. Both must be positive.
+    /// Compound annual growth rate: (futureValue/presentValue)^(1/numPeriods) - 1. `presentValue`
+    /// and `futureValue` must be positive.
     pub fn cagr(pv: Decimal128, fv: Decimal128, numPeriods: i64) Decimal128 {
         return .{ .core = core.d128_cagr_tte(pv.core, fv.core, numPeriods) };
     }
 
-    /// Net present value of `cashFlows` discounted at `rate`. `cashFlows[0]` is
-    /// the immediate (t = 0, undiscounted) flow. `a` backs a transient copy of
-    /// the operands' engine values.
+    /// Net present value of `cashFlows` discounted at `rate`. `cashFlows[0]` is the immediate (t =
+    /// 0, undiscounted) flow.
     pub fn npv(a: std.mem.Allocator, rate: Decimal128, cashFlows: []const Decimal128) Decimal128 {
         const cf = cores(a, cashFlows);
         defer a.free(cf);
         return .{ .core = core.d128_npv_tte(rate.core, cf) };
     }
 
-    /// Internal rate of return (Newton-Raphson) — the rate making NPV = 0, or
-    /// `null` if it does not converge. Needs ≥ 2 cash flows.
+    /// Internal rate of return -- the rate making NPV(cashFlows) = 0, via Newton-Raphson. Returns
+    /// `null` if it does not converge. Needs >= 2 cash flows.
     pub fn irr(a: std.mem.Allocator, cashFlows: []const Decimal128, guess: Decimal128, tolerance: Decimal128, maxIter: i64) ?Decimal128 {
         const cf = cores(a, cashFlows);
         defer a.free(cf);
@@ -113,8 +116,8 @@ pub const Finance = struct {
         return Finance.irr(a, cashFlows, Decimal128.parseOrNaN("0.1"), Decimal128.parseOrNaN("1e-10"), 200);
     }
 
-    /// Modified IRR — positive flows reinvested at `reinvestRate`, negative flows
-    /// discounted at `financeRate`. Needs at least one negative cash flow.
+    /// Modified IRR -- positive flows reinvested at `reinvestRate`, negative flows discounted at
+    /// `financeRate`. Needs at least one negative cash flow.
     pub fn mirr(a: std.mem.Allocator, cashFlows: []const Decimal128, financeRate: Decimal128, reinvestRate: Decimal128) Decimal128 {
         const cf = cores(a, cashFlows);
         defer a.free(cf);

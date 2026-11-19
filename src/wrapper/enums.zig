@@ -9,17 +9,19 @@ const dmod = @import("../core/d128.zig");
 
 // MARK: - DecimalStyle
 
-/// A textual-rendering style for `Decimal128.string(_)`. Mirrors the core's
-/// `FORMAT_*` codes.
+/// A textual-rendering style for `Decimal128.string`.
+///
+/// The wrapper face of the core's `FORMAT_*` codes (CrossPlatformArchitecture.md Section 6.4, where
+/// the concept is named `FormatStyle`); the raw values mirror the core ordering.
 pub const DecimalStyle = enum(i64) {
-    /// GDAS "to-scientific-string": plain decimal when the adjusted exponent
-    /// allows, scientific otherwise. What `description` uses.
+    /// GDAS "to-scientific-string": plain decimal when the adjusted exponent allows, scientific
+    /// otherwise. This is what `description` uses.
     automatic = 0,
     /// Always exponential notation.
     exponential = 1,
     /// GDAS "to-engineering-string": exponent constrained to a multiple of 3.
     engineering = 2,
-    /// Raw cohort form, `coefficient × 10^qExp` — preserves exact internal state.
+    /// Raw cohort form, `coefficient * 10^qExp` -- preserves exact internal state.
     coefficientExponent = 3,
 
     pub inline fn code(self: DecimalStyle) i64 {
@@ -35,7 +37,7 @@ pub const DecimalStyle = enum(i64) {
 pub const DecimalComparison = enum {
     /// The receiver is less than the operand.
     ascending,
-    /// The two compare equal (numerically, or — for total order — identically).
+    /// The two compare equal (numerically, or -- for total order -- identically).
     equal,
     /// The receiver is greater than the operand.
     descending,
@@ -55,17 +57,20 @@ pub const DecimalComparison = enum {
 
 // MARK: - DecimalFlags
 
-/// The set of IEEE 754-2019 exceptions raised by an operation. A value-type
-/// snapshot read from a `DecimalContext`. The bit positions are identical to the
-/// core's `Exception754` ordering, so a snapshot crosses the boundary as one
-/// integer with no translation.
+/// The set of IEEE 754-2019 exceptions raised by an operation.
+///
+/// A value-type snapshot read from a `DecimalContext`. The bit positions are identical to the
+/// core's `Exception754` ordering, so a snapshot crosses the wrapper/core boundary as a single
+/// integer with no translation (CrossPlatformArchitecture.md Section 6.4).
 pub const DecimalFlags = struct {
+    /// The raw bitset, with the same bit positions as the core's `Exception754`.
     rawValue: i64 = 0,
 
     pub const none = DecimalFlags{ .rawValue = 0 };
-    /// `0/0`, `∞ − ∞`, a signaling NaN operand, …
+    /// An operand or operation was mathematically undefined (e.g. `0/0`, `inf - inf`, a signaling
+    /// NaN operand).
     pub const invalidOperation = DecimalFlags{ .rawValue = 1 << 0 };
-    /// A finite nonzero value divided by zero.
+    /// A finite nonzero value was divided by zero.
     pub const divisionByZero = DecimalFlags{ .rawValue = 1 << 1 };
     /// The result's magnitude exceeded the largest representable finite value.
     pub const overflow = DecimalFlags{ .rawValue = 1 << 2 };
