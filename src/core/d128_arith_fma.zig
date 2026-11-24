@@ -35,8 +35,11 @@ pub fn d128_fma_rnd_ctxnull(x: D128, y: D128, av: D128, rounding: Round, ctxnull
     const prod = mul_256_128x128(x.ubdLo64, d.d128_hi49(x), y.ubdLo64, d.d128_hi49(y));
     const prodQExp = d.d128_qExp(x) + d.d128_qExp(y);
     const prodSignFlag = d.d128_signFlag(x) != d.d128_signFlag(y);
-    // Fast path: product fits 128 bits, exponent in range, a finite.
-    if (((prod.dw3() | prod.dw2()) == 0) and (ushr_64_64(prod.dw1(), 48) == 0) and (prodQExp >= -6176) and (prodQExp <= 6111) and d.d128_isFIN(av)) {
+    // Fast path: product fits 128 bits, exponent in range, x, y and a finite.
+    // x and y must be checked too: a special's qExp is an encoding code, and a
+    // zero coefficient makes the product "fit", so the range test alone lets
+    // Inf/NaN times a low-exponent zero through (CairoVectorsWorkOrder.md §3.2).
+    if (((prod.dw3() | prod.dw2()) == 0) and (ushr_64_64(prod.dw1(), 48) == 0) and (prodQExp >= -6176) and (prodQExp <= 6111) and d.d128_isFIN(x) and d.d128_isFIN(y) and d.d128_isFIN(av)) {
         const product = D128.from_sign_qexp_coeff(prodSignFlag, prodQExp, U128{ .v = prod.lo() });
         return add.d128_add_rnd_ctxnull(product, av, rounding, ctxnull);
     }
