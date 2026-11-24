@@ -7,7 +7,7 @@
 // can't run needs a `zig:wrapper` line in native.exclude, with its reason.
 
 const gate = @import("../wrapper/rosetta/wrapper_gate.zig");
-const shared = @import("../core/rosetta/shared.zig");
+const build_options = @import("build_options");
 
 test "rosettaWrapperDectest" {
     try gate.runSource("dectest");
@@ -21,10 +21,10 @@ test "rosettaWrapperIntel" {
     try gate.runSource("intel");
 }
 
-// The Cairo vectors (8.9M cases): opt-in, ROSETTA_CAIRO=1
-// (CairoVectorsWorkOrder.md D-3). Without it the test reports skipped.
+// The Cairo University vectors (CairoVectorsWorkOrder.md); -Dcairo=false
+// skips them (CI variant runs).
 test "rosettaWrapperCairo" {
-    if (!shared.cairoEnabled()) return error.SkipZigTest;
+    if (!build_options.cairo) return error.SkipZigTest;
     try gate.runSource("cairo");
 }
 

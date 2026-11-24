@@ -466,11 +466,3 @@ fn load() Data {
     }
     return d;
 }
-
-/// The cairo tests run only when ROSETTA_CAIRO=1 (CairoVectorsWorkOrder.md D-3
-/// (b)); otherwise they return error.SkipZigTest, reported skipped, never passed.
-pub fn cairoEnabled() bool {
-    const v = std.testing.environ.getAlloc(std.heap.page_allocator, "ROSETTA_CAIRO") catch return false;
-    defer std.heap.page_allocator.free(v);
-    return std.mem.eql(u8, v, "1");
-}

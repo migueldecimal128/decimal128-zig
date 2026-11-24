@@ -5,7 +5,7 @@
 // failures and every count exactly as expected.
 
 const dispatch = @import("../core/rosetta/dispatch.zig");
-const shared = @import("../core/rosetta/shared.zig");
+const build_options = @import("build_options");
 
 test "rosettaCoreDectest" {
     try dispatch.runSource("dectest");
@@ -19,10 +19,10 @@ test "rosettaCoreIntel" {
     try dispatch.runSource("intel");
 }
 
-// The Cairo vectors (8.9M cases): opt-in, ROSETTA_CAIRO=1
-// (CairoVectorsWorkOrder.md D-3). Without it the test reports skipped.
+// The Cairo University vectors (CairoVectorsWorkOrder.md); -Dcairo=false
+// skips them (CI variant runs).
 test "rosettaCoreCairo" {
-    if (!shared.cairoEnabled()) return error.SkipZigTest;
+    if (!build_options.cairo) return error.SkipZigTest;
     try dispatch.runSource("cairo");
 }
 

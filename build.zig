@@ -34,6 +34,10 @@ pub fn build(b: *std.Build) void {
     // reference list in decimal128.zig (D-Z10).
     const test_options = b.addOptions();
     test_options.addOption(bool, "verify", verify_enabled);
+    // -Dcairo=false skips the Cairo University vectors (8.9M cases) in the
+    // Rosetta tests; CI's variant runs use it (CairoVectorsWorkOrder.md).
+    const cairo_enabled = b.option(bool, "cairo", "run the Cairo vectors in the Rosetta tests (default true)") orelse true;
+    test_options.addOption(bool, "cairo", cairo_enabled);
     test_options.addOptionPath("trap_probe", probe_exe.getEmittedBin());
     const test_mod = b.createModule(.{
         .root_source_file = b.path("src/decimal128.zig"),
