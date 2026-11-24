@@ -7,7 +7,11 @@ const std = @import("std");
 const Round = @import("../round.zig").Round;
 const U128 = @import("../../primitive/u128.zig").U128;
 
-pub const Source = enum { Dectest, Fptest, Intel, Native };
+/// Cairo: the Cairo University decimal128 vectors — fptest syntax with `h>`
+/// (ties-to-away) and the `*+`/`*-`/`V` operators, cohort-exact, no trap column
+/// and no `#` result; reconciled strictly (bitwise value, every flag including
+/// `u`). CairoVectorsWorkOrder.md C-3, C-6, D-2.
+pub const Source = enum { Dectest, Fptest, Intel, Native, Cairo };
 
 pub const Case = struct {
     source: Source,

@@ -121,7 +121,7 @@ fn decodeNative(s: []const u8) D128 {
 fn decodeOperand(s: []const u8, source: Source, ctx: *Context) D128 {
     return switch (source) {
         .Dectest => if (s.len > 0 and s[0] == '#') dpdm.d128_from_dpd128(cse.dpd128ParseDecTestHex(s) orelse @panic("DPD")) else parseOrNaNctx(s, ctx),
-        .Fptest => decodeFptest(s),
+        .Fptest, .Cairo => decodeFptest(s),
         .Intel => decodeIntel(s),
         .Native => decodeNative(s),
     };
@@ -134,7 +134,7 @@ fn decodeExpectedDec(s: []const u8, source: Source) D128 {
             var throwaway = Context.make(Round.ROUND_TIES_TO_EVEN, &fl);
             break :blk parseOrNaNctx(s, &throwaway);
         },
-        .Fptest => decodeFptest(s),
+        .Fptest, .Cairo => decodeFptest(s),
         .Intel => decodeIntel(s),
         .Native => decodeNative(s),
     };
@@ -272,6 +272,13 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
         const z = decodeOperand(case.operands[2], src, ctx);
         var exp = decodeExpectedDec(case.result, src);
         if (src == .Intel) exp = intelNanTernary(x, y, z, exp);
+        return .{ .observed = .{ .Dec = fmas.d128_fma_ctx(x, y, z, ctx) }, .expected = .{ .Dec = exp }, .value_only = false };
+    }
+    if (eq(op, "fms")) {
+        const x = decodeOperand(case.operands[0], src, ctx);
+        const y = decodeOperand(case.operands[1], src, ctx);
+        const z = fmsAddend(decodeOperand(case.operands[2], src, ctx));
+        const exp = decodeExpectedDec(case.result, src);
         return .{ .observed = .{ .Dec = fmas.d128_fma_ctx(x, y, z, ctx) }, .expected = .{ .Dec = exp }, .value_only = false };
     }
     if (eq(op, "sqrt")) return unaryDecCtx(sqrtm.d128_sqrt_ctx, case, ctx, decOp(case), false);
@@ -567,7 +574,7 @@ pub fn arity(op: []const u8) ?usize {
         "from_bid64",          "from_dpd64",              "parse",                       "from_int64",
         "from_uint64",         "parse_ctx",               "round_integral_mode",         "to_int64_xmode",
     };
-    if (std.mem.eql(u8, op, "fma")) return 3;
+    if (std.mem.eql(u8, op, "fma") or std.mem.eql(u8, op, "fms")) return 3;
     for (two) |t| {
         if (std.mem.eql(u8, t, op)) return 2;
     }
@@ -715,6 +722,29 @@ const TRAP_WRAP_BIAS: i64 = 9216;
 /// un-wrapped expected value, or null if the line is not a trapped
 /// overflow/underflow (then the value compares as written). On non-null the
 /// caller asserts the value only — trapped flags follow 1985 conventions.
+/// The addend that makes fma compute the cairo `*-` (a*b - c): -c, except that a
+/// NaN c propagates unchanged (CairoVectorsWorkOrder.md D-1 (a); 754-2019 §6.3
+/// leaves a NaN result's sign unspecified, and the corpus expects the operand's).
+fn fmsAddend(c: D128) D128 {
+    return if (d.d128_isNAN(c)) c else nc.d128_negate(c);
+}
+
+/// Cairo has no trap column and no `#` result (CairoVectorsWorkOrder.md C-3). A
+/// case that shows either is a failure, never an fptest-style un-wrap or
+/// any-value pass. null = clean. Past this guard a cairo case reconciles on the
+/// plain path: bitwise value, flags exact including `u` (C-6, D-2 (a)).
+pub fn cairoQuirk(case: *const Case) ?[]const u8 {
+    if (case.traps.len != 0) return "cairo: unexpected trap column";
+    if (eq(case.result, "#")) return "cairo: unexpected '#' result";
+    return null;
+}
+
+/// A cairo expected result as its BID128 pattern, so the public-API (wrapper)
+/// runner compares bitwise against the core runner's decode (C-6).
+pub fn cairoExpectedBid128(s: []const u8) u128 {
+    return bidm.d128_to_bid128(decodeFptest(s)).v;
+}
+
 pub fn trapUnwrapPublic(case: *const Case, observed: u128, expected: u128, overflowed: bool) ?u128 {
     const delta = trapWrapDelta(case, bidm.d128_from_bid128(.{ .v = observed }), overflowed) orelse return null;
     var fl = Flags.new();
@@ -826,6 +856,7 @@ pub fn runCase(a: std.mem.Allocator, case: *const Case, out: *Outcome) void {
     const rec = switch (case.source) {
         .Dectest, .Intel, .Native => reconcilePlain(a, case, disp.observed, disp.expected, disp.value_only, observed_flags),
         .Fptest => reconcileFptest(a, case, disp.observed, disp.expected, observed_flags, &ctx),
+        .Cairo => if (cairoQuirk(case)) |q| Reconciled{ .pass = false, .detail = q } else reconcilePlain(a, case, disp.observed, disp.expected, disp.value_only, observed_flags),
     };
 
     if (rec.pass) {
@@ -855,11 +886,42 @@ pub fn runSource(source: []const u8) !void {
     const files = if (is_native) native_corpus.selection(a, io, shared.CORPUS_DIR, "core").run.items else shared.files(source);
     for (files) |file| {
         var out = Outcome{};
-        for (report.cases(a, io, "core", source, file)) |*case| runCase(a, case, &out);
+        if (std.mem.eql(u8, source, "cairo")) {
+            runCairoFile(a, io, file, &out);
+        } else {
+            for (report.cases(a, io, "core", source, file)) |*case| runCase(a, case, &out);
+        }
         rep.file(file, out.passed, out.skipped, out.failed, &out.reasons, out.failures.items);
     }
     if (!is_native) rep.finish();
     try rep.check();
+}
+
+/// One cairo file, parsed and run a batch at a time in a per-batch arena
+/// (report.CairoReader); counts, skip reasons and the capped failures are kept
+/// in `a`.
+fn runCairoFile(a: std.mem.Allocator, io: std.Io, file: []const u8, out: *Outcome) void {
+    var rd = report.CairoReader.init(a, io, "core", file);
+    var batch = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer batch.deinit();
+    while (rd.next(batch.allocator())) |batch_cases| {
+        const ba = batch.allocator();
+        var bo = Outcome{};
+        for (batch_cases) |*case| runCase(ba, case, &bo);
+        out.passed += bo.passed;
+        out.skipped += bo.skipped;
+        out.failed += bo.failed;
+        var it = bo.reasons.iterator();
+        while (it.next()) |e| {
+            const gop = out.reasons.getOrPut(a, a.dupe(u8, e.key_ptr.*) catch @panic("oom")) catch @panic("oom");
+            if (!gop.found_existing) gop.value_ptr.* = 0;
+            gop.value_ptr.* += e.value_ptr.*;
+        }
+        for (bo.failures.items) |f| {
+            if (out.failures.items.len < FAILURE_CAP) out.failures.append(a, a.dupe(u8, f) catch "?") catch {};
+        }
+        _ = batch.reset(.retain_capacity);
+    }
 }
 
 /// The native files this runner runs (native.index minus native.exclude) are

@@ -24,7 +24,7 @@ const Case = cse.Case;
 
 pub const PORT = "zig";
 pub const CORPUS_DIR = "resources/rosetta";
-pub const MAPPED_SOURCES = [_][]const u8{ "dectest", "fptest", "intel" };
+pub const MAPPED_SOURCES = [_][]const u8{ "dectest", "fptest", "intel", "cairo" };
 
 pub const Pair = struct { []const u8, []const u8 };
 
@@ -45,6 +45,9 @@ pub const CANONICAL = [_]Pair{
     .{ "d128_exp_ctx", "exp" },
     .{ "d128_expm1_ctx", "expm1" },
     .{ "d128_fma_ctx", "fma" },
+    // Cairo `*-`, the fused a*b - c. Test-only: not a core or wrapper entry
+    // point; the arms compose it from fma (CairoVectorsWorkOrder.md C-4, D-1).
+    .{ "d128_fms_ctx", "fms" },
     .{ "d128_fromInt64", "from_int64" },
     .{ "d128_fromUInt64", "from_uint64" },
     .{ "d128_ieeeClass", "ieeeclass" },
@@ -155,9 +158,9 @@ pub const Expected = struct { cases: u64, skipped: u64 };
 const ExpectedRow = struct { runner: []const u8, source: []const u8, file: []const u8, want: Expected };
 
 pub const Data = struct {
-    files: [3]std.ArrayList([]const u8) = .{ .empty, .empty, .empty },
-    maps: [3]SourceMap = .{ .{}, .{}, .{} },
-    skips: [3]Skips = .{ .{}, .{}, .{} },
+    files: [MAPPED_SOURCES.len]std.ArrayList([]const u8) = @splat(.empty),
+    maps: [MAPPED_SOURCES.len]SourceMap = @splat(.{}),
+    skips: [MAPPED_SOURCES.len]Skips = @splat(.{}),
     runner_exclusions: std.ArrayList(RunnerExclusion) = .empty,
     expected: std.ArrayList(ExpectedRow) = .empty, // this port's rows, in row order
     errors: std.ArrayList([]const u8) = .empty,
@@ -260,6 +263,7 @@ pub fn skipTag(case: *const Case) ?[]const u8 {
         .Dectest => "dectest",
         .Fptest => "fptest",
         .Intel => "intel",
+        .Cairo => "cairo",
         .Native => return null,
     };
     const sk = &get().skips[sourceIndex(src).?];
@@ -461,4 +465,12 @@ fn load() Data {
         if (d.expected.items.len == 0) addError(&d, a, "expected.tsv: no rows for port {s}", .{PORT});
     }
     return d;
+}
+
+/// The cairo tests run only when ROSETTA_CAIRO=1 (CairoVectorsWorkOrder.md D-3
+/// (b)); otherwise they return error.SkipZigTest, reported skipped, never passed.
+pub fn cairoEnabled() bool {
+    const v = std.testing.environ.getAlloc(std.heap.page_allocator, "ROSETTA_CAIRO") catch return false;
+    defer std.heap.page_allocator.free(v);
+    return std.mem.eql(u8, v, "1");
 }

@@ -194,6 +194,17 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
         const rnd = ctx.rounding;
         return decRnd(ctx.fma(a, b, c), rnd.fma(a, b, c), true);
     }
+    // Cairo `*-` (a*b - c), test-only: composed from the public fma with -c,
+    // except that a NaN c propagates unchanged (CairoVectorsWorkOrder.md C-4,
+    // D-1 (a)). Cross-checked through `_rnd` as the fma arm is.
+    if (eq(op, "fms")) {
+        const a = decode(opAt(case, 0), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
+        const b = decode(opAt(case, 1), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
+        const c = decode(opAt(case, 2), pc) orelse return .{ .Skip = .{ .label = "operand-form" } };
+        const nc = if (c.isNaN()) c else c.negated();
+        const rnd = ctx.rounding;
+        return decRnd(ctx.fma(a, b, nc), rnd.fma(a, b, nc), true);
+    }
 
     // Unary math (flag-tracked `_ctx`, cross-checked against `_rnd`).
     if (eq(op, "sqrt")) return un1ctxRnd(case, pc, ctx, DecimalContext.squareRoot, Rounding.squareRoot);
@@ -559,6 +570,10 @@ fn compareDec(case: *const Case, actual: Decimal128, style: DecimalStyle, ctx: *
         compareFptest(case, actual, ctx, check_flags, out, a);
         return;
     }
+    if (case.source == .Cairo) {
+        compareCairo(case, actual, ctx, out, a);
+        return;
+    }
     const expected = stripQuotes(case.result);
     var abuf: [96]u8 = undefined;
     var ebuf: [96]u8 = undefined;
@@ -601,6 +616,18 @@ fn compareDec(case: *const Case, actual: Decimal128, style: DecimalStyle, ctx: *
     }
 
     finish(case, value_ok, check_flags, ctx, str(actual, style, &abuf), out, a);
+}
+
+/// Cairo results are cohort-exact: compare the BID128 pattern against the core
+/// runner's decode of the expected, and every flag including `u`
+/// (CairoVectorsWorkOrder.md C-6, D-2 (a)). A trap column or `#` result is a
+/// failure (C-3), as in the core runner.
+fn compareCairo(case: *const Case, actual: Decimal128, ctx: *DecimalContext, out: *Outcome, a: std.mem.Allocator) void {
+    var abuf: [96]u8 = undefined;
+    const quirk = coreGate.cairoQuirk(case);
+    const value_ok = (quirk == null) and (actual.toBid128() == coreGate.cairoExpectedBid128(case.result));
+    const repr = if (quirk) |q| std.fmt.allocPrint(a, "{s} [{s}]", .{ str(actual, .coefficientExponent, &abuf), q }) catch "?" else str(actual, .coefficientExponent, &abuf);
+    finish(case, value_ok, true, ctx, repr, out, a);
 }
 
 fn compareFptest(case: *const Case, actual: Decimal128, ctx: *DecimalContext, check_flags: bool, out: *Outcome, a: std.mem.Allocator) void {
@@ -887,6 +914,11 @@ pub fn runSource(source: []const u8) !void {
     const files = if (is_native) native_corpus.selection(a, io, shared.CORPUS_DIR, "wrapper").run.items else shared.files(source);
     for (files) |file| {
         var out = Outcome{};
+        if (std.mem.eql(u8, source, "cairo")) {
+            runCairoFile(a, io, file, &out);
+            rep.file(file, out.passed, out.skipped, out.failed, &out.reasons, out.failures.items);
+            continue;
+        }
         for (report.cases(a, io, "wrapper", source, file)) |*case| {
             const skipped0 = out.skipped;
             evaluate(case, &out, a);
@@ -902,6 +934,33 @@ pub fn runSource(source: []const u8) !void {
     }
     if (!is_native) rep.finish();
     try rep.check();
+}
+
+/// One cairo file, parsed and run a batch at a time in a per-batch arena
+/// (report.CairoReader); counts, skip reasons and the capped failures are kept
+/// in `a`.
+fn runCairoFile(a: std.mem.Allocator, io: std.Io, file: []const u8, out: *Outcome) void {
+    var rd = report.CairoReader.init(a, io, "wrapper", file);
+    var batch = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer batch.deinit();
+    while (rd.next(batch.allocator())) |batch_cases| {
+        const ba = batch.allocator();
+        var bo = Outcome{};
+        for (batch_cases) |*case| evaluate(case, &bo, ba);
+        out.passed += bo.passed;
+        out.skipped += bo.skipped;
+        out.failed += bo.failed;
+        var it = bo.reasons.iterator();
+        while (it.next()) |e| {
+            const gop = out.reasons.getOrPut(a, a.dupe(u8, e.key_ptr.*) catch @panic("oom")) catch @panic("oom");
+            if (!gop.found_existing) gop.value_ptr.* = 0;
+            gop.value_ptr.* += e.value_ptr.*;
+        }
+        for (bo.failures.items) |f| {
+            if (out.failures.items.len < FAILURE_CAP) out.failures.append(a, a.dupe(u8, f) catch "?") catch {};
+        }
+        _ = batch.reset(.retain_capacity);
+    }
 }
 
 /// The native files this runner runs (native.index minus native.exclude) are

@@ -42,6 +42,45 @@ pub fn cases(a: std.mem.Allocator, io: std.Io, runner: []const u8, source: []con
     return out.items;
 }
 
+/// Cairo lines are parsed and run in batches of this many (CairoVectorsWorkOrder.md
+/// §3.1), so a file's cases never sit in memory together.
+pub const CAIRO_BATCH: usize = 8192;
+const MAX_CAIRO_FILE: usize = 128 * 1024 * 1024;
+
+/// One cairo file, read whole, handed out a batch of parsed cases at a time
+/// (minus the runner's runner.exclude tokens). Each batch is allocated in the
+/// caller's per-batch allocator, which the caller resets between batches.
+pub const CairoReader = struct {
+    runner: []const u8,
+    text: []const u8,
+    pos: usize = 0,
+
+    pub fn init(a: std.mem.Allocator, io: std.Io, runner: []const u8, file: []const u8) CairoReader {
+        const path = std.fmt.allocPrint(a, "{s}/cairo/{s}", .{ shared.CORPUS_DIR, file }) catch @panic("oom");
+        const text = std.Io.Dir.cwd().readFileAlloc(io, path, a, .limited(MAX_CAIRO_FILE)) catch |e|
+            std.debug.panic("cannot read {s}: {s}", .{ path, @errorName(e) });
+        return .{ .runner = runner, .text = text };
+    }
+
+    /// The next batch's cases, allocated in `ba`, or null at the end of the file.
+    pub fn next(self: *CairoReader, ba: std.mem.Allocator) ?[]const Case {
+        if (self.pos >= self.text.len) return null;
+        var end = self.pos;
+        var n: usize = 0;
+        while ((end < self.text.len) and (n < CAIRO_BATCH)) : (n += 1) {
+            end = if (std.mem.indexOfScalarPos(u8, self.text, end, '\n')) |nl| nl + 1 else self.text.len;
+        }
+        var all = std.ArrayList(Case).empty;
+        parsers.parseFptestSource(ba, self.text[self.pos..end], &all, .Cairo);
+        self.pos = end;
+        var out = std.ArrayList(Case).empty;
+        for (all.items) |c| {
+            if (!shared.excludes(self.runner, "cairo", c.token)) out.append(ba, c) catch @panic("oom");
+        }
+        return out.items;
+    }
+};
+
 pub const Report = struct {
     a: std.mem.Allocator,
     runner: []const u8,

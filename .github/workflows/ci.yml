@@ -57,3 +57,24 @@ jobs:
 
       - name: Test (ReleaseSmall)
         run: zig build test -Doptimize=ReleaseSmall
+
+  # The Cairo University vectors (8.9M cases, ~365x fptest), opt-in via
+  # ROSETTA_CAIRO=1 and run here in their own job (CairoVectorsWorkOrder.md D-3).
+  # In the test job the two cairo tests report skipped. ReleaseSafe keeps the
+  # integer-overflow traps armed at a fraction of Debug's run time; the build has
+  # no test filter, so the rest of the suite runs here too.
+  cairo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.16.0
+
+      - name: Cairo vectors (core + wrapper, ReleaseSafe)
+        env:
+          ROSETTA_CAIRO: "1"
+        run: zig build test -Doptimize=ReleaseSafe

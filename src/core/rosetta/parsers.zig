@@ -259,7 +259,9 @@ fn parseCase(a: std.mem.Allocator, line: []const u8, rounding: Round, list: *Lis
 
 // MARK: - fptest
 
-fn fpRounding(r: []const u8) Round {
+fn fpRounding(r: []const u8, source: Source) Round {
+    // Cairo spells ties-to-away `h>`; fptest has no such token.
+    if ((source == .Cairo) and std.mem.eql(u8, r, "h>")) return Round.ROUND_TIES_TO_AWAY;
     if (std.mem.eql(u8, r, "=0")) return Round.ROUND_TIES_TO_EVEN;
     if (std.mem.eql(u8, r, "=^")) return Round.ROUND_TIES_TO_AWAY;
     if (std.mem.eql(u8, r, ">")) return Round.ROUND_TOWARD_POSITIVE;
@@ -276,6 +278,13 @@ fn isTrappedException(s: []const u8) bool {
 }
 
 pub fn parseFptest(a: std.mem.Allocator, input: []const u8, list: *List) void {
+    parseFptestSource(a, input, list, .Fptest);
+}
+
+/// fptest or cairo (the two share this line syntax; the source picks the map and
+/// the rounding-token dialect).
+pub fn parseFptestSource(a: std.mem.Allocator, input: []const u8, list: *List, source: Source) void {
+    const map: []const u8 = if (source == .Cairo) "cairo" else "fptest";
     var lines = std.mem.splitScalar(u8, input, '\n');
     while (lines.next()) |line| {
         var toks: [32][]const u8 = undefined;
@@ -287,10 +296,10 @@ pub fn parseFptest(a: std.mem.Allocator, input: []const u8, list: *List) void {
         }
         if (nt == 0) continue;
         // Coarse width pre-filter: only lines of fptest.map's `format` (d128).
-        const format = shared.scope("fptest", "format") orelse continue;
+        const format = shared.scope(map, "format") orelse continue;
         if (!std.mem.startsWith(u8, toks[0], format)) continue;
         const symbol = toks[0][format.len..];
-        const operation = shared.opFor("fptest", symbol) orelse continue;
+        const operation = shared.opFor(map, symbol) orelse continue;
         const round = toks[1];
 
         var i: usize = 2;
@@ -313,14 +322,14 @@ pub fn parseFptest(a: std.mem.Allocator, input: []const u8, list: *List) void {
 
         const operands = a.dupe([]const u8, opsBuf[0..nOps]) catch @panic("oom");
         list.append(a, .{
-            .source = .Fptest,
+            .source = source,
             .text = dupe(a, trim(line)),
             .token = dupe(a, symbol),
             .operation = operation,
             .operands = operands,
             .result = dupe(a, result),
             .expected_flags = cse.flag_letters_canonical(a, exceptions),
-            .rounding = fpRounding(round),
+            .rounding = fpRounding(round, source),
             .traps = dupe(a, traps),
         }) catch @panic("oom");
     }

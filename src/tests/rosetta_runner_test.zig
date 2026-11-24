@@ -5,6 +5,7 @@
 // failures and every count exactly as expected.
 
 const dispatch = @import("../core/rosetta/dispatch.zig");
+const shared = @import("../core/rosetta/shared.zig");
 
 test "rosettaCoreDectest" {
     try dispatch.runSource("dectest");
@@ -16,6 +17,13 @@ test "rosettaCoreFptest" {
 
 test "rosettaCoreIntel" {
     try dispatch.runSource("intel");
+}
+
+// The Cairo vectors (8.9M cases): opt-in, ROSETTA_CAIRO=1
+// (CairoVectorsWorkOrder.md D-3). Without it the test reports skipped.
+test "rosettaCoreCairo" {
+    if (!shared.cairoEnabled()) return error.SkipZigTest;
+    try dispatch.runSource("cairo");
 }
 
 // The native files run are exactly expected.tsv's native rows.
