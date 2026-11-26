@@ -1,6 +1,5 @@
-//! D48 round-to-integral (ties-to-away and toward-negative) and the exact
-//! D48 → i64 conversion used by the integer-exponent math kernels (Swift
-//! D48RoundToIntegral.swift).
+//! D48 round-to-integral (ties-to-away and toward-negative) and the exact D48 -> i64
+//! conversion used by the integer-exponent math kernels.
 
 const std = @import("std");
 const d48mod = @import("d48.zig");

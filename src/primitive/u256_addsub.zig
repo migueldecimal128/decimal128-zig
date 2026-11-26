@@ -1,7 +1,11 @@
-//! The U256 add/sub/subAbs family (PrimitiveLayer.md §4.2). Native `u256`
-//! (D-Z9): additions that must fit trap via `@addWithOverflow`; `add_256_128x128`
-//! widens (129-bit max) and cannot overflow. subAbs negates branch-free via the
-//! borrow mask (D2).
+//! The U256 add/sub/subAbs family (PrimitiveLayer.md Section 4.2), in the D9 full
+//! segment grammar op_result_operands. The limb forms (operand-major, ascending per D23)
+//! are the uniform-API implementations. Unlike the wrapping U128 vocabulary, the add/sub
+//! forms trap where the result must fit: overflow on add, underflow on sub.
+//!
+//! In Zig: native u256 (D-Z9): additions that must fit trap via @addWithOverflow;
+//! add_256_128x128 widens (129-bit max) and cannot overflow. subAbs negates branch-free
+//! via the borrow mask (D2).
 
 const U256 = @import("u256.zig").U256;
 const Diff128Swap = @import("diff128_swap.zig").Diff128Swap;

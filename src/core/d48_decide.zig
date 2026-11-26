@@ -1,9 +1,9 @@
-//! D48 decision helpers (D48ZigWorkOrder.md Z-4; Swift D48Decide.swift): the
-//! rounding-boundary test that gates the exact rules, the exact-result emitter,
-//! the tiny-argument rule, the Inexact signal, and the one rounding of a D48
-//! result into decimal128. There is no slow path: an ambiguous D48 result that
-//! no exact rule decides is rounded as is -- the documented 1-ulp gap
-//! (CrossPlatformArchitecture.md §12, "Transcendental accuracy").
+//! D48 decision helpers: the rounding-boundary test that gates the exact rules, the
+//! exact-result emitter, the tiny-argument rule, the Inexact signal, and the one
+//! rounding of a D48 result into decimal128 (finalizeD48_ctxnull). There is no slow
+//! path: an ambiguous D48 result that no exact rule decides is rounded as is -- the
+//! documented 1-ulp gap (CrossPlatformArchitecture.md Section 12, "Transcendental
+//! Accuracy").
 
 const std = @import("std");
 const d = @import("d128.zig");

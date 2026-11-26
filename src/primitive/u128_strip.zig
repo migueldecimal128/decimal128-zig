@@ -1,7 +1,8 @@
-//! Strips up to maxToStrip trailing zero decimal digits from c (D18, D20). Bulk
-//! removal goes through the exact-remainder Barrett pow10 unit in chunks of
-//! BARRETT_POW10_MAX; a nonzero remainder ends the bulk phase and a dword tail
-//! helper finishes the job. Precondition: c is nonzero.
+//! Trailing-zero decimal-digit stripping (D18, relocated by D20): strips up to
+//! maxToStrip trailing zero digits from a nonzero c. Bulk removal goes through the
+//! exact-remainder Barrett pow10 unit in chunks of BARRETT_POW10_MAX; a nonzero
+//! remainder ends the bulk phase and the dword tail helper finishes the job. The
+//! trailing-zero count is platform-local (D21).
 
 const Stripped128StripCount = @import("stripped128_strip_count.zig").Stripped128StripCount;
 const barrett = @import("div_pow10_barrett.zig");

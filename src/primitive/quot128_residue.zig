@@ -1,7 +1,17 @@
-//! Result aggregate for the divPow10 q128res family (PrimitiveLayer.md D17): a
-//! 128-bit quotient magnitude paired with the `Residue` categorizing the digits
-//! shifted out to the right. The non-limb `residue` scalar trails. Returned by
-//! value (§5).
+//! Result aggregate for the `div_*_pow10_q128res_*` family: a 128-bit
+//! quotient magnitude paired with the `Residue` categorizing the digits
+//! shifted out to the right (the remainder).
+//!
+//! Stored as dword limbs (PrimitiveLayer.md D23): the field list -- names,
+//! types, declaration order (role-major, ascending; non-limb scalars
+//! last) -- is the uniform cross-platform surface; constructors and typed
+//! accessors are platform-local spellings.
+//!
+//! Primitive-owned by the D11 shape rule since D17 made `Residue` a
+//! 2-bit Int: every field is a regime scalar. Cross-platform shape
+//! (CrossPlatformArchitecture.md Section 5): Swift and C return this struct by
+//! value; Java and Kotlin value-return under verified escape analysis,
+//! with measured fallback to fill-in.
 
 const U128 = @import("u128.zig").U128;
 const Residue = @import("residue.zig").Residue;

@@ -1,7 +1,10 @@
-//! The rounding/packing heart: take a sign, exponent, coefficient, and a residue
-//! describing already-discarded digits, then round (per the rounding direction),
-//! handle the overflow/underflow/subnormal regions, signal the appropriate IEEE
-//! 754 flags on a (possibly null) context, and pack a canonical D128.
+//! The rounding/packing heart: take a sign, exponent, coefficient and a residue
+//! describing already-discarded digits, then round (per the rounding direction), handle
+//! the overflow / underflow / subnormal regions, signal the IEEE 754 flags on a
+//! (possibly null) context, and pack a canonical D128. finalize_128_ctxnull and
+//! finalize_256_ctxnull are the general entries; finalizeAddSubFnz_128_ctxnull and
+//! finalizeSwampedFnz_128_ctxnull are the FE fast-path entries with narrowed, provable
+//! contracts.
 
 const std = @import("std");
 const nud = @import("d128_next_up_down.zig");

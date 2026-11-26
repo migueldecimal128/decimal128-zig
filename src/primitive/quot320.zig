@@ -1,11 +1,8 @@
-//! The 320-bit quotient aggregates (Swift Quot320.swift), stored as dword limbs
-//! (PrimitiveLayer.md D23) and returned by value. `new`, `quot()` and `rem()` are
-//! the Zig-local spellings.
-//!
-//! Quot320Residue: a 320-bit quotient with the `Residue` of the discarded digits,
-//! for the 320-bit divPow10 family.
-//! Quot320Rem160: the quotient and remainder (below the <= 160-bit divisor) of
-//! divRem_320_160_mg.
+//! The 320-bit quotient aggregates of the D48 domain, stored as dword limbs
+//! (PrimitiveLayer.md D23) and returned by value (CrossPlatformArchitecture.md Section
+//! 5). Quot320Residue: a 320-bit quotient with the residue of the discarded digits, for
+//! the divPow10_q320res_* family. Quot320Rem160: the quotient and remainder (below the
+//! <= 160-bit divisor) of divRem_320_160_mg.
 
 const Residue = @import("residue.zig").Residue;
 const u320m = @import("u320.zig");

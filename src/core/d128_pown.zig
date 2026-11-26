@@ -1,15 +1,15 @@
-//! IEEE 754-2019 §9.2 pown(x, n): x raised to a signed integer power. Left-to-
-//! right binary exponentiation in the 48-digit D48 domain with a single final
-//! round (n >= 3 and n <= -2; n <= -2 first tries the exact 2^a / 5^b rule), exact
-//! fast paths for n in {0, ±1, 2} and |x| in {1, 10}, plus the special classes.
-//! Correctly rounded except in the documented 1-ulp gap for bases very close to
-//! 1 in directed modes (CrossPlatformArchitecture.md §12).
+//! IEEE 754-2019 Section 9.2 pown(x, n): x raised to a signed integer power.
+//! Left-to-right binary exponentiation in the 48-digit D48 domain with a single final
+//! round (n >= 3 and n <= -2; n <= -2 first tries the exact 2^a / 5^b rule), exact fast
+//! paths for n in {0, +-1, 2} and |x| in {1, 10}, plus the special classes (zero /
+//! infinity / NaN). For |n| > 2^31 the result comes from pown_largeN's log route, whose
+//! error does not grow with n (PownLargeNWorkOrder.md). Correctly rounded except in the
+//! documented 1-ulp gap for bases very close to 1 in directed modes
+//! (CrossPlatformArchitecture.md Section 12, "Transcendental Accuracy").
 //!
-//! n is i64 and every value of it is valid (D48ZigWorkOrder.md Z-8, Rust R-9):
-//! |n| is taken as u64 (`@abs`) and every product with n is formed in i128, so
-//! n = minInt(i64) follows the rules (overflow / full underflow / ±1) instead of
-//! overflowing. For |n| > 2^31 the result comes from pown_largeN's log route,
-//! whose error does not grow with n (PownLargeNWorkOrder.md).
+//! In Zig: n is i64 and every value of it is valid (D48ZigWorkOrder.md Z-8): |n| is
+//! taken as u64 (@abs) and every product with n is formed in i128, so n = minInt(i64)
+//! follows the rules (overflow / full underflow / +-1) instead of overflowing.
 
 const std = @import("std");
 const d = @import("d128.zig");

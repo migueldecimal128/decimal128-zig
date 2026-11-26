@@ -1,5 +1,8 @@
-//! The _ctx forms of minimum/maximum: invalidOperation is recorded on ctx when
-//! either operand is a signaling NaN; the result is the quiet form's.
+//! Context-aware IEEE 754-2019 Section 5.3.1 min/max. The quiet forms (d128_minimum,
+//! d128_maximum, ...) raise no flags. The _ctx forms add flag observability: they check
+//! the inputs before dispatching to the quiet form and record invalidOperation on ctx
+//! when either operand is a signaling NaN, then return the quiet form's result (a
+//! quieted NaN per IEEE).
 
 const d = @import("d128.zig");
 const D128 = d.D128;

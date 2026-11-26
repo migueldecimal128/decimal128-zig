@@ -1,5 +1,15 @@
-//! ASCII byte aliases used by the parse/print/codec text paths. The case-
-//! sensitive A/a distinction is preserved; names mirror the Swift `ascii_*` lets.
+//! ASCII byte constants used by the parse, print and codec text paths. The names
+//! (ascii_*) are the same in every port, so the case-sensitive A/a distinction
+//! survives. Powers of ten are not here: every power is read through the
+//! pow10_128_dw0/pow10_128_dw1 dword surface of the Primitive tables.
+//!
+//!     0 1 2 3 4 5 6 7 8 9 A B C D E F
+//! 2  SP ! " # $ % & ' ( ) * + , - . /
+//! 3   0 1 2 3 4 5 6 7 8 9 : ; < = > ?
+//! 4   @ A B C D E F G H I J K L M N O
+//! 5   P Q R S T U V W X Y Z [ \ ] ^ _
+//! 6   ` a b c d e f g h i j k l m n o
+//! 7   p q r s t u v w x y z { | } ~ DEL
 
 pub const ascii_minus: u8 = 0x2D;
 pub const ascii_plus: u8 = 0x2B;

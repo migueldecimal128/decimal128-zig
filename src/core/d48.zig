@@ -1,9 +1,9 @@
-//! D48 — the 48-digit internal extended-precision domain (D48ZigWorkOrder.md;
-//! Swift D48.swift). Same contract as D38 (round-half-even, no flags, no
-//! rounding modes, finite only, no −0, unbounded exponent), 48 digits instead of
-//! 38, with 96-digit (U320) exact intermediates. Coefficient as three dword limbs
-//! (lo first, D23; < 10^48 < 2^160); qExpAndSignBit packs the signed quantum
-//! exponent over the sign bit and comes last (Swift/C field order).
+//! D48 -- the 48-digit internal extended-precision domain: round-half-even, no flags, no
+//! rounding modes, finite only, no -0, unbounded exponent; 48 digits, with 96-digit
+//! (U320) exact intermediates. The coefficient is three dword limbs (lo first, D23;
+//! < 10^48 < 2^160); qExpAndSignBit packs the signed quantum exponent over the sign
+//! bit. This file holds the type, its accessors, and multiply/square (which route
+//! through d48_finalize_320).
 
 const std = @import("std");
 const d48_finalize = @import("d48_finalize.zig");

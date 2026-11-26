@@ -1,7 +1,7 @@
-//! IEEE 754 decimal128 divide. PT (power-of-ten divisor) and CD-width-divisor
-//! fast paths (integer-exact early-out, else a single scaled 128/64), else a
-//! scaled-numerator 256/128 divide, all feeding finalize. (divideInteger /
-//! remainder land in wave I — they need d128_roundToIntegral*.)
+//! IEEE 754 divide, divideInteger, and remainderTrunc / remainderNear.
+//! `d128_divide_rnd_ctxnull` is the general divide body; the `_tte`, `_rnd` and `_ctx`
+//! forms fold in rounding/context. divideInteger and the remainders never round: the
+//! result is exact or NaN.
 
 const std = @import("std");
 const d = @import("d128.zig");

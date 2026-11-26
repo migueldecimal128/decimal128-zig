@@ -1,9 +1,9 @@
-//! IEEE 754 decimal128 addition. d128_add_rnd_ctxnull is the general body; the
-//! _tte / _rnd / _ctx forms are thin specializations. The FNZ alignment
-//! machinery folds the smaller operand's shifted-out digits into a residue, with
-//! Fully/Borderline Swamped fast paths for the dominant far case. Subtract
-//! (d128_arith_sub.zig) delegates its aligned magnitude-add subcase back here via
-//! the module-visible addFnzFnz_rnd_ctxnull.
+//! IEEE 754 add. `d128_add_rnd_ctxnull` is the general body; the `_tte` (bare), `_rnd`,
+//! and `_ctx` forms are thin specializations of it (rounding/ctx folded in). Its fast
+//! entry returns directly, with no rounding and no flags, for the same sign, the same
+//! exponent and a coefficient sum that fits in 112 bits; every other case tail-calls
+//! the out-of-line `d128_add_slow_rnd_ctxnull`. Subtract reaches the shared
+//! `addFnzFnz_rnd_ctxnull` for its aligned magnitude-add subcase.
 
 const d = @import("d128.zig");
 const D128 = d.D128;

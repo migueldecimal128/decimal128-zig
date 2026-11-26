@@ -1,7 +1,6 @@
-//! D48 add/subtract (round-half-even, no flags). Mirrors d38_addsub.zig: aligns
-//! operands by exponent, folding the smaller operand's shifted-out digits into a
-//! residue, then routes through d48_finalize_320. Intermediates are U320
-//! (Swift D48AddSub.swift).
+//! D48 add/subtract (round-half-even, no flags): aligns the operands by exponent,
+//! folding the smaller operand's shifted-out digits into a residue, then routes through
+//! d48_finalize_320. Intermediates are U320.
 
 const std = @import("std");
 const d48mod = @import("d48.zig");

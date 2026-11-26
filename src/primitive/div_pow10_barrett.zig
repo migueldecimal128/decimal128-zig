@@ -1,7 +1,8 @@
-//! The 128-bit exact-remainder Barrett pow10 unit (D20). Divides by 10^k (k in
-//! 1..BARRETT_POW10_MAX) returning the full quotient and exact 64-bit remainder.
-//! 10^k = 2^k · 5^k: the 2^k part is a shift, the 5^k part is Barrett reduction
-//! over the tabulated reciprocals (BARRETT_POW5_MU). Transliterated from C.
+//! The 128- and 256-bit exact-remainder Barrett pow10 unit (D20). Divides a U128 or U256
+//! by 10^k (k in 1..BARRETT_POW10_MAX), returning the full quotient and the exact 64-bit
+//! remainder. 10^k = 2^k * 5^k: the 2^k part is a shift, the 5^k part is Barrett
+//! reduction over the tabulated reciprocals. The residue-classifying entries (D42) wrap
+//! these for the Core divPow10 dispatch.
 
 const Quot64Rem64 = @import("quot64_rem64.zig").Quot64Rem64;
 const Quot128Rem64 = @import("quot128_rem64.zig").Quot128Rem64;

@@ -1,6 +1,9 @@
-//! IEEE 754 fused multiply-add on D128: x·y + a with a single rounding. The
-//! 128-bit-product fast path defers to add; the slow path aligns the wide U256
-//! product against a and rounds once through finalize_256.
+//! Fused multiply-add: x * y + a with a single rounding (IEEE 754-2019).
+//! `d128_fma_rnd_ctxnull` is the general body; the `_tte`, `_rnd` and `_ctx` forms are
+//! thin specializations. The fast path (product fits in 128 bits, exponent in range, a
+//! finite) makes the product an exact D128 and reuses add. The slow path keeps the
+//! product as a wide U256, widens a to U256, aligns, adds and finalizes once, so the
+//! whole fma rounds exactly once.
 
 const std = @import("std");
 const d = @import("d128.zig");

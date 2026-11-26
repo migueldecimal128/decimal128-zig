@@ -1,6 +1,7 @@
-//! d128_stripTrailingZeros: remove up to maxToStrip trailing zero digits from a
-//! finite value (raising its exponent, numerically unchanged), capped by the
-//! upward exponent room. Used by sqrt's GDAS ideal-exponent reduction.
+//! stripTrailingZeros, an extended operation: removes up to maxToStrip trailing decimal
+//! zeros from a finite value's coefficient and raises its exponent by the same count,
+//! capped by the upward exponent room. The numeric value is unchanged; only the cohort
+//! representation differs. sqrt uses it for its GDAS ideal-exponent reduction.
 
 const std = @import("std");
 const d = @import("d128.zig");

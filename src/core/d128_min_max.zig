@@ -1,5 +1,15 @@
-//! The IEEE 754 minimum/maximum family (8 ops × quiet/ctx), encoded over three
-//! op bits: MAX, MAG (magnitude), NUM (NaN-as-missing-operand).
+//! IEEE 754-2019 Section 5.3.1 minimum / maximum operations. Eight variants from three
+//! orthogonal axes:
+//!   - min vs max
+//!   - numeric vs not (numeric: NaN treated as missing operand)
+//!   - magnitude vs not (compare |x| vs |y|; numeric value used to break ties)
+//! On magnitude ties, the numeric-value comparison determines the result (e.g.
+//! minimumMagnitude(-3, +3) returns -3). On numeric-value ties between distinct cohorts
+//! or signed zeros, totalOrder breaks the tie. These quiet forms raise no flags, even on
+//! a signaling NaN; the _ctx forms in D128CtxMinMax add flag observability.
+//!
+//! In Zig: the eight ops are encoded over three op bits: MAX, MAG (magnitude) and NUM
+//! (NaN as missing operand).
 
 const std = @import("std");
 const d = @import("d128.zig");

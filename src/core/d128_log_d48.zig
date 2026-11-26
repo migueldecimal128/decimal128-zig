@@ -1,7 +1,6 @@
-//! ln / log10 over the 48-digit D48 domain (D48ZigWorkOrder.md Phase 3; Swift
-//! D128LogD48.swift). Line-for-line the former D38 kernel: argument
-//! reduction x = k·10^e, square-root reduction until |c' − 1| < 0.02, then the
-//! [11/12] Padé kernel (d48_log_constants.zig).
+//! ln / log10 over the 48-digit D48 domain: argument reduction x = k * 10^e,
+//! square-root reduction until |c' - 1| < 0.02, then the [11/12] Pade kernel
+//! (D48LogConstants).
 
 const std = @import("std");
 const d = @import("d128.zig");

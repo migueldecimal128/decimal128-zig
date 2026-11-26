@@ -1,12 +1,11 @@
-//! Financial functions built on the decimal128 Core ops (Finance.md). Ported from
-//! Swift BasicFinance (structural template: Rust `core_/basic_finance.rs`, the
-//! value-return arm). They live in Core — not the wrapper — so every platform
-//! shares one byte-identical implementation; they are compositions of the IEEE
-//! primitives, not IEEE operations, so each exposes a single ties-to-even (`_tte`)
-//! form (Finance.md §3). `compound(x, n) = (1+x)^n`; `rootn` is the integer root.
+//! Financial functions built on the decimal128 Core ops. They live in Core (not the
+//! wrapper) so every platform shares one byte-identical implementation. These are
+//! compositions of the IEEE primitives, not IEEE operations themselves, so they expose
+//! no rounding/flag ladder -- a single ties-to-even (_tte) form each. compound(x, n) is
+//! (1+x)^n (d128_compound); rootn is the integer root.
 //!
-//! std-gated (D-Z7): the schedule allocates its rows; the cash-flow APIs read a
-//! caller-provided `[]const D128` slice.
+//! In Zig: std-gated (D-Z7); the schedule allocates its rows, and the cash-flow APIs read
+//! a caller-provided `[]const D128` slice.
 
 const std = @import("std");
 

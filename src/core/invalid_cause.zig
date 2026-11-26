@@ -1,6 +1,7 @@
-//! Diagnostic cause for an invalid-operation signal. Identity-only (the engine
-//! sets the INVALID_OPERATION flag regardless); carried for test/diagnostic
-//! reporting. Core-internal.
+//! The cause carried with a signaled INVALID_OPERATION: a diagnostic tag that lets
+//! callers (and the test harness) tell causes apart. The engine sets the
+//! INVALID_OPERATION flag regardless of the cause; the integer values are not
+//! load-bearing (no wire or bit encoding depends on them).
 
 pub const InvalidCause = enum {
     NAN_OPERAND,

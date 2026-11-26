@@ -1,5 +1,5 @@
-//! 256-bit division dispatch: fast paths for narrow divisors / narrow dividends,
-//! otherwise Möller–Granlund reciprocal division (U256DivMG). The divider behind
+//! 256-bit division dispatch: fast paths for narrow divisors and narrow dividends,
+//! otherwise Moller-Granlund reciprocal division (U256DivMG). The divider behind the
 //! D128 divide (u256DivResidue_128) and the sqrt wide-quotient consumer.
 
 const U128 = @import("u128.zig").U128;

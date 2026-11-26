@@ -1,8 +1,12 @@
-//! Accumulating set of IEEE 754 exception flags (a packed i64 bit word, bit
-//! positions per Exception754). In the Swift reference this is a shared reference
-//! type so derived contexts accumulate into one sink; the Zig value-return arm
-//! carries it by value and the Context refers to a caller-owned Flags by pointer
-//! (settled with Context, §4.7). Performs no synchronization.
+//! Accumulating set of IEEE 754 exception flags: a packed i64 bit word, bit positions
+//! per Exception754. Contexts derived from a common parent share a single flag sink, so
+//! mutations through any of them are visible through all, which is the intended
+//! behavior for chained calculations under varying rounding modes. Flags performs no
+//! internal synchronization: a Context (and therefore its Flags) is for use within a
+//! single task, so with concurrency, construct one context per task.
+//!
+//! In Zig: Flags is carried by value, and the Context refers to a caller-owned Flags by
+//! pointer (CrossPlatformArchitecture.md Section 4.7).
 
 const std = @import("std");
 const Exception754 = @import("exception754.zig").Exception754;

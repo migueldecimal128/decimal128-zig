@@ -1,8 +1,14 @@
-//! IEEE 754 decimal128 multiply / square. The compact 64×64 hot path lives
-//! inline in d128_multiply_rnd_ctxnull (below) so it collapses into the caller;
-//! every other case tail-calls the noinline d128_multiply_slow_rnd_ctxnull. The
-//! bare _tte / _rnd / _ctx forms are thin `inline fn` specializations that all
-//! share the compact fast path.
+//! IEEE 754 multiply and square. `d128_multiply_rnd_ctxnull` is the general body; the
+//! `_tte` (bare), `_rnd`, and `_ctx` forms are thin specializations of it (rounding/ctx
+//! folded in). Fast/slow split (as in add): the fast entry carries the cheap 64x64
+//! compact-product guard inline and tail-calls the slow entry
+//! `d128_multiply_slow_rnd_ctxnull` for every other case. The slow entry does the full
+//! 128x128->256 product (with its own fits-in-112 early-out before finalize), plus the
+//! FNZ and non-finite cases. Square's fast entry carries an x^2-specialized guard and
+//! tail-calls the same slow entry.
+//!
+//! In Zig: the fast entry is an inline fn, so it collapses into the caller; the slow
+//! entry is noinline.
 
 const std = @import("std");
 const d = @import("d128.zig");

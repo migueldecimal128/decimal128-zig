@@ -1,9 +1,10 @@
-//! The U128 magnitude type (PrimitiveLayer.md §4.2, D-Z2).
+//! U128 -- a pure 128-bit arithmetic magnitude (PrimitiveLayer.md Section 4.2). No
+//! role-specific meaning: coefficient, quotient and intermediate are roles layered on by
+//! usage, not subtypes. Core sees only the signed dword surface dw0/dw1, dw0 least
+//! significant (D23); the arithmetic vocabulary over this type lives in U128Arith.
 //!
-//! Zig has a native `u128`, permitted *inside* primitive bodies (§4.6); the
-//! newtype keeps it off the public type shape so Core only ever sees the signed
-//! `dw0`/`dw1` dword surface. Mirrors Rust D-R2 — a zero-cost wrapper confining
-//! the native type exactly as §4.6 prescribes. `dw0` is least significant (D23).
+//! In Zig: a newtype over the native u128 (D-Z2), which is permitted inside primitive
+//! bodies (CrossPlatformArchitecture.md Section 4.6), as in Rust (D-R2).
 
 const std = @import("std");
 const impossible = @import("../verify.zig").impossible;

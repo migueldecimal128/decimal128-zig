@@ -1,8 +1,10 @@
-//! Exact integer floor square root over U256, for the D128 sqrt.
-//! Scales the coefficient into a 75-76 digit integer R whose exact floor root is
-//! 38 digits, then rounds from the exact remainder. Integer Newton from an
-//! integer (bitLen-based) seed — no f64 sqrt (D-Z8/D-R12), keeping the core
-//! float-free; the bidirectional ±1 pin makes the floor exact regardless of seed.
+//! Exact integer floor square root over U256, for the D128 squareRoot (the D48 sqrt has
+//! its own, U320Sqrt). It scales the coefficient into a 75-76 digit integer R whose
+//! exact floor root is 38 digits, then rounds from the exact remainder.
+//!
+//! In Zig: integer Newton from an integer (bitLen-based) seed -- no f64 sqrt
+//! (D-Z8/D-R12), keeping the core float-free; the bidirectional +-1 pin makes the floor
+//! exact regardless of seed.
 
 const std = @import("std");
 const U128 = @import("../primitive/u128.zig").U128;

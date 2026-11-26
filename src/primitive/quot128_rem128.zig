@@ -1,6 +1,13 @@
-//! Division result aggregate (PrimitiveLayer.md D23): 128-bit quotient magnitude
-//! paired with a 128-bit remainder, stored as dword limbs (role-major,
-//! ascending). Returned by value (§5).
+//! Division result aggregate: quotient magnitude paired with remainder.
+//!
+//! Stored as dword limbs (PrimitiveLayer.md D23): the field list -- names,
+//! types, declaration order (role-major, ascending) -- is the uniform
+//! cross-platform surface; constructors and typed accessors are
+//! platform-local spellings.
+//!
+//! Cross-platform shape (CrossPlatformArchitecture.md Section 5): Swift and C
+//! return this struct by value; Java and Kotlin value-return an immutable
+//! instance.
 
 const U128 = @import("u128.zig").U128;
 

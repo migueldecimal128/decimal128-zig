@@ -1,12 +1,13 @@
-//! 3x3 recipmul kernel for x / 10^pow10 when the stripped dividend
-//! A = x>>(pow10-1) fits 3 limbs (A < 2^191), pow10 1..77
-//! (DivPow10RecipMul192WorkOrder.md). A narrowed sibling of
-//! divPow10_q128res_256_recipmul: the reciprocal M also fits 3 limbs, so the
-//! recip multiply is a 192x192->384 product -- 9 64x64 macs vs the 4x4's 16.
-//! Backs the Core div_256_pow10_q128res dispatch when bitLen(x) <= 190 + pow10.
+//! 192-bit-dividend (3x3) recipmul divPow10 kernel (DivPow10RecipMul192WorkOrder.md),
+//! pow10 1..77: divPow10_q128res_256_recipmul (D47) one tier down. When the stripped
+//! dividend A = x >> (pow10-1) fits 3 limbs (A < 2^191), the reciprocal M also fits 3
+//! limbs (m3 == 0, by the N=191 gate), so the recip multiply is a 192x192->384 comba --
+//! 9 64x64 macs instead of the 4x4's 16. Everything else (strip, shift, residue
+//! classification) is the 256 kernel's tail. Backs the Core div_256_pow10_q128res
+//! dispatch when bitLen(x) <= 190 + pow10; the tables are in DivPow10RecipMul192Tables.
 //!
-//! Native u192/u384 (D-Z2/D-Z9): the C comba mul384_192x192 collapses to a
-//! native widening multiply here; strip / shift / residue mirror the 256 kernel.
+//! In Zig: native u192/u384 (D-Z2/D-Z9): the C comba mul384_192x192 collapses to a
+//! native widening multiply.
 
 const Quot128Residue = @import("quot128_residue.zig").Quot128Residue;
 const residue = @import("residue.zig");

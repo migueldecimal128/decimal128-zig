@@ -1,6 +1,11 @@
-//! decimal128 → string in four GDAS styles (auto / exponential / engineering /
-//! coefficient·qExp). Renders into a 64-byte scratch buffer, then copies to the
-//! caller's NUL-terminated output.
+//! decimal128 to-string formatting. `d128_format` is the boundary entry. Its style codes
+//! are the canonical package-boundary values, consistent with the Int-only Core
+//! boundary: FORMAT_AUTO, the GDAS to-scientific form (plain when the exponent is <= 0
+//! and the adjusted exponent is >= -6, scientific otherwise); FORMAT_EXPONENTIAL;
+//! FORMAT_ENGINEERING; and FORMAT_COEFFICIENT_QEXP, the raw coefficient and qExp.
+//!
+//! In Zig: renders into a 64-byte scratch buffer, then copies to the caller's
+//! NUL-terminated output.
 
 const std = @import("std");
 const d = @import("d128.zig");

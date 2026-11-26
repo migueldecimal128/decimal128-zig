@@ -1,7 +1,11 @@
-//! U320 multiplies for the D48 domain (D48ZigWorkOrder.md Z-2, Z-3; Swift
-//! U320Mul.swift). Native: LLVM expands each product into 64x64 limb multiplies
-//! and drops the ones whose zero-extended limbs are known zero. The overflow
-//! check is `verify` (the products are contracted to fit).
+//! U320 multiplies for the D48 domain. In every port but Zig, each product is written
+//! out as 64x64 -> 128 limb products in comba (column) order into an accumulator wide
+//! enough that a column sum never loses a carry -- the shape of mul512_256x256
+//! (DivPow10RecipMul256).
+//!
+//! In Zig: native products; LLVM expands each into 64x64 limb multiplies and drops the
+//! ones whose zero-extended limbs are known zero. The overflow check is verify (the
+//! products are contracted to fit).
 
 const std = @import("std");
 const verify = @import("../verify.zig").verify;

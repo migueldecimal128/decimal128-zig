@@ -1,8 +1,10 @@
-//! The U256 magnitude type (PrimitiveLayer.md §4.2, D-Z2). Zig's unique
-//! advantage: a native `u256`, confined behind a newtype exposing the signed
-//! `dw0()`..`dw3()` dword surface (ascending, D23) for cross-port grep parity.
-//! Cheap ops (shift/add/sub/widening-mul) go native (D-Z9); only the divide
-//! kernels are hand-tuned. `dw0` is least significant.
+//! U256 -- a pure 256-bit arithmetic magnitude (PrimitiveLayer.md Section 4.2): four
+//! signed i64 dwords, dw0 least significant (D23/D28). The field list (names, types,
+//! order) is the uniform cross-platform surface.
+//!
+//! In Zig: a native u256 (D-Z2), confined behind a newtype that exposes the signed
+//! dw0()..dw3() dword surface. Cheap ops (shift/add/sub/widening-mul) go native (D-Z9);
+//! only the divide kernels are hand-tuned.
 
 const std = @import("std");
 const verify = @import("../verify.zig").verify;

@@ -1,9 +1,9 @@
-//! IEEE 754 decimal128 subtraction. d128_subtract_rnd_ctxnull is the general
-//! body; the _tte / _rnd / _ctx forms are thin specializations. The aligned
-//! magnitude-add subcase delegates to addFnzFnz_rnd_ctxnull in d128_arith_add.zig
-//! (subtract(x,y) = add(x, negate(y))); the unaligned magnitude-subtract kernel
-//! subMagUnalignedFnzFnz_rnd_ctxnull lives here and is module-visible so add's
-//! unlike-sign path can reach it.
+//! IEEE 754 subtract. Subtraction is add-with-negated-y after its own aligned fast
+//! path: `d128_subtract_rnd_ctxnull` is the general body under the `_tte`, `_rnd` and
+//! `_ctx` forms. The aligned magnitude-add subcase delegates to add's
+//! `addFnzFnz_rnd_ctxnull`; the unaligned magnitude-subtract kernel
+//! `subMagUnalignedFnzFnz_rnd_ctxnull` lives here, and add's unlike-sign path reaches it
+//! too.
 
 const d = @import("d128.zig");
 const D128 = d.D128;

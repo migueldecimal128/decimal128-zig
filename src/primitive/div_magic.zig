@@ -1,6 +1,8 @@
-//! Divide by 10 via a fixed-reciprocal multiply (D19): the barrettStep pattern
-//! with a hardcoded constant. Returns the quotient and the residue categorizing
-//! the single discarded digit. Native u128 (D-Z2).
+//! The magic divide-by-10 (D19): a fixed-reciprocal high-word multiply (the barrettStep
+//! pattern with a hardcoded constant), returning the quotient and the residue of the
+//! single discarded digit.
+//!
+//! In Zig: native u128 (D-Z2).
 
 const std = @import("std");
 const Quot128Residue = @import("quot128_residue.zig").Quot128Residue;

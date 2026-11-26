@@ -1,7 +1,11 @@
-//! Fast unsigned-integer → ASCII rendering via magic reciprocals (divide by
-//! powers of 10 with multiply+shift). The C relies on `-fwrapv`; Zig has no such
-//! global, so the reductions use explicit wrapping ops (`*%`/`-%`/`+%`) and the
-//! `<<32` limb assembly goes through the u64 bit pattern.
+//! Integer-to-ASCII rendering for the print routines: 64- and 128-bit magnitudes via
+//! reciprocal-multiply digit extraction, 8 digits at a time, then the tail. Print-only,
+//! despite the name. The magic constants divide by powers of 10; dwords are signed
+//! i64, and sign-bit-set constants are written from the unsigned value they
+//! represent.
+//!
+//! In Zig: there is no global -fwrapv as in C, so the reductions use explicit wrapping
+//! ops (*% / -% / +%), and the << 32 limb assembly goes through the u64 bit pattern.
 
 const std = @import("std");
 const ac = @import("d128_constants.zig");

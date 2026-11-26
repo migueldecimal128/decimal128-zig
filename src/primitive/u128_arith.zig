@@ -1,11 +1,11 @@
-//! The U128 core vocabulary (PrimitiveLayer.md §5, D5): the uniformly named
-//! operations through which core code expresses all 128-bit arithmetic.
+//! The U128 core vocabulary (PrimitiveLayer.md Section 5, D5): the uniformly named
+//! operations through which core code expresses all 128-bit arithmetic. The limb forms
+//! (xDw0, xDw1, ... -- operand-major, ascending per D23) are the uniform-API
+//! implementations. Arithmetic is wrapping (bit-bucket semantics), matching the native
+//! &+ / &- / &* expressions these calls replace in core.
 //!
-//! The limb forms (`xDw0`, `xDw1`, … — operand-major, ascending per D23) are the
-//! uniform-API surface; the bodies reconstruct the native `u128` (free in
-//! registers, D-Z2) and operate on it. Arithmetic is wrapping (bit-bucket
-//! semantics), matching the native `&+`/`&-`/`&*` these calls replace — in Zig
-//! the `+%`/`-%`/`*%` family.
+//! In Zig: the bodies reconstruct the native u128 (free in registers, D-Z2) and use the
+//! +% / -% / *% family.
 
 const std = @import("std");
 const U128 = @import("u128.zig").U128;

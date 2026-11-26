@@ -1,6 +1,8 @@
-//! IEEE 754 decimal128 square root (correctly rounded). Scales into a 76-digit
-//! integer radicand, takes the exact floor root, rounds from the exact remainder,
-//! then (for exact results only) reduces toward the GDAS ideal exponent floor(Q/2).
+//! IEEE 754-2019 Section 5.4.1 squareRoot. The dispatch handles the special classes;
+//! the finite non-zero magnitude is computed by sqrtMagnitudeFnz_ctxnull as an exact
+//! integer square root in the unsigned-integer domain, which yields a correctly-rounded
+//! result for every input. An exact (perfect-square) result is then reduced toward the
+//! GDAS ideal exponent floor(Q/2).
 
 const std = @import("std");
 const d = @import("d128.zig");

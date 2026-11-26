@@ -1,5 +1,5 @@
-//! The IEEE 754 sign-manipulation operations that never signal: negate, abs,
-//! copy, copySign. They operate purely on the dfd sign bit (dw1 bit 49).
+//! IEEE 754-2019 Section 5.5.1 non-computational sign operations: negate, abs, copy and
+//! copySign. Pure bit manipulation of the sign bit; no rounding, no flags.
 
 const std = @import("std");
 const d128 = @import("d128.zig");

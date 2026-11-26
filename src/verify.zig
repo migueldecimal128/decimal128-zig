@@ -1,16 +1,18 @@
-//! Internal assertion contracts — CrossPlatformArchitecture.md §9.
+//! The three internal assertion contracts (CrossPlatformArchitecture.md Section 9),
+//! identical in behavior across every port and spelled in each language's idiom:
+//!   - verify -- compile-gated state assertion (Section 9.1): checked only in a verify
+//!     build, compiled to nothing otherwise.
+//!   - demand -- production runtime guard (Section 9.2): always evaluated; routes
+//!     through impossible on failure.
+//!   - impossible -- unconditional abort for unreachable code (Section 9.3); it does
+//!     not return.
+//! The empty string "" is the legal way to omit a message (the regime prohibits
+//! defaulting it).
 //!
-//! Three contracts, identical in behavior across every port, spelled in Zig's
-//! idiom (D-Z6):
-//!
-//!   - `verify(cond, msg)` — compile-gated state assertion (§9.1). Emitted only
-//!     under `-Dverify`; when the build option is off the check compiles to
-//!     nothing. Zig's argument order is `(cond, msg)` — a deliberate divergence
-//!     from Swift's message-first closure form (Zig has no trailing closure).
-//!   - `demand(cond, msg)` — production runtime guard (§9.2): always evaluated,
-//!     routes to `impossible` on failure; survives into release builds.
-//!   - `impossible(msg)` — unconditional abort (§9.3), the Zig spelling of
-//!     Swift's `-> Never` / C `noreturn` (`@panic`).
+//! In Zig: verify(cond, msg) is emitted only under -Dverify (D-Z6). Zig's argument order
+//! is (cond, msg) -- a deliberate divergence from Swift's message-first closure form
+//! (Zig has no trailing closure). impossible(msg) is @panic, the Zig spelling of
+//! Swift's -> Never / C noreturn.
 
 const build_options = @import("build_options");
 

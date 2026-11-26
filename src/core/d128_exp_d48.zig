@@ -1,8 +1,7 @@
-//! exp / exp10 over the 48-digit D48 domain (D48ZigWorkOrder.md Phase 3; Swift
-//! D128ExpD48.swift). Line-for-line the former D38 kernels: range
-//! reduction, then exp(r) = exp(r/8)^8 via the [12/12] Padé kernel
-//! (d48_exp_constants.zig) and three squarings. exp's reduction uses ln10 at 90
-//! digits in U320.
+//! exp / exp10 over the 48-digit D48 domain: range reduction, then exp(r) = exp(r/8)^8
+//! via the [12/12] Pade kernel (D48ExpConstants) and three squarings; exp's reduction
+//! uses ln10 at 90 digits in U320. Then the rounding of the result into D128
+//! (finalizeScaled), with the tiny-argument rule behind the boundary test.
 
 const std = @import("std");
 const d = @import("d128.zig");

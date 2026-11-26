@@ -1,7 +1,11 @@
-//! The U256 mul family (PrimitiveLayer.md §4.2). Native `u256` (D-Z2/D-Z9):
-//! widening 128×128→256 is a plain native product; the wider forms use
-//! `@mulWithOverflow` and trap where the result must fit. The C carry-column
-//! synthesis collapses to native ops here.
+//! The U256 mul family (PrimitiveLayer.md Section 4.2), in the D9 full segment grammar.
+//! The limb forms (operand-major, ascending per D23) are the uniform-API
+//! implementations; ops trap where the result must fit. mul_256_128x64 has no core
+//! consumer (the D21 test), so it is Primitive-interior only (PrimitiveLayer.md Section
+//! 3.4), consumed by mulPow10_256_256.
+//!
+//! In Zig: native u256 (D-Z2/D-Z9): the widening 128x128->256 is a plain native product;
+//! the wider forms use @mulWithOverflow and trap where the result must fit.
 
 const U256 = @import("u256.zig").U256;
 const impossible = @import("../verify.zig").impossible;

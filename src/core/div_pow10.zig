@@ -1,8 +1,8 @@
-//! Core dispatch over the divPow10 strategies, selected by pow10 and dividend
-//! digit length. Returns the 128-bit (or 256-bit) quotient and the residue of
-//! the digits shifted out to the right. A single reciprocal-multiply kernel
-//! covers pow10 2..38 (128-bit) / 1..77 (256-bit) uniformly (D45/D47); pow10 == 1
-//! keeps the divide-by-10 magic; the 256→256 q256res chunk loop uses Barrett.
+//! The Core divPow10 dispatch: divide a 128- or 256-bit coefficient by 10^pow10,
+//! returning the quotient and a classified residue. pow10 == 1 uses the divide-by-10
+//! magic; otherwise a single reciprocal-multiply kernel serves the q128res reductions of
+//! 128-, 192- and 256-bit dividends (D45/D47/D52). The Barrett q256res chunk loop runs
+//! only when the quotient is wider than 128 bits (more than 34 digits).
 
 const std = @import("std");
 const U128 = @import("../primitive/u128.zig").U128;

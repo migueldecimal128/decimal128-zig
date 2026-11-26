@@ -1,13 +1,14 @@
-//! Single reciprocal-multiply kernel for x / 10^pow10 (256-bit dividend,
-//! coefficient > 128 bits), pow10 1..77, returning the 128-bit quotient +
-//! classified residue (PrimitiveLayer.md D47) — D45's 128-bit recipmul one tier
-//! up. Backs the Core div_256_pow10_q128res dispatch for the hi != 0 case.
+//! 256-bit-dividend recipmul divPow10 kernel (PrimitiveLayer.md D47), pow10 1..77,
+//! returning the 128-bit quotient and a classified residue: divPow10_q128res_128_recipmul
+//! (D45) one tier up. Strip k-1 low bits (the 2^(k-1) factor of 10^k), multiply the U256
+//! dividend by the 5^k reciprocal M (<= 256 bits) into a 512-bit product, shift right by
+//! S = s256 + 256, classify the residue. M = ceil(2^S / 5^k); stripping one bit short of
+//! 2^k keeps the half-ulp bit as the product LSB. Backs the Core div_256_pow10_q128res
+//! dispatch for coefficients wider than 128 bits; the tables are in
+//! DivPow10RecipMul256Tables.
 //!
-//! Native u256/u512 (D-Z2/D-Z9): strip k−1 low bits of the dividend (the 2^(k−1)
-//! factor of 10^k), multiply by the 5^k reciprocal M into a native 512-bit
-//! product, shift right by S = s256 + 256, classify the residue. Stripping one
-//! bit short of 2^k keeps the half-ulp bit as the product LSB. The C comba
-//! mul512_256x256 collapses to a native widening multiply here.
+//! In Zig: native u256/u512 (D-Z2/D-Z9): the C comba mul512_256x256 collapses to a
+//! native widening multiply.
 
 const Quot128Residue = @import("quot128_residue.zig").Quot128Residue;
 const residue = @import("residue.zig");

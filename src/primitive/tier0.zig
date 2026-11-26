@@ -1,10 +1,10 @@
-//! Tier 0 (PrimitiveLayer.md §3.2): the irreducible scalar operations.
+//! Tier 0 (PrimitiveLayer.md Section 3.2): the irreducible scalar operations. Dword
+//! operands cross the uniform API as signed i64 (the JVM's 64-bit contract); the u op
+//! prefix marks the unsigned semantics the bodies apply via bit-pattern
+//! reinterpretation (D11).
 //!
-//! Dword operands cross the uniform API as signed `i64` (D29 — the JVM `long`
-//! contract); the `u` op prefix marks the unsigned semantics the bodies apply
-//! by reinterpreting the bit pattern (D11). In Zig `@bitCast`/`@intCast`
-//! between `i64` and `u64` is the zero-cost reinterpretation; widening to `u128`
-//! always goes *through* `u64` so the sign bit is never extended.
+//! In Zig: @bitCast between i64 and u64 is the zero-cost reinterpretation; widening to
+//! u128 always goes through u64, so the sign bit is never extended.
 
 const verify = @import("../verify.zig").verify;
 

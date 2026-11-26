@@ -1,7 +1,8 @@
-//! D48 fused multiply-add (round-half-even): x·y + c in one rounding step.
-//! Mirrors d38_fma.zig (Swift D48Fma.swift). The product is an exact U320 (<= 96 digits);
-//! d48_addWide aligns it against c and rounds once. Sizing (work order §2): the
-//! like-sign sum stays < 10^96, the unlike-sign shift fills u320 to 96 digits.
+//! D48 fused multiply-add (round-half-even): x * y + c in one rounding step. The
+//! product is an exact U320 (<= 96 digits); d48_addWide aligns it against c and rounds
+//! once. Sizing (D48ZigPrototypeWorkOrder.md Section 2): the like-sign sum stays
+//! < 10^96, the unlike-sign shift fills U320 to 96 digits. There is no exact-alignment
+//! shortcut: it measured no gain.
 
 const std = @import("std");
 const d48mod = @import("d48.zig");

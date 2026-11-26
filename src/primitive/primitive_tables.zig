@@ -1,14 +1,16 @@
-//! Shared read-only power-of-ten table (PrimitiveLayer.md §4.5, D16). 10^0..10^77
-//! is held in one `[128]u128` store laid out in two regions:
-//!   • 10^0 .. 10^38  → one u128 each, at index p                  (0..38)
-//!   • 10^39 .. 10^77 → a (lo128, hi128) pair per U256 value,      (39..116)
-//!                      at index POW10_QUAD_BASE + ((p - 39) << 1)
-//! 117 entries round up to 128 so a single `& 0x7F` (POW10_BCE) on any index
-//! proves it in-bounds. Native `u128` is 16-byte aligned, so a whole element
-//! loads as a single 128-bit access. The 5^0..5^13 row lives in a small separate
-//! `i64` store (POW5_64). Core reads only the dword surface (pow10_128_dw0/_dw1,
-//! pow10_256_dw0..3, pow5_64); Primitive composes whole values from those.
-//! SWIFT-PARITY: matches the Swift port's native-u128 storage.
+//! Shared read-only power-of-ten tables (PrimitiveLayer.md Section 4.5, D16):
+//! 10^0..10^38 as 128-bit entries, 10^39..10^77 as 256-bit entries, the 320-bit powers
+//! the D48 domain reads, and 5^0..5^13. Core reads only the dword surface
+//! (pow10_128_dw0/_dw1, pow10_256_dw0..3, pow10_320_dw0..4, pow5_64); Primitive composes
+//! whole values from those accessors. Every index is masked (POW10_BCE and its
+//! siblings), so each read is provably in bounds. The values are the same in every
+//! port; the storage layout is platform-local.
+//!
+//! In Zig: one [128]u128 store, native u128 as in Swift: 10^0..10^38 at index p,
+//! 10^39..10^77 a (lo128, hi128) pair at POW10_QUAD_BASE + ((p - 39) << 1); 117 entries
+//! round up to 128, so & 0x7F (POW10_BCE) proves any index in bounds. A native u128 is
+//! 16-byte aligned, so a whole element loads as a single 128-bit access.
+//! 5^0..5^13 is a small separate i64 store (POW5_64).
 
 const std = @import("std");
 const U128 = @import("u128.zig").U128;

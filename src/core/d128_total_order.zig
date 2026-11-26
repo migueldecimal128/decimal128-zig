@@ -1,6 +1,9 @@
-//! IEEE 754 totalOrder / totalOrderMag: a reflexive total order over all bit
-//! patterns (ranks NaNs by kind+payload, orders signed zeros, distinguishes
-//! cohorts). Returns −1/0/1.
+//! IEEE 754 Section 5.10 totalOrder, and totalOrderMag on |x| and |y|. Ordering (least
+//! to greatest):
+//!   -qNaN < -sNaN < -Inf < -finite < -0 < +0 < +finite < +Inf < +sNaN < +qNaN
+//! Within a finite cohort: for positives, smaller exponent comes first (1.0 < 1.00);
+//! for negatives, larger exponent comes first (-1.00 < -1.0). NaNs are ordered by
+//! payload (sign-adjusted).
 
 const std = @import("std");
 const d = @import("d128.zig");

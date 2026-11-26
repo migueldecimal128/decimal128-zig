@@ -1,11 +1,15 @@
-//! 256÷64 → 256-bit quotient, 64-bit remainder (PrimitiveLayer.md §4.2).
+//! The simple-division unit (PrimitiveLayer.md D3, Section 4.4): the full 256/64
+//! quotient and 64-bit remainder, divisor nonzero. It calls only downward, so the whole
+//! ladder ships behind the single uniform entry point divRem_q256r64_256x64; the
+//! dispatcher specializes by divisor width (power-of-two, 16-bit, 32-bit, 33-64-bit),
+//! and everything below it is platform-local decomposition (PrimitiveLayer.md Section
+//! 3.4). In every port but Zig, the 33-64-bit case uses Moller-Granlund Algorithm 4
+//! (DIV2BY1): one single-word reciprocal build, then four reciprocal-multiply steps
+//! with <= 2 corrections each -- no per-limb hardware divide.
 //!
-//! Zig has a native `u128`, so every per-limb `(r : x_i) / y` step is a single
-//! native 128÷64 divide — correct for all divisor widths (each running remainder
-//! r < y, so the joined 128-bit dividend's quotient fits 64 bits). The
-//! Möller–Granlund reciprocal fast-path (C's 33–64-bit arm, replacing four
-//! serial divides with reciprocal-multiplies) is a wave-5 perf refinement layered
-//! on ReciprocalDivMG; it does not change results.
+//! In Zig: native u128, so every per-limb (r : x_i) / y step is a single native 128/64
+//! divide, correct for all divisor widths (each running remainder r < y, so the joined
+//! 128-bit dividend's quotient fits 64 bits).
 
 const std = @import("std");
 const Quot256Rem64 = @import("quot256_rem64.zig").Quot256Rem64;
