@@ -139,6 +139,7 @@ test {
     // Core wave D — Context, Finalize (the rounding heart)
     _ = @import("core/context.zig");
     _ = @import("core/finalize.zig");
+    _ = @import("core/finalize_tte.zig");
     // Core wave E — U256Div/U256Sqrt
     _ = @import("primitive/u256_div.zig");
     _ = @import("core/u256_sqrt.zig");

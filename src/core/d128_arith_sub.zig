@@ -32,8 +32,23 @@ inline fn imin(a: i64, b: i64) i64 {
 
 // MARK: - Subtract
 
+/// The ties-to-even subtract without a context: d128_add_tte with y's sign flipped
+/// (x - y = x + (-y)). One exponent, opposite signs, coefficients of one word: the sum of
+/// the magnitudes and its carry into x's high word, inline in the caller. Everything
+/// else goes to d128_subtract_slow_tte (GoUbdKernelGapWorkOrder.md L4, L5).
 pub inline fn d128_subtract_tte(x: D128, y: D128) D128 {
-    return d128_subtract_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
+    if (((x.ubdHi64 ^ y.ubdHi64 ^ (@as(i64, 1) << 49)) | (x.ubdHi64 << 15)) == 0) {
+        const lo = @as(u64, @bitCast(x.ubdLo64)) +% @as(u64, @bitCast(y.ubdLo64));
+        const c: i64 = @intFromBool(lo < @as(u64, @bitCast(x.ubdLo64)));
+        return D128.new(@bitCast(lo), x.ubdHi64 + c);
+    }
+    return d128_subtract_slow_tte(x, y);
+}
+
+/// The ties-to-even subtract past its first path, in one frame: add's shared body
+/// addSub_slow_tte with y's sign flipped.
+pub noinline fn d128_subtract_slow_tte(x: D128, y: D128) D128 {
+    return add.addSub_slow_tte(x, y, true);
 }
 pub inline fn d128_subtract_rnd(x: D128, y: D128, rnd: Round) D128 {
     return d128_subtract_rnd_ctxnull(x, y, rnd, null);

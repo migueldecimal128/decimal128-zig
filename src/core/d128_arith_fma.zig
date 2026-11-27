@@ -24,6 +24,10 @@ const ushr_64_64 = @import("../primitive/tier0.zig").ushr_64_64;
 const U128 = @import("../primitive/u128.zig").U128;
 const U256 = @import("../primitive/u256.zig").U256;
 const verify = @import("../verify.zig").verify;
+const tte = @import("finalize_tte.zig");
+const mul64 = tte.mul64;
+const add64 = tte.add64;
+const sub64 = tte.sub64;
 
 inline fn imin(a: i64, b: i64) i64 {
     return if (a < b) a else b;
@@ -49,8 +53,234 @@ pub fn d128_fma_rnd_ctxnull(x: D128, y: D128, av: D128, rounding: Round, ctxnull
     return fmaSlow_rnd_ctxnull(x, y, av, prod, rounding, ctxnull);
 }
 
+/// d128_fma_tte is the ties-to-even x * y + a without a context, in one frame for
+/// finite nonzero operands (GoUbdKernelGapWorkOrder.md, FMA). The product p is formed
+/// exactly (up to 68 digits); m is the operand with the larger exponent and n the
+/// other, G apart.
+///
+///   - Exact alignment (digits(m) + G <= 76): m * 10^G +- n is exact in four words at
+///     n's exponent, and is rounded once to 34 digits: half of 10^j is added and one
+///     reciprocal division by 10^j (divRemPow10_256) gives the quotient; a zero
+///     remainder is a tie (made even). An exact cancellation is +0.
+///   - The addend far above the product (m = a, past exact alignment): a is scaled to
+///     34 digits and p / 10^d, rounded half up the same way, is added or subtracted, as
+///     in d128_add_tte's rounding path; a sum of 35 digits is rounded once more from
+///     the truncated sum and whether anything below is nonzero.
+///
+/// A product of at most 112 bits is packed and added by d128_add_tte. Everything else
+/// (specials, zeros, a product far above the addend, results that leave the format or
+/// lose a digit) goes to d128_fma_rnd_ctxnull, which gives the same value there.
 pub fn d128_fma_tte(x: D128, y: D128, a: D128) D128 {
-    return d128_fma_rnd_ctxnull(x, y, a, Round.ROUND_TIES_TO_EVEN, null);
+    const xl: u64 = @bitCast(x.ubdLo64);
+    const xh: u64 = @bitCast(d.d128_hi49(x));
+    const yl: u64 = @bitCast(y.ubdLo64);
+    const yh: u64 = @bitCast(d.d128_hi49(y));
+    const al: u64 = @bitCast(a.ubdLo64);
+    const ah: u64 = @bitCast(d.d128_hi49(a));
+    if (!d.bothFinite(x, y) or !d.d128_isFIN(a) or ((xl | xh) == 0) or ((yl | yh) == 0) or ((al | ah) == 0)) {
+        return d128_fma_rnd_ctxnull(x, y, a, Round.ROUND_TIES_TO_EVEN, null);
+    }
+    // The product, four words.
+    const m00 = mul64(xl, yl);
+    const m01 = mul64(xl, yh);
+    const m10 = mul64(xh, yl);
+    const m11 = mul64(xh, yh);
+    const s1a = add64(m00.hi, m01.lo, 0);
+    const s1b = add64(s1a.v, m10.lo, 0);
+    const s2a = add64(m01.hi, m10.hi, s1a.c);
+    const s2b = add64(s2a.v, m11.lo, s1b.c);
+    const p0 = m00.lo;
+    const p1 = s1b.v;
+    const p2 = s2b.v;
+    const p3 = m11.hi +% s2a.c +% s2b.c;
+    const ep = d.d128_qExp(x) + d.d128_qExp(y);
+    const ea = d.d128_qExp(a);
+    const pSign = (x.ubdHi64 ^ y.ubdHi64) & (1 << 49);
+    const aSign = a.ubdHi64 & (1 << 49);
+    if (((p3 | p2) == 0) and ((p1 >> 48) == 0) and (ep >= -6176) and (ep <= 6111)) {
+        return add.d128_add_tte(D128.new(@bitCast(p0), (ep << 50) | pSign | @as(i64, @bitCast(p1))), a);
+    }
+    const dp = tte.digitLen_u256(p0, p1, p2, p3);
+    const da = tte.digitLen_u128(al, ah);
+
+    // The exact sum, or a scaled to 34 digits.
+    var s0: u64 = undefined;
+    var s1: u64 = undefined;
+    var s2: u64 = 0;
+    var s3: u64 = 0;
+    var exp: i64 = undefined;
+    var sign: i64 = undefined;
+    if (((ep >= ea) and (dp + ep - ea <= 76)) or ((ea > ep) and (da + ea - ep <= 76))) {
+        // Exact alignment: m * 10^G at n's exponent, then +- n.
+        const pFirst = ep >= ea;
+        var mw = if (pFirst) [4]u64{ p0, p1, p2, p3 } else [4]u64{ al, ah, 0, 0 };
+        const nw = if (pFirst) [4]u64{ al, ah, 0, 0 } else [4]u64{ p0, p1, p2, p3 };
+        const mSign = if (pFirst) pSign else aSign;
+        const g = if (pFirst) ep - ea else ea - ep;
+        exp = if (pFirst) ea else ep;
+        const nSign = (pSign ^ aSign) ^ mSign;
+        if (g > 0) {
+            const sc = mul_pow10.mulPow10_256_256(@bitCast(mw[0]), @bitCast(mw[1]), @bitCast(mw[2]), @bitCast(mw[3]), g);
+            mw = .{ @bitCast(sc.dw0()), @bitCast(sc.dw1()), @bitCast(sc.dw2()), @bitCast(sc.dw3()) };
+        }
+        sign = mSign;
+        if (pSign == aSign) {
+            const c0 = add64(mw[0], nw[0], 0);
+            const c1 = add64(mw[1], nw[1], c0.c);
+            const c2 = add64(mw[2], nw[2], c1.c);
+            s0 = c0.v;
+            s1 = c1.v;
+            s2 = c2.v;
+            s3 = mw[3] +% nw[3] +% c2.c;
+        } else {
+            const c0 = sub64(mw[0], nw[0], 0);
+            const c1 = sub64(mw[1], nw[1], c0.c);
+            const c2 = sub64(mw[2], nw[2], c1.c);
+            const c3 = sub64(mw[3], nw[3], c2.c);
+            s0 = c0.v;
+            s1 = c1.v;
+            s2 = c2.v;
+            s3 = c3.v;
+            if (c3.c != 0) {
+                // n was the larger: negate, take its sign.
+                const g0 = sub64(0, s0, 0);
+                const g1 = sub64(0, s1, g0.c);
+                const g2 = sub64(0, s2, g1.c);
+                const g3 = sub64(0, s3, g2.c);
+                s0 = g0.v;
+                s1 = g1.v;
+                s2 = g2.v;
+                s3 = g3.v;
+                sign = nSign;
+            }
+            if (((s0 | s1 | s2 | s3) == 0) and (exp >= -6176) and (exp <= 6111)) {
+                return D128.new(0, exp << 50); // an exact cancellation: +0
+            }
+        }
+        // Rounded once to 34 digits.
+        const j = tte.digitLen_u256(s0, s1, s2, s3) - 34;
+        if (j > 0) {
+            if (exp + j < -6176) {
+                // The subnormal range removes more digits than the precision does.
+                return d128_fma_rnd_ctxnull(x, y, a, Round.ROUND_TIES_TO_EVEN, null);
+            }
+            const hw = tte.pow10_4(j);
+            const h0 = (hw[0] >> 1) | (hw[1] << 63);
+            const h1 = (hw[1] >> 1) | (hw[2] << 63);
+            const h2 = (hw[2] >> 1) | (hw[3] << 63);
+            const h3 = hw[3] >> 1;
+            const c0 = add64(s0, h0, 0);
+            const c1 = add64(s1, h1, c0.c);
+            const c2 = add64(s2, h2, c1.c);
+            const qr = tte.divRemPow10_256(c0.v, c1.v, c2.v, s3 +% h3 +% c2.c, j);
+            s0 = qr.q0;
+            s1 = qr.q1;
+            s2 = 0; // the quotient is below 10^34 + 1
+            s3 = 0;
+            if ((qr.r0 | qr.r1 | qr.r2 | qr.r3) == 0) {
+                s0 &= ~@as(u64, 1); // a tie: the even neighbour
+            }
+            exp += j;
+            if ((s1 == tte.p10hi(34)) and (s0 == tte.p10lo(34))) {
+                s0 = tte.p10lo(33);
+                s1 = tte.p10hi(33);
+                exp += 1;
+            }
+        }
+    } else if (ea > ep) {
+        // The addend far above the product: a scaled to 34 digits, p / 10^d rounded half
+        // up beside it (d > 42 here, so the quotient is small; past 76, p is below half a
+        // unit and only says the result is inexact).
+        const m = 34 - da;
+        const t0 = tte.p10lo(m);
+        const t1 = tte.p10hi(m);
+        const am = mul64(al, t0);
+        s1 = am.hi +% al *% t1 +% ah *% t0;
+        s0 = am.lo;
+        exp = ea - m;
+        const dd = exp - ep;
+        var q0: u64 = 0;
+        var q1: u64 = 0;
+        var rbZero = false;
+        var rbBelowHalf = false;
+        var rbHalf = false;
+        if (dd <= 76) {
+            const hw = tte.pow10_4(dd);
+            const h0 = (hw[0] >> 1) | (hw[1] << 63);
+            const h1 = (hw[1] >> 1) | (hw[2] << 63);
+            const h2 = (hw[2] >> 1) | (hw[3] << 63);
+            const h3 = hw[3] >> 1;
+            const c0 = add64(p0, h0, 0);
+            const c1 = add64(p1, h1, c0.c);
+            const c2 = add64(p2, h2, c1.c);
+            const qr = tte.divRemPow10_256(c0.v, c1.v, c2.v, p3 +% h3 +% c2.c, dd);
+            q0 = qr.q0;
+            q1 = qr.q1;
+            rbZero = (qr.r0 | qr.r1 | qr.r2 | qr.r3) == 0;
+            var lt = sub64(qr.r0, h0, 0).c;
+            lt = sub64(qr.r1, h1, lt).c;
+            lt = sub64(qr.r2, h2, lt).c;
+            lt = sub64(qr.r3, h3, lt).c;
+            rbBelowHalf = lt != 0;
+            rbHalf = (qr.r0 == h0) and (qr.r1 == h1) and (qr.r2 == h2) and (qr.r3 == h3);
+        }
+        sign = aSign; // a scaled is the larger magnitude
+        if (pSign == aSign) {
+            const c0 = add64(s0, q0, 0);
+            s0 = c0.v;
+            s1 = s1 +% q1 +% c0.c;
+            const bw0 = sub64(s0, tte.p10lo(34), 0);
+            const bw = sub64(s1, tte.p10hi(34), bw0.c).c;
+            if (bw == 0) {
+                // 35 digits: rounded once more, at exp + 1, from the truncated sum and
+                // whether anything below it is nonzero.
+                if ((dd <= 76) and rbBelowHalf) {
+                    const r1 = sub64(s0, 1, 0);
+                    s0 = r1.v;
+                    s1 -%= r1.c;
+                }
+                const sticky = (dd > 76) or !rbHalf;
+                const qr = tte.divRemPow10_recip128(s0, s1, 1);
+                s0 = qr.q0;
+                s1 = qr.q1;
+                const u = qr.r0;
+                if ((u > 5) or ((u == 5) and (sticky or ((s0 & 1) != 0)))) {
+                    const r2 = add64(s0, 1, 0);
+                    s0 = r2.v;
+                    s1 +%= r2.c;
+                }
+                exp += 1;
+            } else if (rbZero) {
+                s0 &= ~@as(u64, 1); // a tie: the even neighbour
+            }
+        } else {
+            const c0 = sub64(s0, q0, 0);
+            s0 = c0.v;
+            s1 = s1 -% q1 -% c0.c;
+            if (rbZero) {
+                const r1 = add64(s0, s0 & 1, 0); // halfway: the even one
+                s0 = r1.v;
+                s1 +%= r1.c;
+            }
+            const bw0 = sub64(tte.p10lo(33), s0, 0);
+            const bw = sub64(tte.p10hi(33), s1, bw0.c).c;
+            if (bw == 0) {
+                // At most 10^33: a digit was lost to the scale.
+                return d128_fma_rnd_ctxnull(x, y, a, Round.ROUND_TIES_TO_EVEN, null);
+            }
+        }
+    } else {
+        return d128_fma_rnd_ctxnull(x, y, a, Round.ROUND_TIES_TO_EVEN, null);
+    }
+    if (((s3 | s2) != 0) or (exp < -6176) or (exp > 6111)) {
+        return d128_fma_rnd_ctxnull(x, y, a, Round.ROUND_TIES_TO_EVEN, null);
+    }
+    const bw0 = sub64(s0, tte.p10lo(34), 0);
+    const bw = sub64(s1, tte.p10hi(34), bw0.c).c;
+    if (bw == 0) {
+        return d128_fma_rnd_ctxnull(x, y, a, Round.ROUND_TIES_TO_EVEN, null);
+    }
+    return D128.new(@bitCast(s0), (exp << 50) | sign | @as(i64, @bitCast(s1)));
 }
 pub fn d128_fma_rnd(x: D128, y: D128, a: D128, rnd: Round) D128 {
     return d128_fma_rnd_ctxnull(x, y, a, rnd, null);

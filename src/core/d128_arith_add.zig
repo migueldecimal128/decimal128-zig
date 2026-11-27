@@ -25,6 +25,10 @@ const ushr_64_64 = @import("../primitive/tier0.zig").ushr_64_64;
 const U128 = @import("../primitive/u128.zig").U128;
 const verify = @import("../verify.zig").verify;
 const sub = @import("d128_arith_sub.zig");
+const tte = @import("finalize_tte.zig");
+const mul64 = tte.mul64;
+const add64 = tte.add64;
+const sub64 = tte.sub64;
 
 inline fn imin(a: i64, b: i64) i64 {
     return if (a < b) a else b;
@@ -35,8 +39,312 @@ inline fn imax(a: i64, b: i64) i64 {
 
 // MARK: - Add
 
+/// The ties-to-even add without a context. One exponent and one sign, coefficients of
+/// one word: the sum and its carry into x's high word, inline in the caller as Zig's
+/// other fast entries are. Everything else goes to d128_add_slow_tte. Go writes both
+/// into one frame (GoUbdKernelGapWorkOrder.md L4, L5).
 pub inline fn d128_add_tte(x: D128, y: D128) D128 {
-    return d128_add_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
+    if (((x.ubdHi64 ^ y.ubdHi64) | (x.ubdHi64 << 15)) == 0) {
+        const r = add64(@bitCast(x.ubdLo64), @bitCast(y.ubdLo64), 0);
+        return D128.new(@bitCast(r.v), x.ubdHi64 + @as(i64, @intCast(r.c)));
+    }
+    return d128_add_slow_tte(x, y);
+}
+
+/// The ties-to-even add past its first path, in one frame: the shared body
+/// addSub_slow_tte.
+pub noinline fn d128_add_slow_tte(x: D128, y: D128) D128 {
+    return addSub_slow_tte(x, y, false);
+}
+
+const ADDSUB_TTE_SIGN: i64 = 1 << 49;
+const ADDSUB_TTE_HI49: u64 = (1 << 49) - 1;
+const ADDSUB_TTE_EXP_MASK: i64 = ~((@as(i64, 1) << 50) - 1); // the qExp field of a high word
+
+/// The ties-to-even add and subtract without a context past their inline first path
+/// (GoUbdKernelGapWorkOrder.md L4, L5): one body, inlined into d128_add_slow_tte and
+/// d128_subtract_slow_tte. Go writes the body twice (its inliner stops at cost 80); Zig
+/// shares it. isSub flips y's sign (x - y = x + (-y)) and picks the subtract slow entry;
+/// both callers pass a constant.
+///
+/// The word paths take two finite operands with one-word coefficients (their high words
+/// hold no coefficient bits, which also excludes the specials): one exponent (a sum, or
+/// a difference chosen by a select), or exponents at most 19 apart. There the operand
+/// with the larger exponent is scaled by 10^gap, one 64x64 multiply, and the other
+/// added or subtracted: no magnitude comparison and no digit count. The result is at
+/// the smaller exponent, the preferred one, so it is exact; one that needs 35 digits or
+/// more (it would round) goes on. An exact cancellation is +0, as rounding ties to even
+/// gives. Then coefficients of up to two words at one exponent: the two-word sum, or
+/// the two-word difference chosen by selects, which cannot reach 10^34. Then those
+/// whose exponents are close enough that the scaled operand still has at most 34
+/// digits: the same arithmetic in two words, also exact. Then the rounding case (L5). Everything else goes to the general slow
+/// entry, which gets y itself: a NaN y never reaches the paths here (its high word
+/// holds coefficient bits), so subtract's flip never changes which NaN is returned.
+pub inline fn addSub_slow_tte(x: D128, y: D128, comptime isSub: bool) D128 {
+    const xh = x.ubdHi64;
+    const yh = if (isSub) (y.ubdHi64 ^ ADDSUB_TTE_SIGN) else y.ubdHi64;
+    const xl: u64 = @bitCast(x.ubdLo64);
+    const yl: u64 = @bitCast(y.ubdLo64);
+    // One exponent and one sign with one-word coefficients (the sum and its carry) is
+    // taken by the inline entry (d128_add_tte, d128_subtract_tte) before this.
+    if ((@as(u64, @bitCast(xh | yh)) << 15) == 0) {
+        // Both coefficients one word (which excludes the specials).
+        if ((@as(u64, @bitCast(xh ^ yh)) >> 50) == 0) {
+            // One exponent, opposite signs: the difference that did not borrow, chosen
+            // by a select (either way about half the time). An exact zero is +0.
+            const r = sub64(xl, yl, 0);
+            var dv = r.v;
+            if (r.c != 0) {
+                dv = yl -% xl;
+            }
+            var sign = (xh ^ (@as(i64, @intCast(r.c)) << 49)) & ADDSUB_TTE_SIGN;
+            if (dv == 0) {
+                sign = 0;
+            }
+            return D128.new(@bitCast(dv), (xh & ~ADDSUB_TTE_SIGN) | sign);
+        }
+        // a has the larger exponent (the high words order by it), b the other, whose
+        // exponent is the result's. Which one it is goes with the kind of data, so it is
+        // a branch.
+        const swap = xh < yh;
+        const al = if (swap) yl else xl;
+        const ah = if (swap) yh else xh;
+        const bl = if (swap) xl else yl;
+        const bh = if (swap) xh else yh;
+        const gap = (ah >> 50) - (bh >> 50);
+        if (gap <= 19) {
+            const pm = mul64(al, tte.p10lo(gap));
+            var hi = pm.hi;
+            var lo = pm.lo;
+            var sign = ah & ADDSUB_TTE_SIGN;
+            if (((ah ^ bh) & ADDSUB_TTE_SIGN) == 0) {
+                const r = add64(lo, bl, 0);
+                lo = r.v;
+                hi +%= r.c;
+            } else {
+                // a * 10^gap - b is negative only when a * 10^gap is below 2^64: then
+                // b's magnitude, the larger, less it, by a select.
+                const r0 = sub64(lo, bl, 0);
+                const r1 = sub64(hi, 0, r0.c);
+                hi = r1.v;
+                lo = r0.v;
+                if (r1.c != 0) {
+                    lo = 0 -% r0.v;
+                    hi = 0;
+                    sign ^= ADDSUB_TTE_SIGN;
+                }
+                if ((hi | lo) == 0) {
+                    sign = 0; // an exact cancellation: +0
+                }
+            }
+            // Below 10^34: the borrow of the subtraction.
+            const bw0 = sub64(lo, tte.p10lo(34), 0);
+            const bw = sub64(hi, tte.p10hi(34), bw0.c).c;
+            if (bw != 0) {
+                return D128.new(@bitCast(lo), (bh & ADDSUB_TTE_EXP_MASK) | sign | @as(i64, @bitCast(hi)));
+            }
+        }
+    }
+    slow: {
+        if (!d.bothFinite(x, y)) {
+            break :slow;
+        }
+        // Coefficients of up to two words, exponents close enough that the one with the
+        // larger exponent, scaled to the other's, still has at most 34 digits: the sum or
+        // difference is exact at the smaller exponent, the preferred one, unless it
+        // reaches 10^34.
+        if ((@as(u64, @bitCast(xh ^ yh)) >> 49) == 0) {
+            // One exponent and one sign: the two-word sum, exact below 10^34.
+            const r = add64(xl, yl, 0);
+            const hi = (@as(u64, @bitCast(xh)) & ADDSUB_TTE_HI49) + (@as(u64, @bitCast(yh)) & ADDSUB_TTE_HI49) + r.c;
+            const bw0 = sub64(r.v, tte.p10lo(34), 0);
+            const bw = sub64(hi, tte.p10hi(34), bw0.c).c;
+            if (bw != 0) {
+                return D128.new(@bitCast(r.v), (xh & ~@as(i64, ADDSUB_TTE_HI49)) | @as(i64, @bitCast(hi)));
+            }
+        } else if ((@as(u64, @bitCast(xh ^ yh)) >> 50) == 0) {
+            // One exponent, opposite signs: the two-word difference that did not borrow,
+            // chosen by selects. Its magnitude is at most the larger operand's, below
+            // 10^34, so it is exact: no digit count and no 10^34 check. An exact zero is
+            // +0.
+            const d0 = sub64(xl, yl, 0);
+            const d1 = sub64(@as(u64, @bitCast(xh)) & ADDSUB_TTE_HI49, @as(u64, @bitCast(yh)) & ADDSUB_TTE_HI49, d0.c);
+            const m = 0 -% d1.c; // all ones when y's magnitude was the larger
+            const n0 = sub64(0, d0.v, 0);
+            const n1 = sub64(0, d1.v, n0.c);
+            const lo = (d0.v & ~m) | (n0.v & m);
+            const hi = (d1.v & ~m) | (n1.v & m);
+            var sign = (xh ^ (@as(i64, @intCast(d1.c)) << 49)) & ADDSUB_TTE_SIGN;
+            if ((hi | lo) == 0) {
+                sign = 0; // an exact cancellation: +0
+            }
+            return D128.new(@bitCast(lo), (xh & ADDSUB_TTE_EXP_MASK) | sign | @as(i64, @bitCast(hi)));
+        }
+        const swap = xh < yh;
+        const al = if (swap) yl else xl;
+        const ah = if (swap) yh else xh;
+        const bl = if (swap) xl else yl;
+        const bh = if (swap) xh else yh;
+        const a1 = @as(u64, @bitCast(ah)) & ADDSUB_TTE_HI49;
+        const b1 = @as(u64, @bitCast(bh)) & ADDSUB_TTE_HI49;
+        const gap = (ah >> 50) - (bh >> 50);
+        var da: i64 = 0; // a's digits; a gap of 0 always fits, so it is not counted then
+        if (gap != 0) {
+            da = tte.digitLen_u128(al, a1);
+        }
+        if (gap <= 34 - da) {
+            const t0 = tte.p10lo(gap);
+            const t1 = tte.p10hi(gap);
+            const pm = mul64(al, t0);
+            var hi = pm.hi +% al *% t1 +% a1 *% t0;
+            var lo = pm.lo;
+            var sign = ah & ADDSUB_TTE_SIGN;
+            if (((ah ^ bh) & ADDSUB_TTE_SIGN) == 0) {
+                const r0 = add64(lo, bl, 0);
+                const r1 = add64(hi, b1, r0.c);
+                lo = r0.v;
+                hi = r1.v;
+            } else {
+                const r0 = sub64(lo, bl, 0);
+                const r1 = sub64(hi, b1, r0.c);
+                // A borrow means b's magnitude was the larger: the negation and b's sign,
+                // by selects (the borrow goes either way on aligned data).
+                const n0 = sub64(0, r0.v, 0);
+                const n1 = sub64(0, r1.v, n0.c);
+                lo = if (r1.c != 0) n0.v else r0.v;
+                hi = if (r1.c != 0) n1.v else r1.v;
+                sign ^= @as(i64, @intCast(r1.c)) << 49;
+                if ((hi | lo) == 0) {
+                    sign = 0; // an exact cancellation: +0
+                }
+            }
+            const bw0 = sub64(lo, tte.p10lo(34), 0);
+            const bw = sub64(hi, tte.p10hi(34), bw0.c).c;
+            if (bw != 0) {
+                return D128.new(@bitCast(lo), (bh & ADDSUB_TTE_EXP_MASK) | sign | @as(i64, @bitCast(hi)));
+            }
+        } else if (da != 0) {
+            // The result rounds (GoUbdKernelGapWorkOrder.md L5). a is scaled to 34 digits,
+            // p = a * 10^m, and the result is p + or - b / 10^d at the exponent
+            // exp = bExp + d. b / 10^d is rounded half up by adding half of 10^d first: q,
+            // and the remainder rb of b + half, which is 0 exactly at a tie. Past d = 34,
+            // b is below half a unit: q = 0 and it only says the result is inexact.
+            const m = 34 - da;
+            const dd = gap - m;
+            var exp = (bh >> 50) + dd;
+            const t0 = tte.p10lo(m);
+            const t1 = tte.p10hi(m);
+            const pm = mul64(al, t0);
+            var sh = pm.hi +% al *% t1 +% a1 *% t0;
+            var sl = pm.lo;
+            var q0: u64 = 0;
+            var q1: u64 = 0;
+            var rb0: u64 = 1;
+            var rb1: u64 = 0;
+            var h0: u64 = 0;
+            var h1: u64 = 0;
+            if (dd <= 34) {
+                const d0 = tte.p10lo(dd);
+                const d1 = tte.p10hi(dd);
+                h0 = (d0 >> 1) | (d1 << 63);
+                h1 = d1 >> 1;
+                const tl = add64(bl, h0, 0);
+                const th = add64(b1, h1, tl.c);
+                // (th:tl) / 10^d by the reciprocal (finalize_tte.zig).
+                const qr = tte.divRemPow10_recip128(tl.v, th.v, dd);
+                q0 = qr.q0;
+                q1 = qr.q1;
+                rb0 = qr.r0;
+                rb1 = qr.r1;
+            }
+            const tie = (rb0 | rb1) == 0;
+            const sign = ah & ADDSUB_TTE_SIGN; // p is the larger magnitude
+            if (((ah ^ bh) & ADDSUB_TTE_SIGN) == 0) {
+                const r = add64(sl, q0, 0);
+                sl = r.v;
+                sh = sh +% q1 +% r.c;
+                const bw0 = sub64(sl, tte.p10lo(34), 0);
+                const bw = sub64(sh, tte.p10hi(34), bw0.c).c;
+                if (bw == 0) {
+                    // 35 digits: round once more, at exp + 1, from the truncated sum (less
+                    // the unit q's rounding added) and whether anything below it is
+                    // nonzero.
+                    const lt0 = sub64(rb0, h0, 0);
+                    const lt = sub64(rb1, h1, lt0.c).c;
+                    if ((dd <= 34) and (lt != 0)) {
+                        const r1 = sub64(sl, 1, 0);
+                        sl = r1.v;
+                        sh -%= r1.c;
+                    }
+                    const sticky = (dd > 34) or (rb0 != h0) or (rb1 != h1);
+                    const qr = tte.divRemPow10_recip128(sl, sh, 1);
+                    sl = qr.q0;
+                    sh = qr.q1;
+                    const u = qr.r0;
+                    if ((u > 5) or ((u == 5) and (sticky or ((sl & 1) != 0)))) {
+                        const r2 = add64(sl, 1, 0);
+                        sl = r2.v;
+                        sh +%= r2.c;
+                    }
+                    exp += 1;
+                } else if (tie) {
+                    sl &= ~@as(u64, 1); // a tie: the even neighbour
+                }
+            } else {
+                const r = sub64(sl, q0, 0);
+                sl = r.v;
+                sh = sh -% q1 -% r.c;
+                if (tie) {
+                    // p - b / 10^d lies halfway between s and s + 1: the even one.
+                    const r1 = add64(sl, sl & 1, 0);
+                    sl = r1.v;
+                    sh +%= r1.c;
+                }
+                const bw0 = sub64(tte.p10lo(33), sl, 0);
+                const bw = sub64(tte.p10hi(33), sh, bw0.c).c;
+                if (bw == 0) {
+                    // At most 10^33: a digit was lost to the scale. For d up to 4 the exact
+                    // difference at bExp still fits two words; it is rounded to 34 digits
+                    // from there.
+                    if (dd > 4) {
+                        break :slow;
+                    }
+                    const g0 = tte.p10lo(gap);
+                    const g1 = tte.p10hi(gap);
+                    const gm = mul64(al, g0);
+                    const gh = gm.hi +% al *% g1 +% a1 *% g0;
+                    const e0 = sub64(gm.lo, bl, 0);
+                    const e1 = sub64(gh, b1, e0.c);
+                    sl = e0.v;
+                    sh = e1.v;
+                    exp = bh >> 50;
+                    const j = tte.digitLen_u128(sl, sh) - 34;
+                    if (j > 0) {
+                        const j0 = tte.p10lo(j);
+                        const j1 = tte.p10hi(j);
+                        const f0 = add64(sl, (j0 >> 1) | (j1 << 63), 0);
+                        const fh = sh +% (j1 >> 1) +% f0.c;
+                        const qr = tte.divRemPow10_recip128(f0.v, fh, j);
+                        sl = qr.q0;
+                        sh = qr.q1;
+                        if ((qr.r0 | qr.r1) == 0) {
+                            sl &= ~@as(u64, 1); // a tie: the even neighbour
+                        }
+                        exp += j;
+                    }
+                }
+            }
+            const bw0 = sub64(sl, tte.p10lo(34), 0);
+            const bw = sub64(sh, tte.p10hi(34), bw0.c).c;
+            if ((bw != 0) and (exp <= 6111)) {
+                return D128.new(@bitCast(sl), (exp << 50) | sign | @as(i64, @bitCast(sh)));
+            }
+        }
+    }
+    if (isSub) {
+        return sub.d128_subtract_slow_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
+    }
+    return d128_add_slow_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
 }
 pub inline fn d128_add_rnd(x: D128, y: D128, rnd: Round) D128 {
     return d128_add_rnd_ctxnull(x, y, rnd, null);
