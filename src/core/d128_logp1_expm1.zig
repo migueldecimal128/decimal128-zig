@@ -48,6 +48,8 @@ const powm = @import("d128_pow.zig");
 const pownm = @import("d128_pown.zig");
 const cmpm = @import("d128_arith_compare.zig");
 const verify = @import("../verify.zig").verify;
+const Flags = @import("flags.zig").Flags;
+const round05Up = @import("round05_up.zig");
 const D48_EXP10M1_MINUS_ONE = d48mod.d48_fromInt32(50);
 const D128_LOGP1_ONE = d.d128_fromInt64(1);
 const D48_EXP10M1_OVERFLOW = d48mod.d48_fromInt32(6200);
@@ -87,6 +89,13 @@ pub fn d128_lnp1_ctx(x: D128, ctx: *Context) D128 {
 /// decimal128 loses digits. Correctly rounded, except within the documented
 /// 1-ulp gap (CrossPlatformArchitecture.md, "Transcendental accuracy").
 pub fn d128_lnp1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    if (rounding.code == Round.ROUND_05_UP.code) {
+        // Cold route: toward zero, then fix the last digit (round05_up.zig).
+        var local = Flags.new();
+        var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
+        const t = d128_lnp1_rnd_ctxnull(x, Round.ROUND_TOWARD_ZERO, &tz);
+        return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     return logP1Dispatch(x, LOGP1_BASE_E, rounding, ctxnull);
 }
 
@@ -100,6 +109,13 @@ pub fn d128_log2p1_ctx(x: D128, ctx: *Context) D128 {
     return d128_log2p1_rnd_ctxnull(x, ctx.round, ctx);
 }
 pub fn d128_log2p1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    if (rounding.code == Round.ROUND_05_UP.code) {
+        // Cold route: toward zero, then fix the last digit (round05_up.zig).
+        var local = Flags.new();
+        var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
+        const t = d128_log2p1_rnd_ctxnull(x, Round.ROUND_TOWARD_ZERO, &tz);
+        return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     return logP1Dispatch(x, LOGP1_BASE_2, rounding, ctxnull);
 }
 
@@ -113,6 +129,13 @@ pub fn d128_log10p1_ctx(x: D128, ctx: *Context) D128 {
     return d128_log10p1_rnd_ctxnull(x, ctx.round, ctx);
 }
 pub fn d128_log10p1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    if (rounding.code == Round.ROUND_05_UP.code) {
+        // Cold route: toward zero, then fix the last digit (round05_up.zig).
+        var local = Flags.new();
+        var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
+        const t = d128_log10p1_rnd_ctxnull(x, Round.ROUND_TOWARD_ZERO, &tz);
+        return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     return logP1Dispatch(x, LOGP1_BASE_10, rounding, ctxnull);
 }
 
@@ -128,6 +151,13 @@ pub fn d128_expm1_ctx(x: D128, ctx: *Context) D128 {
     return d128_expm1_rnd_ctxnull(x, ctx.round, ctx);
 }
 pub fn d128_expm1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    if (rounding.code == Round.ROUND_05_UP.code) {
+        // Cold route: toward zero, then fix the last digit (round05_up.zig).
+        var local = Flags.new();
+        var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
+        const t = d128_expm1_rnd_ctxnull(x, Round.ROUND_TOWARD_ZERO, &tz);
+        return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     if (d.d128_isFIN(x)) {
         if (d.d128_isZER(x)) {
             return x; // expm1(±0) = ±0
@@ -147,6 +177,13 @@ pub fn d128_exp10m1_ctx(x: D128, ctx: *Context) D128 {
     return d128_exp10m1_rnd_ctxnull(x, ctx.round, ctx);
 }
 pub fn d128_exp10m1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    if (rounding.code == Round.ROUND_05_UP.code) {
+        // Cold route: toward zero, then fix the last digit (round05_up.zig).
+        var local = Flags.new();
+        var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
+        const t = d128_exp10m1_rnd_ctxnull(x, Round.ROUND_TOWARD_ZERO, &tz);
+        return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     if (d.d128_isFIN(x)) {
         if (d.d128_isZER(x)) {
             return x; // exp10m1(±0) = ±0

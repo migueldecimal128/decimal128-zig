@@ -28,7 +28,9 @@ pub const DecimalClass = enums.DecimalClass;
 
 // MARK: - Rounding
 
-/// A rounding direction for inexact results, per IEEE 754-2019.
+/// A rounding direction for inexact results: the five IEEE 754-2019 directions
+/// plus two from the General Decimal Arithmetic Specification (GDAS), round-up
+/// (`awayFromZero`) and round-05up (`round05Up`).
 ///
 /// The wrapper face of the core's `Round` codes (CrossPlatformArchitecture.md Section 6.4); the raw
 /// values mirror the core ordering exactly.
@@ -43,6 +45,14 @@ pub const Rounding = enum(i64) {
     towardPositive = 3,
     /// Round toward negative infinity (floor).
     towardNegative = 4,
+    /// Round away from zero whenever any discarded digit is nonzero
+    /// (GDAS round-up).
+    awayFromZero = 5,
+    /// Round away from zero only when the kept last digit is 0 or 5, otherwise
+    /// truncate (GDAS round-05up). Rounding at a longer precision this way and
+    /// then rounding again to a shorter one gives the same result as rounding
+    /// once, without double rounding.
+    round05Up = 6,
 
     /// Bridge to the package-internal `Round` value.
     inline fn coreRound(self: Rounding) Round {
@@ -97,6 +107,7 @@ pub const Rounding = enum(i64) {
             .towardZero => core.d128_toInt64TowardZero_ctxnull(x.core, null),
             .towardPositive => core.d128_toInt64TowardPositive_ctxnull(x.core, null),
             .towardNegative => core.d128_toInt64TowardNegative_ctxnull(x.core, null),
+            .awayFromZero, .round05Up => core.d128_toInt64_rnd_ctxnull(x.core, self.coreRound(), null),
         };
     }
 
@@ -110,6 +121,7 @@ pub const Rounding = enum(i64) {
             .towardZero => core.d128_toInt64TowardZeroSignalInexact_ctxnull(x.core, null),
             .towardPositive => core.d128_toInt64TowardPositiveSignalInexact_ctxnull(x.core, null),
             .towardNegative => core.d128_toInt64TowardNegativeSignalInexact_ctxnull(x.core, null),
+            .awayFromZero, .round05Up => core.d128_toInt64SignalInexact_rnd_ctxnull(x.core, self.coreRound(), null),
         };
     }
 
@@ -123,6 +135,7 @@ pub const Rounding = enum(i64) {
             .towardZero => core.d128_toUInt64TowardZero_ctxnull(x.core, null),
             .towardPositive => core.d128_toUInt64TowardPositive_ctxnull(x.core, null),
             .towardNegative => core.d128_toUInt64TowardNegative_ctxnull(x.core, null),
+            .awayFromZero, .round05Up => core.d128_toUInt64_rnd_ctxnull(x.core, self.coreRound(), null),
         };
     }
 
@@ -136,6 +149,7 @@ pub const Rounding = enum(i64) {
             .towardZero => core.d128_toUInt64TowardZeroSignalInexact_ctxnull(x.core, null),
             .towardPositive => core.d128_toUInt64TowardPositiveSignalInexact_ctxnull(x.core, null),
             .towardNegative => core.d128_toUInt64TowardNegativeSignalInexact_ctxnull(x.core, null),
+            .awayFromZero, .round05Up => core.d128_toUInt64SignalInexact_rnd_ctxnull(x.core, self.coreRound(), null),
         };
     }
 
@@ -1139,6 +1153,7 @@ pub const DecimalContext = struct {
             .towardZero => core.d128_toInt64TowardZero_ctxnull(x.core, &ctx),
             .towardPositive => core.d128_toInt64TowardPositive_ctxnull(x.core, &ctx),
             .towardNegative => core.d128_toInt64TowardNegative_ctxnull(x.core, &ctx),
+            .awayFromZero, .round05Up => core.d128_toInt64_rnd_ctxnull(x.core, self.rounding.coreRound(), &ctx),
         };
         self.flags = ctx.flags.*;
         return r;
@@ -1153,6 +1168,7 @@ pub const DecimalContext = struct {
             .towardZero => core.d128_toInt64TowardZeroSignalInexact_ctxnull(x.core, &ctx),
             .towardPositive => core.d128_toInt64TowardPositiveSignalInexact_ctxnull(x.core, &ctx),
             .towardNegative => core.d128_toInt64TowardNegativeSignalInexact_ctxnull(x.core, &ctx),
+            .awayFromZero, .round05Up => core.d128_toInt64SignalInexact_rnd_ctxnull(x.core, self.rounding.coreRound(), &ctx),
         };
         self.flags = ctx.flags.*;
         return r;
@@ -1169,6 +1185,7 @@ pub const DecimalContext = struct {
             .towardZero => core.d128_toUInt64TowardZero_ctxnull(x.core, &ctx),
             .towardPositive => core.d128_toUInt64TowardPositive_ctxnull(x.core, &ctx),
             .towardNegative => core.d128_toUInt64TowardNegative_ctxnull(x.core, &ctx),
+            .awayFromZero, .round05Up => core.d128_toUInt64_rnd_ctxnull(x.core, self.rounding.coreRound(), &ctx),
         };
         self.flags = ctx.flags.*;
         return r;
@@ -1183,6 +1200,7 @@ pub const DecimalContext = struct {
             .towardZero => core.d128_toUInt64TowardZeroSignalInexact_ctxnull(x.core, &ctx),
             .towardPositive => core.d128_toUInt64TowardPositiveSignalInexact_ctxnull(x.core, &ctx),
             .towardNegative => core.d128_toUInt64TowardNegativeSignalInexact_ctxnull(x.core, &ctx),
+            .awayFromZero, .round05Up => core.d128_toUInt64SignalInexact_rnd_ctxnull(x.core, self.rounding.coreRound(), &ctx),
         };
         self.flags = ctx.flags.*;
         return r;

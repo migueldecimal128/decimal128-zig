@@ -502,7 +502,8 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
         if (r.code == Round.ROUND_TOWARD_POSITIVE.code) return unaryDecCtx(toint.d128_roundToIntegralTowardPositive_ctx, case, ctx, decOp(case), false);
         if (r.code == Round.ROUND_TOWARD_ZERO.code) return unaryDecCtx(toint.d128_roundToIntegralTowardZero_ctx, case, ctx, decOp(case), false);
         if (r.code == Round.ROUND_TIES_TO_AWAY.code) return unaryDecCtx(toint.d128_roundToIntegralTiesToAway_ctx, case, ctx, decOp(case), false);
-        return unaryDecCtx(toint.d128_roundToIntegralTiesToEven_ctx, case, ctx, decOp(case), false);
+        if (r.code == Round.ROUND_TIES_TO_EVEN.code) return unaryDecCtx(toint.d128_roundToIntegralTiesToEven_ctx, case, ctx, decOp(case), false);
+        return unaryDecCtx(toint.d128_roundToIntegralSignalInexact, case, ctx, decOp(case), false);
     }
     // Convert to Int64, signaling inexact, in the case's rounding direction.
     if (eq(op, "to_int64_xmode")) {
@@ -511,7 +512,11 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
         if (r.code == Round.ROUND_TOWARD_POSITIVE.code) return intConv(toint.d128_toInt64TowardPositiveSignalInexact_ctxnull, case, ctx);
         if (r.code == Round.ROUND_TOWARD_ZERO.code) return intConv(toint.d128_toInt64TowardZeroSignalInexact_ctxnull, case, ctx);
         if (r.code == Round.ROUND_TIES_TO_AWAY.code) return intConv(toint.d128_toInt64TiesToAwaySignalInexact_ctxnull, case, ctx);
-        return intConv(toint.d128_toInt64TiesToEvenSignalInexact_ctxnull, case, ctx);
+        if (r.code == Round.ROUND_TIES_TO_EVEN.code) return intConv(toint.d128_toInt64TiesToEvenSignalInexact_ctxnull, case, ctx);
+        // The GDAS modes have no named per-mode entry.
+        const x = decodeOperand(case.operands[0], case.source, ctx);
+        const v = toint.d128_toInt64SignalInexact_rnd_ctxnull(x, r, ctx);
+        return .{ .observed = .{ .Int = v }, .expected = .{ .Int = intExpected(case) }, .value_only = false };
     }
 
     return null;

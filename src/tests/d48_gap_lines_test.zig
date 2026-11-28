@@ -32,6 +32,8 @@ fn mode(name: []const u8) Round {
     if (std.mem.eql(u8, name, "TOWARD_ZERO")) return Round.ROUND_TOWARD_ZERO;
     if (std.mem.eql(u8, name, "TOWARD_POSITIVE")) return Round.ROUND_TOWARD_POSITIVE;
     if (std.mem.eql(u8, name, "TOWARD_NEGATIVE")) return Round.ROUND_TOWARD_NEGATIVE;
+    if (std.mem.eql(u8, name, "AWAY_FROM_ZERO")) return Round.ROUND_AWAY_FROM_ZERO;
+    if (std.mem.eql(u8, name, "05_UP")) return Round.ROUND_05_UP;
     std.debug.panic("unknown rounding {s}", .{name});
 }
 

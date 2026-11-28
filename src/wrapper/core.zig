@@ -249,6 +249,10 @@ pub const d128_toInt64TiesToAwaySignalInexact_ctxnull = tointmod.d128_toInt64Tie
 pub const d128_toInt64TowardZeroSignalInexact_ctxnull = tointmod.d128_toInt64TowardZeroSignalInexact_ctxnull;
 pub const d128_toInt64TowardPositiveSignalInexact_ctxnull = tointmod.d128_toInt64TowardPositiveSignalInexact_ctxnull;
 pub const d128_toInt64TowardNegativeSignalInexact_ctxnull = tointmod.d128_toInt64TowardNegativeSignalInexact_ctxnull;
+pub const d128_toInt64_rnd_ctxnull = tointmod.d128_toInt64_rnd_ctxnull;
+pub const d128_toInt64SignalInexact_rnd_ctxnull = tointmod.d128_toInt64SignalInexact_rnd_ctxnull;
+pub const d128_toUInt64_rnd_ctxnull = tointmod.d128_toUInt64_rnd_ctxnull;
+pub const d128_toUInt64SignalInexact_rnd_ctxnull = tointmod.d128_toUInt64SignalInexact_rnd_ctxnull;
 
 // MARK: - Min / max (NaN-propagating + NaN-ignoring Number forms)
 

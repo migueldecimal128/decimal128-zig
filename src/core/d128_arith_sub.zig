@@ -25,6 +25,8 @@ const ushr_64_64 = @import("../primitive/tier0.zig").ushr_64_64;
 const U128 = @import("../primitive/u128.zig").U128;
 const verify = @import("../verify.zig").verify;
 const add = @import("d128_arith_add.zig");
+const Flags = @import("flags.zig").Flags;
+const round05Up = @import("round05_up.zig");
 
 inline fn imin(a: i64, b: i64) i64 {
     return if (a < b) a else b;
@@ -75,6 +77,10 @@ pub inline fn d128_subtract_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnu
             const borrowMask = diff.dw1();
             return D128.new((diff.dw0() ^ borrowMask) -% borrowMask, x.ubdHi64 ^ (borrowMask & (@as(i64, 1) << 49)));
         }
+    }
+    if (rounding.code == Round.ROUND_05_UP.code) {
+        // Checked here, not in the slow entry, so that entry stays as it was.
+        return d128_subtract05Up_ctxnull(x, y, ctxnull);
     }
     return d128_subtract_slow_rnd_ctxnull(x, y, rounding, ctxnull);
 }
@@ -201,4 +207,13 @@ pub fn subMagUnalignedFnzFnz_rnd_ctxnull(zSign: bool, m: D128, s: D128, rounding
         zCoeff = arith.sub_128_128x128(zCoeff.dw0(), zCoeff.dw1(), 1, 0);
     }
     return finalize.finalizeAddSubFnz_128_ctxnull(zSign, qAlign, zCoeff, res, rounding, ctxnull);
+}
+
+/// The round-05up route for subtract (round05_up.zig): toward zero, then fix the last
+/// digit.
+pub noinline fn d128_subtract05Up_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
+    var local = Flags.new();
+    var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
+    const t = d128_subtract_slow_rnd_ctxnull(x, y, Round.ROUND_TOWARD_ZERO, &tz);
+    return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
 }

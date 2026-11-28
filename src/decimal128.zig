@@ -43,6 +43,7 @@ test {
     _ = @import("tests/reciprocal_div_mg_test.zig");
     _ = @import("tests/round_and_finalize128_test.zig");
     _ = @import("tests/round_and_finalize256_test.zig");
+    _ = @import("tests/round05_up_test.zig");
     _ = @import("tests/round_up_test.zig");
     _ = @import("tests/bid128_round_trip_test.zig");
     _ = @import("tests/dpd128_round_trip_test.zig");
@@ -131,6 +132,7 @@ test {
     _ = @import("core/parse_status.zig");
     _ = @import("core/flags.zig");
     _ = @import("core/round.zig");
+    _ = @import("core/round05_up.zig");
     // Core wave B — the D128 value type
     _ = @import("core/d128.zig");
     _ = @import("core/d128_non_computational.zig");

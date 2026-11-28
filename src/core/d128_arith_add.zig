@@ -26,6 +26,8 @@ const U128 = @import("../primitive/u128.zig").U128;
 const verify = @import("../verify.zig").verify;
 const sub = @import("d128_arith_sub.zig");
 const tte = @import("finalize_tte.zig");
+const Flags = @import("flags.zig").Flags;
+const round05Up = @import("round05_up.zig");
 const mul64 = tte.mul64;
 const add64 = tte.add64;
 const sub64 = tte.sub64;
@@ -368,6 +370,10 @@ pub inline fn d128_add_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?
         const sum = arith.add_128_128x128(x.ubdLo64, x.ubdHi64, y.ubdLo64, 0);
         return D128.new(sum.dw0(), sum.dw1());
     }
+    if (rounding.code == Round.ROUND_05_UP.code) {
+        // Checked here, not in the slow entry, so that entry stays as it was.
+        return d128_add05Up_ctxnull(x, y, ctxnull);
+    }
     return d128_add_slow_rnd_ctxnull(x, y, rounding, ctxnull);
 }
 
@@ -559,6 +565,15 @@ pub fn preferMinimumQExp_exact(x: D128, otherExp: i64) D128 {
     const zQ = xQ - shiftLeft;
     verify(finalize.isCanonical34_128(zQ, zCoeff), "");
     return D128.from_sign_qexp_coeff(xSign, zQ, zCoeff);
+}
+
+/// The round-05up route for add (round05_up.zig): toward zero, then fix the last
+/// digit.
+pub noinline fn d128_add05Up_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
+    var local = Flags.new();
+    var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
+    const t = d128_add_slow_rnd_ctxnull(x, y, Round.ROUND_TOWARD_ZERO, &tz);
+    return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
 }
 
 // MARK: - Tests

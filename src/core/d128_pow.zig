@@ -53,6 +53,13 @@ pub fn d128_pow_ctx(x: D128, y: D128, ctx: *Context) D128 {
 /// Correctly rounded, except within the documented 1-ulp gap
 /// (CrossPlatformArchitecture.md, "Transcendental accuracy").
 pub fn d128_pow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    if (rounding.code == Round.ROUND_05_UP.code) {
+        // Cold route: toward zero, then fix the last digit (round05_up.zig).
+        var local = Flags.new();
+        var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
+        const t = d128_pow_rnd_ctxnull(x, y, Round.ROUND_TOWARD_ZERO, &tz);
+        return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     if (d128_isExactIntegral(y)) {
         const n = toint.d128_toInt64TowardZero_ctxnull(y, null);
         if ((n > INT32_MIN) and (n <= INT32_MAX)) {
@@ -375,6 +382,8 @@ fn d128_isOddIntegral(x: D128) bool {
 // MARK: - Tests
 
 const print = @import("d128_print.zig");
+const Flags = @import("flags.zig").Flags;
+const round05Up = @import("round05_up.zig");
 const D128_POW_ONE = d.d128_fromInt64(1);
 
 inline fn imin(a: i64, b: i64) i64 {

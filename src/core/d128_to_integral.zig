@@ -25,6 +25,8 @@ const tables = @import("../primitive/primitive_tables.zig");
 const arith = @import("../primitive/u128_arith.zig");
 const U128 = @import("../primitive/u128.zig").U128;
 const verify = @import("../verify.zig").verify;
+const Flags = @import("flags.zig").Flags;
+const round05Up = @import("round05_up.zig");
 
 const INT64_MIN: i64 = std.math.minInt(i64);
 const INT64_MAX: i64 = std.math.maxInt(i64);
@@ -139,6 +141,19 @@ pub fn d128_roundToIntegralSignalInexact(x: D128, ctx: *Context) D128 {
 /// Non-finite inputs and inputs that are already integral (`qExp >= 0`)
 /// are returned unchanged.
 pub fn roundToIntegral128_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context, suppressInexact: bool) D128 {
+    if (rounding.code == Round.ROUND_05_UP.code) {
+        // Cold route: toward zero, then fix the last digit (round05_up.zig). The
+        // fix needs the inexact flag even when the caller suppresses it.
+        var local = Flags.new();
+        var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
+        const t = roundToIntegral128_ctxnull(x, Round.ROUND_TOWARD_ZERO, &tz, false);
+        const r = round05Up.round05Up_fromTowardZero(t, local.isSet(.INEXACT));
+        if (suppressInexact) {
+            local.clear(.INEXACT);
+        }
+        round05Up.round05Up_mergeFlags_ctxnull(&local, ctxnull);
+        return r;
+    }
     if (d.d128_isNAN(x)) {
         return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
     }
@@ -221,6 +236,16 @@ pub fn d128_toInt64TowardNegativeSignalInexact_ctxnull(x: D128, ctxnull: ?*Conte
     return d128ConvertToInt64_ctxnull(x, Round.ROUND_TOWARD_NEGATIVE, false, ctxnull);
 }
 
+/// `convertToInteger` (signed) in any rounding direction, including the GDAS
+/// extensions that have no IEEE 754 named operation (round-up, round-05up).
+pub fn d128_toInt64_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) i64 {
+    return d128ConvertToInt64_ctxnull(x, rounding, true, ctxnull);
+}
+/// `convertToIntegerExact` (signed) in any rounding direction.
+pub fn d128_toInt64SignalInexact_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) i64 {
+    return d128ConvertToInt64_ctxnull(x, rounding, false, ctxnull);
+}
+
 /// Core implementation for all decimal-to-i64 conversions.
 ///
 /// Implements the IEEE 754-2019 `convertToInteger` family for signed
@@ -239,6 +264,26 @@ pub fn d128_toInt64TowardNegativeSignalInexact_ctxnull(x: D128, ctxnull: ?*Conte
 /// - Returns: The converted `i64`, or `i64.min` if `x` is NaN,
 ///   infinite, or out of range.
 pub fn d128ConvertToInt64_ctxnull(x: D128, rounding: Round, suppressInexact: bool, ctxnull: ?*Context) i64 {
+    if (rounding.code == Round.ROUND_05_UP.code) {
+        // Cold route: round to an integral value in round-05up, then convert
+        // that value, which is exact. A value that rounds out of range is
+        // invalid only, so the rounding step's inexact is dropped then.
+        var local = Flags.new();
+        var c05 = Context.make(Round.ROUND_05_UP, &local);
+        const t = roundToIntegral128_ctxnull(x, Round.ROUND_05_UP, &c05, false);
+        var conv = Flags.new();
+        var tz = Context.make(Round.ROUND_TOWARD_ZERO, &conv);
+        const r = d128ConvertToInt64_ctxnull(t, Round.ROUND_TOWARD_ZERO, true, &tz);
+        if (conv.isSet(.INVALID_OPERATION)) {
+            round05Up.round05Up_mergeFlags_ctxnull(&conv, ctxnull);
+            return r;
+        }
+        if (suppressInexact) {
+            local.clear(.INEXACT);
+        }
+        round05Up.round05Up_mergeFlags_ctxnull(&local, ctxnull);
+        return r;
+    }
     if (d.d128_isFIN(x)) {
         const signMask = d.d128_signMask(x); // 0 or −1
         const sign = d.d128_signFlag(x);
@@ -380,6 +425,8 @@ pub fn d128ConvertToUInt64_ctxnull(x: D128, rounding: Round, suppressInexact: bo
     // the single INVALID signal (an sNaN is quieted here without a separate
     // signal — the invalid it deserves is raised below). IEEE mutual exclusion:
     // inexact is NEVER raised on the invalid path.
+    // Round-05up needs no route of its own here: d128_roundToIntegral_rnd routes
+    // it, and every later step is exact.
     const t = d128_roundToIntegral_rnd(x, rounding);
     if (!d128_fitsUInt64(t)) {
         _ = ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .CONVERT_NON_FINITE_TO_INTEGER, d.D128_QNAN0);
@@ -446,4 +493,14 @@ pub fn d128_toUInt64TowardPositiveSignalInexact_ctxnull(x: D128, ctxnull: ?*Cont
 /// IEEE 754-2019 Section 5.4.1 `convertToIntegerExactTowardNegative` (unsigned).
 pub fn d128_toUInt64TowardNegativeSignalInexact_ctxnull(x: D128, ctxnull: ?*Context) u64 {
     return d128ConvertToUInt64_ctxnull(x, Round.ROUND_TOWARD_NEGATIVE, false, ctxnull);
+}
+
+/// `convertToInteger` (unsigned) in any rounding direction, including the GDAS
+/// extensions that have no IEEE 754 named operation (round-up, round-05up).
+pub fn d128_toUInt64_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) u64 {
+    return d128ConvertToUInt64_ctxnull(x, rounding, true, ctxnull);
+}
+/// `convertToIntegerExact` (unsigned) in any rounding direction.
+pub fn d128_toUInt64SignalInexact_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) u64 {
+    return d128ConvertToUInt64_ctxnull(x, rounding, false, ctxnull);
 }

@@ -43,6 +43,8 @@ inline fn imax(a: i64, b: i64) i64 {
     return if (a > b) a else b;
 }
 const expd48 = @import("d128_exp_d48.zig");
+const Flags = @import("flags.zig").Flags;
+const round05Up = @import("round05_up.zig");
 const D128_TEN = d.d128_fromInt64(10);
 const D128_ONE = d.d128_fromInt64(1);
 
@@ -65,6 +67,13 @@ pub fn d128_pown_ctx(x: D128, n: i64, ctx: *Context) D128 {
 /// Correctly rounded, except within the documented 1-ulp gap
 /// (CrossPlatformArchitecture.md, "Transcendental accuracy").
 pub fn d128_pown_rnd_ctxnull(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
+    if (rounding.code == Round.ROUND_05_UP.code) {
+        // Cold route: toward zero, then fix the last digit (round05_up.zig).
+        var local = Flags.new();
+        var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
+        const t = d128_pown_rnd_ctxnull(x, n, Round.ROUND_TOWARD_ZERO, &tz);
+        return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     if (d.d128_isFIN(x)) {
         if (d.d128_isZER(x)) {
             return pownZER(x, n, ctxnull);

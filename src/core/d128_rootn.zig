@@ -51,6 +51,13 @@ pub fn d128_rootn_ctx(x: D128, n: i64, ctx: *Context) D128 {
 /// Correctly rounded, except within the documented 1-ulp gap
 /// (CrossPlatformArchitecture.md, "Transcendental accuracy").
 pub fn d128_rootn_rnd_ctxnull(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
+    if (rounding.code == Round.ROUND_05_UP.code) {
+        // Cold route: toward zero, then fix the last digit (round05_up.zig).
+        var local = Flags.new();
+        var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
+        const t = d128_rootn_rnd_ctxnull(x, n, Round.ROUND_TOWARD_ZERO, &tz);
+        return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     if (n == 0) {
         return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .ROOTN_BAD_ARGS, d.D128_QNAN0);
     }
@@ -338,4 +345,6 @@ fn rootnExact(x: D128, shifts: i64, invert: bool, candidate: D128, rounding: Rou
 // MARK: - Tests
 
 const print = @import("d128_print.zig");
+const Flags = @import("flags.zig").Flags;
+const round05Up = @import("round05_up.zig");
 const D128_ROOTN_ONE = d.d128_fromInt64(1);

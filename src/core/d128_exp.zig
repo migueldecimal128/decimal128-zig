@@ -30,6 +30,13 @@ pub fn d128_exp_ctx(x: D128, ctx: *Context) D128 {
 /// except within the documented 1-ulp gap (CrossPlatformArchitecture.md,
 /// "Transcendental accuracy").
 pub fn d128_exp_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    if (rounding.code == Round.ROUND_05_UP.code) {
+        // Cold route: toward zero, then fix the last digit (round05_up.zig).
+        var local = Flags.new();
+        var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
+        const t = d128_exp_rnd_ctxnull(x, Round.ROUND_TOWARD_ZERO, &tz);
+        return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     return expDispatch(x, false, rounding, ctxnull);
 }
 pub fn d128_exp10_tte(x: D128) D128 {
@@ -43,6 +50,13 @@ pub fn d128_exp10_ctx(x: D128, ctx: *Context) D128 {
 }
 
 pub fn d128_exp10_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    if (rounding.code == Round.ROUND_05_UP.code) {
+        // Cold route: toward zero, then fix the last digit (round05_up.zig).
+        var local = Flags.new();
+        var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
+        const t = d128_exp10_rnd_ctxnull(x, Round.ROUND_TOWARD_ZERO, &tz);
+        return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     return expDispatch(x, true, rounding, ctxnull);
 }
 
@@ -67,3 +81,5 @@ fn expDispatch(x: D128, isExp10: bool, rounding: Round, ctxnull: ?*Context) D128
 
 const parse = @import("d128_parse.zig");
 const print = @import("d128_print.zig");
+const Flags = @import("flags.zig").Flags;
+const round05Up = @import("round05_up.zig");

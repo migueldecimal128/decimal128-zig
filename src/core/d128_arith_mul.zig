@@ -24,6 +24,8 @@ const mul_128_64x64 = @import("../primitive/u128_arith.zig").mul_128_64x64;
 const ushr_64_64 = @import("../primitive/tier0.zig").ushr_64_64;
 const verify = @import("../verify.zig").verify;
 const tte = @import("finalize_tte.zig");
+const Flags = @import("flags.zig").Flags;
+const round05Up = @import("round05_up.zig");
 const mul64 = tte.mul64;
 const add64 = tte.add64;
 const sub64 = tte.sub64;
@@ -191,6 +193,10 @@ pub inline fn d128_multiply_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnu
             return D128.from_sign_qexp_coeff(prodSignFlag, prodQExp, prod);
         }
     }
+    if (rounding.code == Round.ROUND_05_UP.code) {
+        // Checked here, not in the slow entry, so that entry stays as it was.
+        return d128_multiply05Up_ctxnull(x, y, ctxnull);
+    }
     return d128_multiply_slow_rnd_ctxnull(x, y, rounding, ctxnull);
 }
 
@@ -251,5 +257,18 @@ pub inline fn d128_square_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Conte
             return D128.from_sign_qexp_coeff(false, prodQExp, prod); // a square is non-negative
         }
     }
+    if (rounding.code == Round.ROUND_05_UP.code) {
+        // Checked here, not in the slow entry, so that entry stays as it was.
+        return d128_multiply05Up_ctxnull(x, x, ctxnull);
+    }
     return d128_multiply_slow_rnd_ctxnull(x, x, rounding, ctxnull);
+}
+
+/// The round-05up route for multiply (round05_up.zig): toward zero, then fix the last
+/// digit.
+pub noinline fn d128_multiply05Up_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
+    var local = Flags.new();
+    var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
+    const t = d128_multiply_slow_rnd_ctxnull(x, y, Round.ROUND_TOWARD_ZERO, &tz);
+    return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
 }

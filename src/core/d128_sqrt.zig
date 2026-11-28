@@ -19,6 +19,8 @@ const arith = @import("../primitive/u128_arith.zig");
 const u256DivRem128 = @import("../primitive/u256_div.zig").u256DivRem128;
 const u256_sqrt = @import("u256_sqrt.zig");
 const verify = @import("../verify.zig").verify;
+const Flags = @import("flags.zig").Flags;
+const round05Up = @import("round05_up.zig");
 
 pub fn d128_sqrt_tte(x: D128) D128 {
     return d128_sqrt_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
@@ -31,6 +33,13 @@ pub fn d128_sqrt_ctx(x: D128, ctx: *Context) D128 {
 }
 
 pub fn d128_sqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    if (rounding.code == Round.ROUND_05_UP.code) {
+        // Cold route: toward zero, then fix the last digit (round05_up.zig).
+        var local = Flags.new();
+        var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
+        const t = d128_sqrt_rnd_ctxnull(x, Round.ROUND_TOWARD_ZERO, &tz);
+        return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     if (d.d128_isFIN(x)) {
         if (d.d128_isZER(x)) {
             // squareRoot(±0) = ±0; exponent is the preferred floor(Q/2).

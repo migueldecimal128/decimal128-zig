@@ -36,7 +36,9 @@ pub fn roundingFromName(name: []const u8) ?Round {
     if (std.mem.eql(u8, name, "ceiling")) return Round.ROUND_TOWARD_POSITIVE;
     if (std.mem.eql(u8, name, "floor")) return Round.ROUND_TOWARD_NEGATIVE;
     if (std.mem.eql(u8, name, "down")) return Round.ROUND_TOWARD_ZERO;
-    return null; // up / 05up / half_down / unknown
+    if (std.mem.eql(u8, name, "up")) return Round.ROUND_AWAY_FROM_ZERO;
+    if (std.mem.eql(u8, name, "05up")) return Round.ROUND_05_UP;
+    return null; // half_down / unknown
 }
 
 fn conditionLetter(c: []const u8) ?u8 {
@@ -480,6 +482,8 @@ fn nativeRounding(name: []const u8) Round {
     if (std.mem.eql(u8, name, "TOWARD_ZERO")) return Round.ROUND_TOWARD_ZERO;
     if (std.mem.eql(u8, name, "TOWARD_POSITIVE")) return Round.ROUND_TOWARD_POSITIVE;
     if (std.mem.eql(u8, name, "TOWARD_NEGATIVE")) return Round.ROUND_TOWARD_NEGATIVE;
+    if (std.mem.eql(u8, name, "AWAY_FROM_ZERO")) return Round.ROUND_AWAY_FROM_ZERO;
+    if (std.mem.eql(u8, name, "05_UP")) return Round.ROUND_05_UP;
     @panic("native: unknown rounding name");
 }
 

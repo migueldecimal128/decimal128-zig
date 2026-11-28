@@ -16,6 +16,8 @@ const div_pow10 = @import("div_pow10.zig");
 const mulPow10_128_128 = @import("../primitive/mul_pow10.zig").mulPow10_128_128;
 const calc = @import("../primitive/calc_bit_len_digit_len.zig");
 const arith = @import("../primitive/u128_arith.zig");
+const Flags = @import("flags.zig").Flags;
+const round05Up = @import("round05_up.zig");
 
 const INT64_MIN: i64 = std.math.minInt(i64);
 
@@ -59,6 +61,13 @@ pub fn d128_scaleB_ctxnull(x: D128, pow10Delta: i64, ctxnull: ?*Context) D128 {
         const pow10DeltaCapped = imax(imin(pow10Delta, 100000), -100000);
         const qNew = d.d128_qExp(x) + pow10DeltaCapped;
         const rounding: Round = if (ctxnull) |c| c.round else Round.ROUND_TIES_TO_EVEN;
+        if (rounding.code == Round.ROUND_05_UP.code) {
+            // Cold route: toward zero, then fix the last digit (round05_up.zig).
+            var local = Flags.new();
+            var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
+            const t = finalize.finalize_128_ctxnull(d.d128_signFlag(x), qNew, d.d128_u128(x), residue.RESIDUE_EXACT, Round.ROUND_TOWARD_ZERO, &tz);
+            return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
+        }
         return finalize.finalize_128_ctxnull(d.d128_signFlag(x), qNew, d.d128_u128(x), residue.RESIDUE_EXACT, rounding, ctxnull);
     }
     if (d.d128_isINF(x)) {
@@ -131,6 +140,13 @@ pub fn d128_quantize_ctx(x: D128, y: D128, ctx: *Context) D128 {
 /// quantize(x, y): x rescaled to the quantum (encoded exponent) of y, keeping
 /// x's sign (IEEE 754-2019 Section 5.3.2). The general body.
 pub fn d128_quantize_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    if (rounding.code == Round.ROUND_05_UP.code) {
+        // Cold route: toward zero, then fix the last digit (round05_up.zig).
+        var local = Flags.new();
+        var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
+        const t = d128_quantize_rnd_ctxnull(x, y, Round.ROUND_TOWARD_ZERO, &tz);
+        return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
         return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
     }

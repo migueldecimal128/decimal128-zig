@@ -32,6 +32,8 @@ const mul64 = tte.mul64;
 const add64 = tte.add64;
 const sub64 = tte.sub64;
 const mg = @import("../primitive/reciprocal_div_mg.zig");
+const Flags = @import("flags.zig").Flags;
+const round05Up = @import("round05_up.zig");
 
 inline fn imin(a: i64, b: i64) i64 {
     return if (a < b) a else b;
@@ -464,6 +466,13 @@ pub fn d128_divideInteger_ctx(x: D128, y: D128, ctx: *Context) D128 {
 }
 
 pub fn d128_divide_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    if (rounding.code == Round.ROUND_05_UP.code) {
+        // Cold route: toward zero, then fix the last digit (round05_up.zig).
+        var local = Flags.new();
+        var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
+        const t = d128_divide_rnd_ctxnull(x, y, Round.ROUND_TOWARD_ZERO, &tz);
+        return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     const resultSign = d.d128_signFlag(x) != d.d128_signFlag(y);
     if (d.bothFinite(x, y)) {
         if (d.d128_isNotZER(x) and d.d128_isNotZER(y)) {

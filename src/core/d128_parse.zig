@@ -31,6 +31,8 @@ const finalize = @import("finalize.zig");
 const U128 = @import("../primitive/u128.zig").U128;
 const verify = @import("../verify.zig").verify;
 const impossible = @import("../verify.zig").impossible;
+const Flags = @import("flags.zig").Flags;
+const round05Up = @import("round05_up.zig");
 
 inline fn imax(x: i64, y: i64) i64 {
     return if (x > y) x else y;
@@ -207,6 +209,13 @@ fn parseDec34_ctxnull(txt: *Txt, ctxnull: ?*Context) D128ParseResult {
         const r = parseFiniteValueText(sign, ch, txt, 34);
         if (r.status == .SUCCESS) {
             const rounding: Round = if (ctxnull) |c| c.round else Round.ROUND_TIES_TO_EVEN;
+            if (rounding.code == Round.ROUND_05_UP.code) {
+                // Cold route: toward zero, then fix the last digit (round05_up.zig).
+                var local = Flags.new();
+                var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
+                const t = finalize.finalize_128_ctxnull(r.sign, r.qExp, r.coeff, r.res, Round.ROUND_TOWARD_ZERO, &tz);
+                return D128ParseResult.success(round05Up.round05Up_finish_ctxnull(t, &local, ctxnull));
+            }
             const value = finalize.finalize_128_ctxnull(r.sign, r.qExp, r.coeff, r.res, rounding, ctxnull);
             return D128ParseResult.success(value);
         }

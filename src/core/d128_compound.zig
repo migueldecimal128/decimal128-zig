@@ -58,6 +58,13 @@ pub fn d128_compound_ctx(x: D128, n: i64, ctx: *Context) D128 {
 /// n. Correctly rounded, except within the documented 1-ulp gap
 /// (CrossPlatformArchitecture.md, "Transcendental accuracy").
 pub fn d128_compound_rnd_ctxnull(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
+    if (rounding.code == Round.ROUND_05_UP.code) {
+        // Cold route: toward zero, then fix the last digit (round05_up.zig).
+        var local = Flags.new();
+        var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
+        const t = d128_compound_rnd_ctxnull(x, n, Round.ROUND_TOWARD_ZERO, &tz);
+        return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     if (d.d128_isFIN(x)) {
         if (d.d128_isZER(x)) {
             return d.d128_fromInt64(1); // (1 ± 0)^n = 1
@@ -241,5 +248,7 @@ fn compoundStripToU128(t: D48) D48 {
 // MARK: - Tests
 
 const print = @import("d128_print.zig");
+const Flags = @import("flags.zig").Flags;
+const round05Up = @import("round05_up.zig");
 const D48_COMPOUND_ONE = d48mod.d48_fromInt32(1);
 const D128_COMPOUND_ONE = d.d128_fromInt64(1);
