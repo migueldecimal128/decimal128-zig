@@ -92,7 +92,8 @@ const rounding_cases = [_]TC{
     .{ .rounding = Round.ROUND_TOWARD_NEGATIVE, .residue = r.RESIDUE_EXACT, .lsdw = 0, .sign = false, .expected_round_up = false },
     .{ .rounding = Round.ROUND_TOWARD_NEGATIVE, .residue = r.RESIDUE_EXACT, .lsdw = 0, .sign = true, .expected_round_up = false },
     .{ .rounding = Round.ROUND_TOWARD_NEGATIVE, .residue = r.RESIDUE_EXACT, .lsdw = 9, .sign = false, .expected_round_up = false },
-    .{ .rounding = Round.ROUND_TOWARD_NEGATIVE, .residue = r.RESIDUE_EXACT, .lsdw = 1, .sign = true, .expected_round_up = false },    // roundAwayFromZero (GDAS round-up): up on any nonzero residue, either sign
+    .{ .rounding = Round.ROUND_TOWARD_NEGATIVE, .residue = r.RESIDUE_EXACT, .lsdw = 1, .sign = true, .expected_round_up = false },
+    // roundAwayFromZero (GDAS round-up): up on any nonzero residue, either sign
     .{ .rounding = Round.ROUND_AWAY_FROM_ZERO, .residue = r.RESIDUE_LT_HALF, .lsdw = 0, .sign = false, .expected_round_up = true },
     .{ .rounding = Round.ROUND_AWAY_FROM_ZERO, .residue = r.RESIDUE_LT_HALF, .lsdw = 3, .sign = true, .expected_round_up = true },
     .{ .rounding = Round.ROUND_AWAY_FROM_ZERO, .residue = r.RESIDUE_LT_HALF, .lsdw = 5, .sign = false, .expected_round_up = true },
