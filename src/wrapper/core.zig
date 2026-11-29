@@ -298,3 +298,8 @@ pub const d128_cagr_tte = finmod.d128_cagr_tte;
 pub const d128_npv_tte = finmod.d128_npv_tte;
 pub const d128_irr_tte = finmod.d128_irr_tte;
 pub const d128_mirr_tte = finmod.d128_mirr_tte;
+
+// MARK: - d128_hash_key.zig (canonical hash key, WrapperLayer.md Section 4.2)
+
+const hkmod = @import("../core/d128_hash_key.zig");
+pub const d128_hash64 = hkmod.d128_hash64;

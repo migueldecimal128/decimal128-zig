@@ -73,6 +73,7 @@ test {
     _ = @import("tests/decimal128_wrapper_test.zig");
     _ = @import("tests/finance_wrapper_test.zig");
     _ = @import("tests/quiet_comparison_test.zig");
+    _ = @import("tests/hash_test.zig");
     _ = @import("tests/compare_family_test.zig");
     _ = @import("tests/quantize_rnd_test.zig");
     _ = @import("tests/u256_add_sub_test.zig");

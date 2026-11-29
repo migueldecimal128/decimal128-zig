@@ -600,6 +600,32 @@ pub const Decimal128 = struct {
     pub fn isEqual(self: Decimal128, other: Decimal128) bool {
         return core.d128_isEqual(self.core, other.core);
     }
+    /// Key equality (WrapperLayer.md Section 4.2): `true` if the values are equal
+    /// under IEEE rules, or if both are NaN. Every member of a cohort (`1.0`,
+    /// `1.00`, `100E-2`) and both zeros are key-equal; every NaN, whatever its
+    /// sign, payload or signaling bit, is key-equal to every NaN. Unlike
+    /// `isEqual`, it is reflexive; it differs from `isEqual` on NaN alone.
+    pub fn isKeyEqual(self: Decimal128, other: Decimal128) bool {
+        return core.d128_isEqual(self.core, other.core) or (core.d128_isNAN(self.core) and core.d128_isNAN(other.core));
+    }
+    /// A 64-bit hash consistent with `isKeyEqual`: cohort members and both zeros
+    /// hash alike, and every NaN hashes alike. It is computed over the canonical
+    /// key, never the stored words, and is a fixed function of the value.
+    pub fn hash(self: Decimal128) u64 {
+        return core.d128_hash64(self.core);
+    }
+    /// The `std.HashMap` context for `Decimal128` keys: `hash` and key equality,
+    /// so `std.HashMap(Decimal128, V, Decimal128.HashContext, std.hash_map.default_max_load_percentage)`
+    /// finds a key by value. (`std.AutoHashMap` would key by the stored bits, so
+    /// cohort members and `+0`/`-0` would be distinct keys.)
+    pub const HashContext = struct {
+        pub fn hash(_: HashContext, x: Decimal128) u64 {
+            return x.hash();
+        }
+        pub fn eql(_: HashContext, a: Decimal128, b: Decimal128) bool {
+            return a.isKeyEqual(b);
+        }
+    };
     /// `true` if `self < other` under IEEE rules (false if either is NaN).
     pub fn isLess(self: Decimal128, other: Decimal128) bool {
         return core.d128_isLess(self.core, other.core);
