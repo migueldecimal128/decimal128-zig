@@ -42,12 +42,12 @@ test "hashEqualValuesHashEqual" {
             if (!first.isNaN()) {
                 try t.expect(first.isEqual(x)); // test premise
             }
-            try t.expect(HashKey.eql(hk.d128_hashKey(s.dec(text)), k0));
+            try t.expect(std.meta.eql(hk.d128_hashKey(s.dec(text)), k0));
             try t.expect(first.isKeyEqual(x));
             try t.expectEqual(first.hash(), x.hash());
         }
         for (keys[0..gi]) |k| {
-            try t.expect(!HashKey.eql(k, k0));
+            try t.expect(!std.meta.eql(k, k0));
         }
         keys[gi] = k0;
     }
@@ -87,7 +87,7 @@ test "hashKeyMatchesReference" {
         if (n + zeros < 34) {
             const shift: usize = @intCast(1 + r.range(0, @as(i64, @intCast(34 - n - zeros - 1))));
             const other = try std.fmt.bufPrint(&obuf, "{s}{s}{s}E{d}", .{ sign, m, zeroes[0 .. zeros + shift], exp - @as(i64, @intCast(shift)) });
-            if (!HashKey.eql(hk.d128_hashKey(s.dec(other)), k)) {
+            if (!std.meta.eql(hk.d128_hashKey(s.dec(other)), k)) {
                 std.debug.print("{s}: cohort member {s} has a different key\n", .{ text, other });
                 return error.TestUnexpectedResult;
             }
@@ -98,7 +98,7 @@ test "hashKeyMatchesReference" {
 test "hashDistinguishesSignAndExponent" {
     const pairs = [_][2][]const u8{ .{ "1", "-1" }, .{ "1", "10" }, .{ "Inf", "-Inf" }, .{ "Inf", "NaN" }, .{ "0", "NaN" }, .{ "1E-6176", "0" } };
     for (pairs) |p| {
-        try t.expect(!HashKey.eql(hk.d128_hashKey(s.dec(p[0])), hk.d128_hashKey(s.dec(p[1]))));
+        try t.expect(!std.meta.eql(hk.d128_hashKey(s.dec(p[0])), hk.d128_hashKey(s.dec(p[1]))));
         try t.expect(!w(p[0]).isKeyEqual(w(p[1])));
         try t.expect(w(p[0]).hash() != w(p[1]).hash());
     }

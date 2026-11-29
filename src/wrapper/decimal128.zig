@@ -608,9 +608,11 @@ pub const Decimal128 = struct {
     pub fn isKeyEqual(self: Decimal128, other: Decimal128) bool {
         return core.d128_isEqual(self.core, other.core) or (core.d128_isNAN(self.core) and core.d128_isNAN(other.core));
     }
-    /// A 64-bit hash consistent with `isKeyEqual`: cohort members and both zeros
-    /// hash alike, and every NaN hashes alike. It is computed over the canonical
-    /// key, never the stored words, and is a fixed function of the value.
+    /// A hash consistent with key equality: every member of a cohort (`1.0`,
+    /// `1.00`, `100E-2`) and both zeros hash alike, and every NaN, whatever its sign,
+    /// payload or signaling bit, hashes alike. The hash is over the canonical key
+    /// (WrapperLayer.md Section 4.2), never over the stored words, and is a fixed
+    /// function of the value, the same in every process.
     pub fn hash(self: Decimal128) u64 {
         return core.d128_hash64(self.core);
     }

@@ -1,7 +1,7 @@
 //! hashKey, a non-computational operation: the canonical hash key of a value
 //! (WrapperLayer.md Section 4.2). Two values have equal keys exactly when they
-//! compare equal under IEEE ==, or are both NaN. The wrapper hashes the key,
-//! never the stored words.
+//! compare equal under IEEE ==, or are both NaN. A hash is built over the key,
+//! never over the stored words.
 
 const std = @import("std");
 const d = @import("d128.zig");
@@ -49,11 +49,6 @@ pub const HashKey = struct {
     pub inline fn new(coeffDw0: i64, coeffDw1: i64, exp: i64, tag: i64) HashKey {
         return .{ .coeffDw0 = coeffDw0, .coeffDw1 = coeffDw1, .exp = exp, .tag = tag };
     }
-
-    /// Whether two keys are equal, field by field.
-    pub inline fn eql(a: HashKey, b: HashKey) bool {
-        return (a.coeffDw0 == b.coeffDw0) and (a.coeffDw1 == b.coeffDw1) and (a.exp == b.exp) and (a.tag == b.tag);
-    }
 };
 
 /// Returns the canonical hash key of `x`: equal keys exactly when
@@ -83,7 +78,8 @@ pub fn d128_hashKey(x: D128) HashKey {
     const exp = d.d128_qExp(x);
     if (cDw1 == 0) {
         const c: u64 = @bitCast(cDw0);
-        if (std.math.rotr(u64, c *% INV5_64, 1) > MAX_QUOT10_64) {
+        const q = c *% INV5_64;
+        if (((q >> 1) | (q << 63)) > MAX_QUOT10_64) {
             return HashKey.new(cDw0, 0, exp, tag);
         }
         const sc = u64StripAllTrailingZeroDigits(c);
@@ -100,14 +96,12 @@ pub fn d128_hashKey(x: D128) HashKey {
     return HashKey.new(ss.strippedDw0, ss.strippedDw1, exp + ss.stripCount, tag);
 }
 
-const StrippedCount = struct { stripped: u64, count: i64 };
-
 /// Removes every trailing zero digit of `c0`, a non-zero multiple of 10, and
 /// returns the stripped value and the count removed. After the first division by
 /// 10 at most 18 zeros remain, and exact tests at 10^16, 10^8, 10^4, 10^2 and 10,
 /// each taken when it divides, remove any such count. Every divisor is a
 /// constant, so each test is a multiplication.
-fn u64StripAllTrailingZeroDigits(c0: u64) StrippedCount {
+fn u64StripAllTrailingZeroDigits(c0: u64) struct { stripped: u64, count: i64 } {
     verify((c0 != 0) and ((c0 % 10) == 0), "");
     var c = c0 / 10;
     var count: i64 = 1;
