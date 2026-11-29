@@ -11,6 +11,7 @@
 //! entry is noinline.
 
 const std = @import("std");
+const tables = @import("../primitive/primitive_tables.zig");
 const d = @import("d128.zig");
 const D128 = d.D128;
 const ctx_mod = @import("context.zig");
@@ -109,7 +110,7 @@ pub noinline fn d128_multiply_slow_tte(x: D128, y: D128) D128 {
     p3 +%= b2.c;
 
     // a = floor(p / 2^s), below 2^127.
-    const s: i64 = tte.RECIP10_128_S[@intCast(j & 63)];
+    const s = tables.recip10_128_s(j & 63);
     var w0 = p0;
     var w1 = p1;
     var w2 = p2;
@@ -123,8 +124,8 @@ pub noinline fn d128_multiply_slow_tte(x: D128, y: D128) D128 {
     const a1 = tte.shr64(w1, sh) | tte.shl64(w2, 64 - sh);
 
     // qe = floor(a * m / 2^128).
-    const m0: u64 = @bitCast(tte.RECIP10_128_M[@intCast((j << 1) & 127)]);
-    const m1: u64 = @bitCast(tte.RECIP10_128_M[@intCast(((j << 1) | 1) & 127)]);
+    const m0 = tables.recip10_128_m((j << 1) & 127);
+    const m1 = tables.recip10_128_m(((j << 1) | 1) & 127);
     const h00 = mul64(a0, m0);
     const h01 = mul64(a0, m1);
     const h10 = mul64(a1, m0);
