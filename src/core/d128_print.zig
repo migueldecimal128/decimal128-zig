@@ -16,6 +16,7 @@ const calc = @import("../primitive/calc_bit_len_digit_len.zig");
 const arith = @import("../primitive/u128_arith.zig");
 const U128 = @import("../primitive/u128.zig").U128;
 const verify = @import("../verify.zig").verify;
+const umulHi_64_64x64 = @import("../primitive/tier0.zig").umulHi_64_64x64;
 
 pub const FORMAT_AUTO: i64 = 0;
 pub const FORMAT_EXPONENTIAL: i64 = 1;
@@ -50,10 +51,147 @@ fn copyLiteral(ascii: []u8, s: []const u8) i64 {
     return @intCast(s.len);
 }
 
+// MARK: - 64-bit coefficient fast path
+//
+// Plain output (an integer, or digits with a decimal point and no exponent) of a finite
+// value whose coefficient fits in 64 bits (at most 20 digits) is written straight into
+// `out` with 8-byte word stores. The coefficient becomes up to three 8-digit lanes held
+// in registers: l0 (top, at most 4 digits), l1, l2 (low 8 digits), read as a
+// 24-character, zero-padded digit string. A lane is one 64-bit word whose bytes are
+// ASCII digits, first digit in the low byte. Any 8-character window of the digit
+// string is a funnel shift across two lanes, so nothing is read back from memory. Each
+// store may write up to 7 bytes past the characters it owns; the next store or the NUL
+// overwrites them. The furthest byte written is out[31], inside the 64-byte `out`
+// contract. Everything else goes to d128ToString.
+
+const LANE_DIGIT_ZEROS: u64 = 0x3030303030303030;
+const LANE_ZERO_POINT_ZEROS: u64 = 0x3030303030302E30; // "0.000000"
+const M_U64_DIV_1E4_LANE: u64 = 0x346DC5D63886594B;
+const M_U64_DIV_1E8_LANE: u64 = 0xABCC77118461CEFD;
+const LANE_1E8: u64 = 100000000;
+
+const Lanes64 = struct {
+    l0: u64,
+    l1: u64,
+    l2: u64,
+};
+
+inline fn mulHiLane(a: u64, b: u64) u64 {
+    return @bitCast(umulHi_64_64x64(@bitCast(a), @bitCast(b)));
+}
+
+/// Writes the 8 bytes of `lane` to out[at..at+8], low byte first, on any host byte order.
+inline fn storeLane(out: []u8, at: i64, lane: u64) void {
+    const i: usize = @intCast(at);
+    std.mem.writeInt(u64, out[i..][0..8], lane, .little);
+}
+
+/// v < 1e8 -> its 8 decimal digits as one lane. Splits by 1e4 (multiply-high), then
+/// divides every packed group by 100 and by 10 at once (multiply-shift-mask).
+inline fn render8Lane(v: u64) u64 {
+    const hi = mulHiLane(v, M_U64_DIV_1E4_LANE) >> 11;
+    var x = hi | ((v - hi * 10000) << 32);
+    const y = ((x *% 10486) >> 20) & 0x0000007F0000007F;
+    x = y | ((x -% y *% 100) << 16);
+    const z = ((x *% 103) >> 10) & 0x000F000F000F000F;
+    return (z | ((x -% z *% 10) << 8)) | LANE_DIGIT_ZEROS;
+}
+
+/// Builds only the lanes `u` needs: one below 1e8, two below 1e16, else three.
+inline fn u64ToLanes(u: u64) Lanes64 {
+    var r = Lanes64{ .l0 = 0, .l1 = 0, .l2 = 0 };
+    if (u < LANE_1E8) {
+        r.l2 = render8Lane(u);
+    } else if (u < LANE_1E8 * LANE_1E8) {
+        const q1 = mulHiLane(u, M_U64_DIV_1E8_LANE) >> 26;
+        r.l2 = render8Lane(u - q1 * LANE_1E8);
+        r.l1 = render8Lane(q1);
+    } else {
+        const q1 = mulHiLane(u, M_U64_DIV_1E8_LANE) >> 26;
+        r.l2 = render8Lane(u - q1 * LANE_1E8);
+        const q2 = mulHiLane(q1, M_U64_DIV_1E8_LANE) >> 26;
+        r.l1 = render8Lane(q1 - q2 * LANE_1E8);
+        r.l0 = render8Lane(q2);
+    }
+    return r;
+}
+
+/// The 8 characters starting at position p (0..23) of the 24-character digit string.
+inline fn laneWindow(lanes: Lanes64, p: i64) u64 {
+    const k = p >> 3;
+    const r: u6 = @intCast((p & 7) << 3);
+    const a = if (k == 0) lanes.l0 else (if (k == 1) lanes.l1 else lanes.l2);
+    const b = if (k == 0) lanes.l1 else (if (k == 1) lanes.l2 else @as(u64, 0));
+    return (a >> r) | ((b << (56 - r)) << 8);
+}
+
+/// Integer output of coefficient u (sign length s): writes out and the NUL, returns the length.
+fn toIntegerString64(s: i64, u: u64, out: []u8) i64 {
+    var n = calc.digitLen_int_128(@bitCast(u), 0);
+    if (n == 0) {
+        n = 1;
+    }
+    const lanes = u64ToLanes(u);
+    const p = 24 - n;
+    var j: i64 = 0;
+    while (j < n) : (j += 8) {
+        storeLane(out, s + j, laneWindow(lanes, p + j));
+    }
+    out[@intCast(s + n)] = 0;
+    return s + n;
+}
+
+/// Decimal-point output of an n-digit coefficient u with f digits after the point
+/// (f - n <= 5; f <= 6 when n is 0): writes out and the NUL, returns the length.
+fn toDecimalPointString64(s: i64, u: u64, n: i64, f: i64, out: []u8) i64 {
+    const lanes = u64ToLanes(u);
+    const p = 24 - n;
+    if (n > f) {
+        const ip = n - f;
+        var j: i64 = 0;
+        while (j < ip) : (j += 8) {
+            storeLane(out, s + j, laneWindow(lanes, p + j));
+        }
+        out[@intCast(s + ip)] = ac.ascii_dot;
+        const at = s + ip + 1;
+        j = 0;
+        while (j < f) : (j += 8) {
+            storeLane(out, at + j, laneWindow(lanes, p + ip + j));
+        }
+        out[@intCast(s + n + 1)] = 0;
+        return s + n + 1;
+    }
+    // "0." then f - n zeros, then the n digits: one prefix word, digits stored over its tail.
+    storeLane(out, s, LANE_ZERO_POINT_ZEROS);
+    const at = s + 2 + (f - n);
+    var j: i64 = 0;
+    while (j < n) : (j += 8) {
+        storeLane(out, at + j, laneWindow(lanes, p + j));
+    }
+    out[@intCast(s + 2 + f)] = 0;
+    return s + 2 + f;
+}
+
 /// Renders `x` as text in `formatStyle`, one of the `FORMAT_*` styles. Writes into
 /// `out` (NUL-terminated; `out` must hold >= 64 bytes) and returns the string
 /// length.
 pub fn d128_format(x: D128, formatStyle: i64, out: []u8) i64 {
+    if (((formatStyle == FORMAT_AUTO) or (formatStyle == FORMAT_ENGINEERING)) and d.d128_isFIN(x)) {
+        const c = d.d128_u128(x);
+        if (c.dw1() == 0) {
+            const s: i64 = if (d.d128_signFlag(x)) 1 else 0;
+            out[0] = ac.ascii_minus;
+            const qExp = d.d128_qExp(x);
+            if (qExp == 0) {
+                return toIntegerString64(s, @bitCast(c.dw0()), out);
+            }
+            const n = calc.digitLen_int_128(c.dw0(), 0);
+            const eExp = qExp + (if (n == 0) 0 else n - 1);
+            if ((qExp < 0) and (eExp >= MIN_PLAIN_EXPONENT)) {
+                return toDecimalPointString64(s, @bitCast(c.dw0()), n, -qExp, out);
+            }
+        }
+    }
     return d128ToString(x, formatStyle, out);
 }
 
