@@ -23,17 +23,6 @@ test "pow10_256_entriesMatch" {
     }
 }
 
-test "pow10_320_entriesMatch" {
-    // Region C (the U320 powers): 10^78..10^96, indexed by i = p - 78.
-    var p: i64 = 78;
-    while (p <= 96) : (p += 1) {
-        const i = p - 78;
-        const v = s.big256(pt.pow10_320_dw0(i), pt.pow10_320_dw1(i), pt.pow10_320_dw2(i), pt.pow10_320_dw3(i)) +
-            (s.ubig(pt.pow10_320_dw4(i)) << 256);
-        try t.expectEqual(s.ten(p), v);
-    }
-}
-
 test "pow5_64_entriesMatch" {
     // 5^0..5^13.
     var p: i64 = 0;

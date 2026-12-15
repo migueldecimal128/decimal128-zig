@@ -34,7 +34,6 @@ test {
     _ = @import("tests/primitive_tables_test.zig");
     _ = @import("tests/u128_div10_test.zig");
     _ = @import("tests/u128_div_rem_test.zig");
-    _ = @import("tests/u320_test.zig");
     _ = @import("tests/div192_test.zig");
     _ = @import("tests/barrett_div_rem_pow10_test.zig");
     _ = @import("tests/u256_div_test.zig");
@@ -143,16 +142,6 @@ test {
     // Core wave E — U256Div/U256Sqrt
     _ = @import("primitive/u256_div.zig");
     _ = @import("core/u256_sqrt.zig");
-    // U320 primitives and the U320 square root (written for the D48 domain,
-    // D48ZigWorkOrder.md; nothing in the library uses them now)
-    _ = @import("primitive/u320.zig");
-    _ = @import("primitive/u320_mul.zig");
-    _ = @import("primitive/u320_pow10.zig");
-    _ = @import("primitive/quot320.zig");
-    _ = @import("primitive/div_pow10_recipmul320.zig");
-    _ = @import("primitive/u320_div_mg.zig");
-    _ = @import("primitive/u320_isqrt.zig");
-    _ = @import("core/u320_sqrt.zig");
     // Core wave F — D128 arithmetic + IEEE compare
     _ = @import("core/comparison754.zig");
     _ = @import("core/bexp_minmax.zig");

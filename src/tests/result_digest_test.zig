@@ -33,7 +33,7 @@ const rootnm = @import("../core/d128_rootn.zig");
 const DIGESTS_PATH = "resources/rosetta/digests.tsv";
 const MAX_FILE = 1 << 20;
 
-/// SplitMix64, as in u320_test and digests.md.
+/// SplitMix64, as in digests.md.
 const DigestRng = struct {
     state: u64,
 };
