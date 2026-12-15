@@ -194,6 +194,12 @@ pub inline fn d128_multiply_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnu
             return D128.from_sign_qexp_coeff(prodSignFlag, prodQExp, prod);
         }
     }
+    if (rounding.code == Round.ROUND_TIES_TO_EVEN.code and ctxnull == null) {
+        // A caller whose rounding direction is a variable: ties to even without a
+        // context takes d128_multiply_tte's wide product. The test above takes every
+        // product d128_multiply_tte's own test does, so it need not be repeated.
+        return d128_multiply_slow_tte(x, y);
+    }
     if (rounding.code == Round.ROUND_05_UP.code) {
         // Checked here, not in the slow entry, so that entry stays as it was.
         return d128_multiply05Up_ctxnull(x, y, ctxnull);

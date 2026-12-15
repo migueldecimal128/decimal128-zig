@@ -78,6 +78,12 @@ pub inline fn d128_subtract_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnu
             return D128.new((diff.dw0() ^ borrowMask) -% borrowMask, x.ubdHi64 ^ (borrowMask & (@as(i64, 1) << 49)));
         }
     }
+    if (rounding.code == Round.ROUND_TIES_TO_EVEN.code and ctxnull == null) {
+        // A caller whose rounding direction is a variable: ties to even without a
+        // context takes d128_subtract_tte. Its inline test (one exponent, opposite
+        // signs) is not the one above, and its word paths assume that test missed.
+        return d128_subtract_tte(x, y);
+    }
     if (rounding.code == Round.ROUND_05_UP.code) {
         // Checked here, not in the slow entry, so that entry stays as it was.
         return d128_subtract05Up_ctxnull(x, y, ctxnull);

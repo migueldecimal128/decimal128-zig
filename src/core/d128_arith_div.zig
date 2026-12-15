@@ -409,7 +409,12 @@ inline fn divExactPow10_128(lo_in: u64, hi_in: u64, s: i64) LoHi {
     const qm = mul64(lo, inv0);
     return .{ .lo = qm.lo, .hi = qm.hi +% lo *% inv1 +% hi *% inv0 };
 }
-pub fn d128_divide_rnd(x: D128, y: D128, rnd: Round) D128 {
+/// A caller whose rounding direction is a variable: ties to even takes
+/// d128_divide_tte's word paths, every other direction the general body.
+pub inline fn d128_divide_rnd(x: D128, y: D128, rnd: Round) D128 {
+    if (rnd.code == Round.ROUND_TIES_TO_EVEN.code) {
+        return d128_divide_tte(x, y);
+    }
     return d128_divide_rnd_ctxnull(x, y, rnd, null);
 }
 pub fn d128_divide_ctx(x: D128, y: D128, ctx: *Context) D128 {

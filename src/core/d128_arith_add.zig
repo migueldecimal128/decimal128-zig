@@ -370,6 +370,11 @@ pub inline fn d128_add_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?
         const sum = arith.add_128_128x128(x.ubdLo64, x.ubdHi64, y.ubdLo64, 0);
         return D128.new(sum.dw0(), sum.dw1());
     }
+    if (rounding.code == Round.ROUND_TIES_TO_EVEN.code and ctxnull == null) {
+        // A caller whose rounding direction is a variable: ties to even without a
+        // context takes d128_add_tte's word paths (its inline test is the one above).
+        return d128_add_slow_tte(x, y);
+    }
     if (rounding.code == Round.ROUND_05_UP.code) {
         // Checked here, not in the slow entry, so that entry stays as it was.
         return d128_add05Up_ctxnull(x, y, ctxnull);
