@@ -1,9 +1,9 @@
 //! Transcendental microbenchmark (D48ZigWorkOrder.md Z-12): ns/op for exp / exp10 /
 //! ln / log10 / pow / pown (n > 0 and n < 0) / compound (CompoundD48OnePlusXWorkOrder.md) /
 //! lnp1 / log2p1 / log10p1 / expm1 / exp10m1 (LogP1ExpM1WorkOrder.md)
-//! on the shared pools in
-//! resources/d48/bench_pool.txt (64 inputs per op, the same inputs every port
-//! measures), ties-to-even:
+//! on the transcendental benchmark pools (resources/d48/bench_pool.txt, named for the
+//! D48 work that created them; 64 inputs per op, the same inputs every port measures),
+//! ties-to-even:
 //!   zig build transcendental -Doptimize=ReleaseFast
 //! Each measurement cycles the whole pool (so branch history is realistic), takes
 //! ~30 ms, and reports the min over reps.

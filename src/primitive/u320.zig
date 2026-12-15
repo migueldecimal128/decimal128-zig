@@ -1,6 +1,7 @@
-//! U192 and U320, the D48 domain's integer types: U192 holds a D48 coefficient as a
-//! value (< 10^48 < 2^160, three limbs); U320 holds every D48 intermediate (< 10^96 <
-//! 2^320, five limbs). Both mirror U256: signed i64 limb fields in ascending order
+//! U192 and U320, the integer types written for the D48 domain, which is gone; nothing
+//! in the library uses them now (u320_test.zig tests them). U192 holds a 48-digit
+//! coefficient as a value (< 10^48 < 2^160, three limbs); U320 holds a value below
+//! 10^96 (< 2^320, five limbs). Both mirror U256: signed i64 limb fields in ascending order
 //! (D23), with the arithmetic on unsigned 64-bit limbs.
 //!
 //! In Zig: as U256 (D-Z2), a native integer behind a newtype exposing the signed dword

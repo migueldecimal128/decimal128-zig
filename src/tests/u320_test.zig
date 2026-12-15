@@ -1,4 +1,4 @@
-//! D48 primitives (D48ZigWorkOrder.md Phase 1, Z-11): Swift's ten TestU320
+//! U320 primitives (D48ZigWorkOrder.md Phase 1, Z-11): Swift's ten TestU320
 //! tests with the same SplitMix seeds and draw order, so failure counts compare
 //! across ports. The oracle is native `u1024` arithmetic (no bigint dependency).
 //! Each check counts a failure, as Swift's `#expect`; a test fails at the end

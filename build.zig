@@ -96,7 +96,9 @@ pub fn build(b: *std.Build) void {
     const widesweep_step = b.step("widesweep", "Transcendental sweep (prints to stderr)");
     widesweep_step.dependOn(&run_widesweep.step);
 
-    // Transcendental ns/op on resources/d48/bench_pool.txt (D48ZigWorkOrder.md Z-12).
+    // Transcendental ns/op on the transcendental benchmark pools
+    // (resources/d48/bench_pool.txt, named for the D48 work that created them;
+    // D48ZigWorkOrder.md Z-12).
     // `zig build transcendental -Doptimize=ReleaseFast`.
     const trans_mod = b.createModule(.{
         .root_source_file = b.path("bench/transcendental.zig"),

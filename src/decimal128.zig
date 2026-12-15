@@ -143,7 +143,8 @@ test {
     // Core wave E — U256Div/U256Sqrt
     _ = @import("primitive/u256_div.zig");
     _ = @import("core/u256_sqrt.zig");
-    // U320 primitives and the U320 square root (from the D48 domain, D48ZigWorkOrder.md)
+    // U320 primitives and the U320 square root (written for the D48 domain,
+    // D48ZigWorkOrder.md; nothing in the library uses them now)
     _ = @import("primitive/u320.zig");
     _ = @import("primitive/u320_mul.zig");
     _ = @import("primitive/u320_pow10.zig");

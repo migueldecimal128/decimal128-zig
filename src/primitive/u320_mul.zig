@@ -1,4 +1,5 @@
-//! U320 multiplies for the D48 domain. In every port but Zig, each product is written
+//! U320 multiplies, for the other U320 primitives (nothing else in the library uses
+//! them now; the D48 domain did). In every port but Zig, each product is written
 //! out as 64x64 -> 128 limb products in comba (column) order into an accumulator wide
 //! enough that a column sum never loses a carry -- the shape of mul512_256x256
 //! (DivPow10RecipMul256).
@@ -14,7 +15,7 @@ const U192 = u320m.U192;
 const U320 = u320m.U320;
 const tables = @import("primitive_tables.zig");
 
-/// x * y for two D48 coefficients (each < 2^160, so the product is < 2^320):
+/// x * y for two 48-digit coefficients (each < 2^160, so the product is < 2^320):
 /// the 3x3 comba, nine limb products.
 pub inline fn mul_320_192x192(x: U192, y: U192) U320 {
     const r = @mulWithOverflow(@as(u320, x.v), @as(u320, y.v));
@@ -38,7 +39,7 @@ pub fn mulWide_640_320x320(x: U320, y: U320) Wide640 {
 /// 10^k is read at its own width, never built as a five-limb value: 1 limb for
 /// k <= 19 (10^19 < 2^64), 2 for k <= 38 (region A), 3 for k <= 57 (10^57 <
 /// 2^192; region B's top dword is zero), 4 for k <= 77 (region B), 5 for
-/// 78..96 (region C). Only x's nonzero limbs take part, so a three-limb D48
+/// 78..96 (region C). Only x's nonzero limbs take part, so a three-limb 48-digit
 /// coefficient times 10^k (k <= 19) costs three limb products, not fifteen.
 /// Region B's zero low dword for k >= 64 is part of the value (2^64 divides
 /// 10^k), not padding, and is not special-cased.

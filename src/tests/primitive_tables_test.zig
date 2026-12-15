@@ -24,7 +24,7 @@ test "pow10_256_entriesMatch" {
 }
 
 test "pow10_320_entriesMatch" {
-    // Region C (D48): 10^78..10^96, indexed by i = p - 78.
+    // Region C (the U320 powers): 10^78..10^96, indexed by i = p - 78.
     var p: i64 = 78;
     while (p <= 96) : (p += 1) {
         const i = p - 78;

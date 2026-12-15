@@ -1,7 +1,9 @@
-//! Exact integer floor square root for the D48 sqrt, separate from U256Sqrt's
-//! sqrtFloorScaled, which d128_sqrt keeps using. Scales the coefficient into a 95-96
-//! digit integer R whose exact floor root is 48 digits, then classifies the exact
-//! remainder. The root is the Newton isqrt_320 kernel (U320Isqrt).
+//! Exact integer floor square root of a 48-digit coefficient, the U320 counterpart of
+//! U256Sqrt's sqrtFloorScaled (which d128_sqrt uses). Scales the coefficient into a
+//! 95-96 digit integer R whose exact floor root is 48 digits, then classifies the exact
+//! remainder. The root is the Newton isqrt_320 kernel (U320Isqrt). Nothing in the
+//! library uses it now (the D48 sqrt did; that domain is gone); u320_test.zig tests
+//! the kernels under it.
 
 const std = @import("std");
 const u320m = @import("../primitive/u320.zig");

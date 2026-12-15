@@ -88,7 +88,7 @@ pub fn d128_powFixedPoint(x: D128, y: D128, rounding: Round, ctxnull: ?*Context)
     }
     fx.wordsShiftRight(&o, 5, &w, 11, shift - 256);
 
-    const r = fx.expFixed(&o, neg, 0, false, 42) orelse return null;
+    const r = fx.expFixed(&o, neg, 0, 42) orelse return null;
     // The fraction after z is neither 0 nor a half (expFixed), so the residue is one of the
     // two.
     return finalize.finalize_128_ctxnull(false, r.e10, U128{ .v = r.z }, if (r.aboveHalf) residue.RESIDUE_GT_HALF else residue.RESIDUE_LT_HALF, rounding, ctxnull);

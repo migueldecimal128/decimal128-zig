@@ -237,29 +237,19 @@ inline fn expCore(o: *[5]u64, neg: bool) ?ExpCoreResult {
 
 pub const ExpFixedResult = struct { z: u128, aboveHalf: bool, e10: i64 };
 
-/// The same times 10^n or, when less1, minus 1, as its 34 digits z * 10^e10 and whether
-/// the fraction after z is above a half; the error is below 2^-window of a unit, and with
-/// less1 the result is above 10^33. null when that does not decide the rounding, or near
-/// the ends of the range. It overwrites o.
-pub inline fn expFixed(o: *[5]u64, neg: bool, n: i64, less1: bool, comptime window: u7) ?ExpFixedResult {
+/// The same times 10^n, as its 34 digits z * 10^e10 and whether the fraction after z is
+/// above a half; the error is below 2^-window of a unit. null when that does not decide the
+/// rounding, or near the ends of the range. It overwrites o. (decimal128-c-libbid's expm1
+/// also subtracts 1 here; nothing in this library does.)
+pub inline fn expFixed(o: *[5]u64, neg: bool, n: i64, comptime window: u7) ?ExpFixedResult {
     const core = expCore(o, neg) orelse return null;
     const y = core.y;
     const k = core.k;
     const ten = [2]u64{ ft.p10lo(33), ft.p10hi(33) };
     var w: [5]u64 = undefined;
     wordsMultiply(&w, &y, 3, &ten, 2);
-    var z = wordsToUnsigned128((w[3] >> 60) | (w[4] << 4), (w[2] >> 60) | (w[3] << 4));
-    var fr = wordsToUnsigned128((w[2] << 4) | (w[1] >> 60), (w[1] << 4) | (w[0] >> 60));
-    if (less1) {
-        var one: u128 = 0; // in the last of 128 fraction bits
-        if (k == 33) {
-            z -%= 1;
-        } else if (k - 33 <= 38) {
-            one = ~@as(u128, 0) / fixedTen(k - 33);
-        }
-        z -%= @intFromBool(fr < one);
-        fr -%= one;
-    }
+    const z = wordsToUnsigned128((w[3] >> 60) | (w[4] << 4), (w[2] >> 60) | (w[3] << 4));
+    const fr = wordsToUnsigned128((w[2] << 4) | (w[1] >> 60), (w[1] << 4) | (w[0] >> 60));
     const gap = @as(u128, 1) << (128 - @as(u8, window));
     const half = @as(u128, 1) << 127;
     if ((fr +% gap < 2 *% gap) or (fr -% half +% gap < 2 *% gap)) return null;

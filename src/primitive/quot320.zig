@@ -1,4 +1,4 @@
-//! The 320-bit quotient aggregates of the D48 domain, stored as dword limbs
+//! The 320-bit quotient aggregates of the U320 primitives, stored as dword limbs
 //! (PrimitiveLayer.md D23) and returned by value (CrossPlatformArchitecture.md Section
 //! 5). Quot320Residue: a 320-bit quotient with the residue of the discarded digits, for
 //! the divPow10_q320res_* family. Quot320Rem160: the quotient and remainder (below the

@@ -1,6 +1,6 @@
 //! Shared read-only power-of-ten tables (PrimitiveLayer.md Section 4.5, D16):
 //! 10^0..10^38 as 128-bit entries, 10^39..10^77 as 256-bit entries, the 320-bit powers
-//! the D48 domain reads, and 5^0..5^13. Core reads only the dword surface
+//! the U320 primitives read (nothing else in the library does now), and 5^0..5^13. Core reads only the dword surface
 //! (pow10_128_dw0/_dw1, pow10_256_dw0..3, pow10_320_dw0..4, pow5_64); Primitive composes
 //! whole values from those accessors. Every index is masked (POW10_BCE and its
 //! siblings), so each read is provably in bounds. The values are the same in every
