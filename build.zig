@@ -79,8 +79,8 @@ pub fn build(b: *std.Build) void {
     const swept_step = b.step("swept", "Run the swept microbenchmark");
     swept_step.dependOn(&run_swept.step);
 
-    // D48 sweep (D48ZigWorkOrder.md Z-12): the engine widesweep.py gen-rosetta
-    // reads to regenerate the transc Rosetta files.
+    // Transcendental sweep (D48ZigWorkOrder.md Z-12): the engine widesweep.py
+    // gen-rosetta reads to regenerate the transc Rosetta files.
     const widesweep_mod = b.createModule(.{
         .root_source_file = b.path("bench/widesweep.zig"),
         .target = target,
@@ -93,7 +93,7 @@ pub fn build(b: *std.Build) void {
     widesweep_mod.addOptions("sweep_options", sweep_options);
     const widesweep_exe = b.addExecutable(.{ .name = "widesweep", .root_module = widesweep_mod });
     const run_widesweep = b.addRunArtifact(widesweep_exe);
-    const widesweep_step = b.step("widesweep", "D48 transcendental sweep (prints to stderr)");
+    const widesweep_step = b.step("widesweep", "Transcendental sweep (prints to stderr)");
     widesweep_step.dependOn(&run_widesweep.step);
 
     // Transcendental ns/op on resources/d48/bench_pool.txt (D48ZigWorkOrder.md Z-12).
@@ -107,6 +107,6 @@ pub fn build(b: *std.Build) void {
     trans_mod.link_libc = true; // clock_gettime
     const trans_exe = b.addExecutable(.{ .name = "transcendental", .root_module = trans_mod });
     const run_trans = b.addRunArtifact(trans_exe);
-    const trans_step = b.step("transcendental", "Transcendental ns/op on the shared D48 bench pools");
+    const trans_step = b.step("transcendental", "Transcendental ns/op on the shared bench pools");
     trans_step.dependOn(&run_trans.step);
 }

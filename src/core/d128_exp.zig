@@ -1,18 +1,17 @@
-//! exp(x) = e^x and exp10(x) = 10^x. The finite non-zero magnitude is computed in the
-//! 48-digit D48 domain (D128ExpD48: range reduction, a [12/12] Pade approximation,
-//! three squarings), then rounded once into D128 with the caller's rounding. A
-//! non-special exp/exp10 result is irrational, hence always INEXACT. Correctly rounded
-//! except in the documented 1-ulp gap for arguments very close to 0 in directed modes
-//! (CrossPlatformArchitecture.md Section 12, "Transcendental Accuracy").
+//! exp(x) = e^x and exp10(x) = 10^x. A finite non-zero x is computed in multiple
+//! precision to as many digits as the rounding needs (multi_precision_elementary.zig, Go's
+//! math/decimal method), then rounded once: correctly rounded in every rounding
+//! direction. Ported from decimal128-c (core/src/D128Exp.c).
 
-const std = @import("std");
 const d = @import("d128.zig");
 const D128 = d.D128;
 const ctx_mod = @import("context.zig");
 const Context = ctx_mod.Context;
 const Round = @import("round.zig").Round;
 const verify = @import("../verify.zig").verify;
-const expd48 = @import("d128_exp_d48.zig");
+const finalize = @import("finalize.zig");
+const mpe = @import("multi_precision_elementary.zig");
+
 pub fn d128_exp_tte(x: D128) D128 {
     return d128_exp_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
 }
@@ -23,12 +22,8 @@ pub fn d128_exp_ctx(x: D128, ctx: *Context) D128 {
     return d128_exp_rnd_ctxnull(x, ctx.round, ctx);
 }
 
-/// IEEE 754-2019 Section 9.2 exp(x) = e^x. The finite nonzero magnitude is
-/// computed in the 48-digit D48 domain (range reduction, a [12/12] Pade
-/// approximant, three squarings), then rounded once with the caller's rounding.
-/// A non-special result is irrational, hence always inexact. Correctly rounded,
-/// except within the documented 1-ulp gap (CrossPlatformArchitecture.md,
-/// "Transcendental accuracy").
+/// IEEE 754-2019 Section 9.2 exp(x) = e^x: correctly rounded in every rounding
+/// direction.
 pub fn d128_exp_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (rounding.code == Round.ROUND_05_UP.code) {
         // Cold route: toward zero, then fix the last digit (round05_up.zig).
@@ -65,7 +60,13 @@ fn expDispatch(x: D128, isExp10: bool, rounding: Round, ctxnull: ?*Context) D128
         if (d.d128_isZER(x)) {
             return d.d128_fromInt64(1); // exp(±0) = 1 exactly
         }
-        return if (isExp10) expd48.exp10ImplFNZ_d48(x, rounding, ctxnull) else expd48.expImplFNZ_d48(x, rounding, ctxnull);
+        // |x| >= 10^6: the result overflows (x > 0) or underflows to 0 (x < 0).
+        if (d.d128_sciExp(x) >= 6) {
+            return if (d.d128_signFlag(x)) finalize.finalizeUnderflowFullySwamped(false, rounding, ctxnull) else finalize.finalizeOverflow_ctxnull(false, rounding, ctxnull);
+        }
+        const u = mpe.unpackedFromD128(x);
+        const r = if (isExp10) mpe.multiPrecisionExp10_128(u) else mpe.multiPrecisionExp128(u);
+        return mpe.roundUnroundedResult_ctxnull(r, rounding, ctxnull);
     }
     if (d.d128_isNAN(x)) {
         return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);

@@ -1,12 +1,13 @@
-//! D48 gap-line identity (D48ZigWorkOrder.md Phase 0b / 4; Swift TestD48GapLines,
-//! C test_d48_gap_lines, Rust d48_gap_lines.rs). The D48 files in
-//! resources/rosetta/native comment out each line the D48 configuration doesn't
-//! get right, recording the reference D48 answer:
+//! D48 gap lines (D48ZigWorkOrder.md Phase 0b / 4; Swift TestD48GapLines, C
+//! test_d48_gap_lines, Rust d48_gap_lines.rs). The D48 files in resources/rosetta/native
+//! comment out each line the D48 configuration doesn't get right, recording the
+//! reference D48 answer:
 //!   // gap: <line with the correct result> | d48: <D48 result>
 //!   // pow-cohort: ...   // compound-1+x: ...   (punchlist bugs, same note shape)
-//! Zig must give exactly the recorded D48 answer on every such line (bitwise:
-//! value and cohort). A difference, including a line Zig now gets right, is a
-//! bug in one of the ports.
+//! Zig has no D48: every transcendental function is computed in multiple precision as
+//! Go's math/decimal computes them (multi_precision_elementary.zig), correctly rounded.
+//! So on every such line Zig must give the line's own result, the correct one (bitwise:
+//! value and cohort), and never the D48 answer.
 
 const std = @import("std");
 const Round = @import("../core/round.zig").Round;
@@ -94,24 +95,25 @@ fn checkFile(a: std.mem.Allocator, io: std.Io, file: []const u8) FileResult {
         const arrow = for (body[0..nb], 0..) |t, i| {
             if (std.mem.eql(u8, t, "->")) break i;
         } else std.debug.panic("no '->': {s}", .{line});
-        const d48Text = std.mem.trim(u8, rest[bar + " | d48: ".len ..], " \t");
+        if (arrow + 1 >= nb) std.debug.panic("bad note line: {s}", .{line});
+        const wantText = body[arrow + 1];
 
         const got = evaluate(body[0], mode(body[1]), body[2..arrow]);
         r.counts[ti] += 1;
-        const want = parse(d48Text);
+        const want = parse(wantText);
         if (!d.d128_bitwiseEQ(got, want)) {
             r.diffs += 1;
             if (r.diffs <= 20) {
                 var buf: [64]u8 = undefined;
                 const n = printm.d128_format(got, printm.FORMAT_AUTO, &buf);
-                std.debug.print("    {s}: {s} | d48: {s} | zig: {s}\n", .{ tag, rest[colon + 1 .. bar], d48Text, buf[0..@intCast(n)] });
+                std.debug.print("    {s}: {s} | zig: {s}\n", .{ tag, rest[colon + 1 .. bar], buf[0..@intCast(n)] });
             }
         }
     }
     return r;
 }
 
-test "everyRecordedD48AnswerMatches" {
+test "everyRecordedD48GapIsCorrect" {
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -142,7 +144,7 @@ test "everyRecordedD48AnswerMatches" {
     var diffs: usize = 0;
     for (expected) |e| {
         const r = checkFile(a, io, e.file);
-        std.debug.print("\n=== {s} recorded D48 answers: gap {d}, pow-cohort {d}, compound-1+x {d}; {d} differ ===\n", .{ e.file, r.counts[0], r.counts[1], r.counts[2], r.diffs });
+        std.debug.print("\n=== {s} recorded D48 gaps: gap {d}, pow-cohort {d}, compound-1+x {d}; {d} not correct ===\n", .{ e.file, r.counts[0], r.counts[1], r.counts[2], r.diffs });
         for (e.counts, r.counts, TAGS) |want, got, tag| {
             if (want != got) std.debug.panic("{s}: {s} line count {d}, expected {d}", .{ e.file, tag, got, want });
             total += got;
@@ -151,7 +153,7 @@ test "everyRecordedD48AnswerMatches" {
     }
     try std.testing.expectEqual(@as(usize, 498), total);
     if (diffs != 0) {
-        std.debug.print("{d} lines where Zig differs from the recorded D48 answer\n", .{diffs});
-        return error.D48GapLineDifferences;
+        std.debug.print("{d} lines where Zig does not give the correct result\n", .{diffs});
+        return error.D48GapLinesNotCorrect;
     }
 }

@@ -1,0 +1,369 @@
+//! Fixed-point exp and ln, for pow (d128_pow_fixed_point.zig). Words are least significant
+//! first. Products keep the high words and drop the rest, so each is low by less than one
+//! last bit. Ported from decimal128-c (core/include/FixedPointExpLog.h), which copied them
+//! from decimal128-c-libbid 7180e91 (src/bid_fixed.h and src/bid_explog.h); only expFixed
+//! differs from there: it returns the digits, the exponent and whether the fraction is
+//! above a half, which the caller rounds, instead of a BID value. Only what pow uses is
+//! here. The tables are in elementary_tables.zig.
+//!
+//! In Zig: C's unsigned __int128 is u128, and the unsigned arithmetic wraps (+%, -%, *%)
+//! wherever C's does. Mixed shift, bitwise and arithmetic expressions are parenthesized as
+//! C groups them (Zig puts &, ^ and | at one level, above the comparisons).
+
+const ft = @import("finalize_tte.zig"); // p10lo, p10hi, bitLen_u64, add64, sub64
+const tables = @import("../primitive/elementary_tables.zig");
+
+/// Three words, least significant first: 192 fraction bits unless said otherwise.
+pub const FixedThreeWords = [3]u64;
+
+/// u128_of(hi, lo).
+pub inline fn wordsToUnsigned128(hi: u64, lo: u64) u128 {
+    return (@as(u128, hi) << 64) | lo;
+}
+
+/// 10^k for k from 0 to 38 (C's fixed_ten).
+pub inline fn fixedTen(k: i64) u128 {
+    return wordsToUnsigned128(ft.p10hi(k), ft.p10lo(k));
+}
+
+inline fn low64(a: u128) u64 {
+    return @truncate(a);
+}
+inline fn high64(a: u128) u64 {
+    return @truncate(a >> 64);
+}
+
+inline fn fixedLoad(p: *const [3]u64) FixedThreeWords {
+    return p.*;
+}
+inline fn fixedTop(p: *const [3]u64) u128 {
+    return wordsToUnsigned128(p[2], p[1]);
+}
+inline fn fixedOf(a: u128) FixedThreeWords {
+    return .{ 0, low64(a), high64(a) };
+}
+
+/// a + b and the carry out (C's f3_add).
+inline fn fixedAdd(a: FixedThreeWords, b: FixedThreeWords, carry: *u64) FixedThreeWords {
+    const s0 = ft.add64(a[0], b[0], 0);
+    const s1 = ft.add64(a[1], b[1], s0.c);
+    const s2 = ft.add64(a[2], b[2], s1.c);
+    carry.* = s2.c;
+    return .{ s0.v, s1.v, s2.v };
+}
+
+/// a - b (C's f3_sub).
+inline fn fixedSubtract(a: FixedThreeWords, b: FixedThreeWords) FixedThreeWords {
+    const s0 = ft.sub64(a[0], b[0], 0);
+    const s1 = ft.sub64(a[1], b[1], s0.c);
+    const s2 = ft.sub64(a[2], b[2], s1.c);
+    return .{ s0.v, s1.v, s2.v };
+}
+
+inline fn product(a: u64, b: u64) u128 {
+    return @as(u128, a) * @as(u128, b);
+}
+
+/// The high 192 bits of a * b (C's f3_mul).
+inline fn fixedMultiply(a: FixedThreeWords, b: FixedThreeWords) FixedThreeWords {
+    var t: u128 = product(a[0], b[0]);
+    t = product(a[0], b[1]) +% high64(t);
+    const r1 = low64(t);
+    t = product(a[0], b[2]) +% high64(t);
+    var r2 = low64(t);
+    var r3 = high64(t);
+    t = product(a[1], b[0]) +% r1;
+    var c = high64(t);
+    t = product(a[1], b[1]) +% r2 +% c;
+    r2 = low64(t);
+    c = high64(t);
+    t = product(a[1], b[2]) +% r3 +% c;
+    r3 = low64(t);
+    const r4 = high64(t);
+    t = product(a[2], b[0]) +% r2;
+    c = high64(t);
+    t = product(a[2], b[1]) +% r3 +% c;
+    r3 = low64(t);
+    c = high64(t);
+    t = product(a[2], b[2]) +% r4 +% c;
+    return .{ r3, low64(t), high64(t) };
+}
+
+/// The high 128 bits of a * b (C's mulhi128).
+inline fn multiplyHigh128(a: u128, b: u128) u128 {
+    const a0 = low64(a);
+    const a1 = high64(a);
+    const b0 = low64(b);
+    const b1 = high64(b);
+    const x = product(a0, b1);
+    const y = product(a1, b0);
+    const m = (product(a0, b0) >> 64) +% low64(x) +% low64(y);
+    return product(a1, b1) +% (x >> 64) +% (y >> 64) +% (m >> 64);
+}
+
+/// r[0 .. na+nb) = a * b (C's words_mul).
+pub inline fn wordsMultiply(r: [*]u64, a: [*]const u64, na: usize, b: [*]const u64, nb: usize) void {
+    for (0..na + nb) |i| r[i] = 0;
+    for (0..na) |i| {
+        var c: u64 = 0;
+        for (0..nb) |j| {
+            const t = product(a[i], b[j]) +% r[i + j] +% c;
+            r[i + j] = low64(t);
+            c = high64(t);
+        }
+        r[i + nb] = c;
+    }
+}
+
+/// r[0 .. n) = a[0 .. na) >> s, s >= 0 (C's words_shr).
+pub inline fn wordsShiftRight(r: [*]u64, n: usize, a: [*]const u64, na: usize, s: i64) void {
+    const ws: usize = @intCast(s >> 6);
+    const bs: u6 = @intCast(s & 63);
+    for (0..n) |i| {
+        const lo: u64 = if (i + ws < na) a[i + ws] else 0;
+        const hi: u64 = if (i + ws + 1 < na) a[i + ws + 1] else 0;
+        const back: u6 = @truncate(64 - @as(u7, bs)); // used only when bs != 0
+        r[i] = if (bs == 0) lo else ((lo >> bs) | (hi << back));
+    }
+}
+
+/// a = -a (C's words_negate).
+pub inline fn wordsNegate(a: [*]u64, n: usize) void {
+    var b: u64 = 0;
+    for (0..n) |i| {
+        const s = ft.sub64(0, a[i], b);
+        a[i] = s.v;
+        b = s.c;
+    }
+}
+
+/// c * 10^q for c < 10^34 and -80 <= q < 0, as p / 2^(the return value) (C's words_decimal).
+inline fn wordsDecimal(p: *[7]u64, c: u128, q: i64) i64 {
+    const j = (15 - q) >> 4;
+    const m = ft.p10lo(16 * j + q);
+    var cw: [3]u64 = undefined;
+    var t: u128 = product(low64(c), m);
+    cw[0] = low64(t);
+    t = product(high64(c), m) +% high64(t);
+    cw[1] = low64(t);
+    cw[2] = high64(t);
+    const ju: usize = @intCast(j);
+    wordsMultiply(p, &cw, 3, &tables.FIXED_P10[ju], 4);
+    return tables.FIXED_P10_SHIFT[ju];
+}
+
+const ExpCoreResult = struct { y: FixedThreeWords, k: i64 };
+
+/// e^x for |x| = o, at most 14200, as y 10^k: y has 188 fraction bits, its error is below 6
+/// of the last, and it is 1 or a last bit less, to 10. null, never in practice, when r is
+/// not below ln 10 as computed. It overwrites o.
+inline fn expCore(o: *[5]u64, neg: bool) ?ExpCoreResult {
+    const f = o; // the fraction is f[0 .. 4)
+    var whole: i64 = @bitCast(o[4]);
+    if (neg) { // x, rounded down
+        whole = -%whole -% @as(i64, @intFromBool((f[0] | f[1] | f[2] | f[3]) != 0));
+        wordsNegate(f, 4);
+    }
+    // k, then r in [0, ln 10). The estimate of k is off by at most 1.
+    const t = (@as(f64, @floatFromInt(whole)) + @as(f64, @floatFromInt(f[3])) * 0x1p-64) * 0.43429448190325182765;
+    var k: i64 = @intFromFloat(t);
+    k -= @intFromBool(@as(f64, @floatFromInt(k)) > t);
+    const ak: u64 = @abs(k);
+    var kl: [5]u64 = undefined;
+    var r: [4]u64 = undefined;
+    var b: u64 = 0;
+    const akw = [1]u64{ak};
+    wordsMultiply(&kl, &akw, 1, &tables.FIXED_LN10, 4);
+    const ki: i64 = @bitCast(2 *% ak +% kl[4]);
+    if (k >= 0) {
+        for (0..4) |i| {
+            const s = ft.sub64(f[i], kl[i], b);
+            r[i] = s.v;
+            b = s.c;
+        }
+        whole = whole -% (ki +% @as(i64, @bitCast(b)));
+    } else {
+        for (0..4) |i| {
+            const s = ft.add64(f[i], kl[i], b);
+            r[i] = s.v;
+            b = s.c;
+        }
+        whole = whole +% (ki +% @as(i64, @bitCast(b)));
+    }
+    if (whole < 0) {
+        k -= 1;
+        b = 0;
+        for (0..4) |i| {
+            const s = ft.add64(r[i], tables.FIXED_LN10[i], b);
+            r[i] = s.v;
+            b = s.c;
+        }
+        whole = whole +% (2 +% @as(i64, @bitCast(b)));
+    } else if ((whole > 2) or ((whole == 2) and (r[3] > tables.FIXED_LN10[3]))) {
+        k += 1;
+        b = 0;
+        for (0..4) |i| {
+            const s = ft.sub64(r[i], tables.FIXED_LN10[i], b);
+            r[i] = s.v;
+            b = s.c;
+        }
+        whole = whole -% (2 +% @as(i64, @bitCast(b)));
+    }
+    // r = index1/4 + index2/32 + index3/256 + s, the s < 2^-8 being low by at most 1.1 last bits
+    const wholeBits: u32 = @truncate(@as(u64, @bitCast(whole)));
+    const index1: u32 = (wholeBits << 2) | @as(u32, @intCast(r[3] >> 62));
+    const index2: u32 = @as(u32, @intCast(r[3] >> 59)) & 7;
+    const index3: u32 = @as(u32, @intCast(r[3] >> 56)) & 7;
+    if (index1 > 9) return null;
+    const s: FixedThreeWords = .{ r[1], r[2], r[3] & ((@as(u64, 1) << 56) - 1) };
+    // e = e^s - 1 = s + s^2 (1/2! + s/3! + ... + s^18/20!). The high terms need 128 bits.
+    const s2 = wordsToUnsigned128(s[2], s[1]);
+    var h = fixedTop(&tables.FIXED_FACT[20]);
+    var n: usize = 19;
+    while (n >= 9) : (n -= 1) h = fixedTop(&tables.FIXED_FACT[n]) +% multiplyHigh128(h, s2);
+    var p = fixedOf(h);
+    var none: u64 = 0;
+    n = 8;
+    while (n >= 2) : (n -= 1) p = fixedAdd(fixedLoad(&tables.FIXED_FACT[n]), fixedMultiply(p, s), &none);
+    const e = fixedAdd(s, fixedMultiply(fixedMultiply(s, s), p), &none);
+    // Last bits of error, all told: e below 2.7, m below 4.5 (2^-192); a below 1.9, and y
+    // below 6 (2^-188). Times 10^33, that is below 2^-75 of a unit in the last place.
+    var m = fixedLoad(&tables.EXP_T3[index3]);
+    m = fixedAdd(fixedAdd(m, e, &none), fixedMultiply(m, e), &none);
+    var a = fixedLoad(&tables.EXP_T1[index1]);
+    a = fixedAdd(a, fixedMultiply(a, fixedLoad(&tables.EXP_T2[index2])), &none);
+    return .{ .y = fixedAdd(a, fixedMultiply(a, m), &none), .k = k };
+}
+
+pub const ExpFixedResult = struct { z: u128, aboveHalf: bool, e10: i64 };
+
+/// The same times 10^n or, when less1, minus 1, as its 34 digits z * 10^e10 and whether
+/// the fraction after z is above a half; the error is below 2^-window of a unit, and with
+/// less1 the result is above 10^33. null when that does not decide the rounding, or near
+/// the ends of the range. It overwrites o.
+pub inline fn expFixed(o: *[5]u64, neg: bool, n: i64, less1: bool, comptime window: u7) ?ExpFixedResult {
+    const core = expCore(o, neg) orelse return null;
+    const y = core.y;
+    const k = core.k;
+    const ten = [2]u64{ ft.p10lo(33), ft.p10hi(33) };
+    var w: [5]u64 = undefined;
+    wordsMultiply(&w, &y, 3, &ten, 2);
+    var z = wordsToUnsigned128((w[3] >> 60) | (w[4] << 4), (w[2] >> 60) | (w[3] << 4));
+    var fr = wordsToUnsigned128((w[2] << 4) | (w[1] >> 60), (w[1] << 4) | (w[0] >> 60));
+    if (less1) {
+        var one: u128 = 0; // in the last of 128 fraction bits
+        if (k == 33) {
+            z -%= 1;
+        } else if (k - 33 <= 38) {
+            one = ~@as(u128, 0) / fixedTen(k - 33);
+        }
+        z -%= @intFromBool(fr < one);
+        fr -%= one;
+    }
+    const gap = @as(u128, 1) << (128 - @as(u8, window));
+    const half = @as(u128, 1) << 127;
+    if ((fr +% gap < 2 *% gap) or (fr -% half +% gap < 2 *% gap)) return null;
+    // The last exponent in range is left out, for rounding up to the next.
+    const e10 = k + n - 33;
+    const ten33 = fixedTen(33);
+    if ((z < ten33) or (z >= 10 *% ten33) or (e10 < -6176) or (e10 > 6110)) return null;
+    return .{ .z = z, .aboveHalf = fr >= half, .e10 = e10 };
+}
+
+/// s += f (C's addFraction).
+inline fn addFraction(s: *[4]u64, f: *const [3]u64) void {
+    var b: u64 = 0;
+    for (0..3) |i| {
+        const t = ft.add64(s[i], f[i], b);
+        s[i] = t.v;
+        b = t.c;
+    }
+    s[3] +%= b;
+}
+
+/// s += k (whole + f / 2^256), to within a last bit (C's addMultiple).
+pub inline fn addMultiple(s: *[4]u64, f: *const [4]u64, whole: u64, k: i64) void {
+    const a: u64 = @abs(k);
+    var p: [5]u64 = undefined;
+    const aw = [1]u64{a};
+    wordsMultiply(&p, &aw, 1, f, 4);
+    p[4] +%= whole *% a;
+    var b: u64 = 0;
+    if (k >= 0) {
+        for (0..4) |i| {
+            const t = ft.add64(s[i], p[i + 1], b);
+            s[i] = t.v;
+            b = t.c;
+        }
+    } else {
+        for (0..4) |i| {
+            const t = ft.sub64(s[i], p[i + 1], b);
+            s[i] = t.v;
+            b = t.c;
+        }
+    }
+}
+
+/// v = (1 + v) a / 2^bits - 1, exactly, with a / 2^bits just above 1 / (1 + v) (C's shrink).
+inline fn shrink(v: *[3]u64, a: u64, comptime bits: u6) void {
+    var w: [4]u64 = undefined;
+    const aw = [1]u64{a};
+    wordsMultiply(&w, &aw, 1, v, 3);
+    w[3] +%= a;
+    const back: u6 = 64 - @as(u7, bits);
+    for (0..3) |i| v[i] = (w[i] >> bits) | (w[i + 1] << back);
+}
+
+/// s += ln(1 + v), to within 3 last bits. It overwrites v (C's lnCore).
+pub inline fn lnCore(v: *[3]u64, s: *[4]u64) void {
+    var i: usize = @intCast(v[2] >> 61);
+    addFraction(s, &tables.LOG_T1[i]);
+    shrink(v, tables.LOG_A1[i], 6);
+    i = @intCast(v[2] >> 58);
+    addFraction(s, &tables.LOG_T2[i]);
+    shrink(v, tables.LOG_A2[i], 9);
+    i = @intCast(v[2] >> 55);
+    addFraction(s, &tables.LOG_T3[i]);
+    shrink(v, tables.LOG_A3[i], 12);
+    // ln(1 + z) = z - z^2 (1/2 - z/3 + ... - z^23/25). The high terms need 128 bits.
+    const z = fixedLoad(v);
+    const z2 = wordsToUnsigned128(z[2], z[1]);
+    var h = fixedTop(&tables.FIXED_INV[25]);
+    var n: usize = 24;
+    while (n >= 9) : (n -= 1) h = fixedTop(&tables.FIXED_INV[n]) -% multiplyHigh128(h, z2);
+    var p = fixedOf(h);
+    n = 8;
+    while (n >= 2) : (n -= 1) p = fixedSubtract(fixedLoad(&tables.FIXED_INV[n]), fixedMultiply(p, z));
+    const l = fixedSubtract(z, fixedMultiply(fixedMultiply(z, z), p));
+    addFraction(s, &l);
+}
+
+/// |ln(1 + d * 10^q)| or, when neg, |ln(1 - d * 10^q)|, as m / 2^(the return value), for
+/// d * 10^q below 2^-16. The error is below 2^-187 of it (C's lnNear1).
+pub inline fn lnNear1(d: u128, q: i64, neg: bool, m: *[4]u64) i64 {
+    var p: [7]u64 = undefined;
+    const sh = wordsDecimal(&p, d, q);
+    var top: usize = 6;
+    while (p[top] == 0) top -= 1;
+    const cut = 64 * @as(i64, @intCast(top)) + ft.bitLen_u64(p[top]) - 192;
+    var z: FixedThreeWords = undefined; // |x - 1| = z / 2^(192 + g), and the same as a fraction
+    var f: FixedThreeWords = undefined;
+    wordsShiftRight(&z, 3, &p, 7, cut);
+    const g = sh - cut - 192;
+    wordsShiftRight(&f, 3, &z, 3, g);
+    var h = fixedLoad(&tables.FIXED_INV[13]);
+    var carry: u64 = 0;
+    var n: usize = 12;
+    while (n >= 2) : (n -= 1) {
+        const t = fixedMultiply(h, f);
+        h = if (neg) fixedAdd(fixedLoad(&tables.FIXED_INV[n]), t, &carry) else fixedSubtract(fixedLoad(&tables.FIXED_INV[n]), t);
+    }
+    const t = fixedMultiply(z, fixedMultiply(f, h));
+    carry = 0;
+    const y = if (neg) fixedAdd(z, t, &carry) else fixedSubtract(z, t);
+    m[0] = y[0];
+    m[1] = y[1];
+    m[2] = y[2];
+    m[3] = carry;
+    return 192 + g;
+}

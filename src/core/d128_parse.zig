@@ -1,9 +1,9 @@
-//! Parse a decimal128 (and the exact 48-digit D48, d48_parse) from text. Accepts an
-//! optional sign, a coefficient with an optional '.', an optional 'E'/'e' exponent, '_'
-//! digit separators, Inf / Infinity, and NaN / qNaN / sNaN with an optional decimal
-//! payload (words case-insensitive). `d128_parse_ctxnull` is the general body: on
-//! syntactic failure it returns null and signals invalidOperation on a non-null context.
-//! `d128_parseOrNaN` is best effort: a quiet NaN on failure, never null.
+//! Parse a decimal128 from text. Accepts an optional sign, a coefficient with an optional
+//! '.', an optional 'E'/'e' exponent, '_' digit separators, Inf / Infinity, and NaN / qNaN
+//! / sNaN with an optional decimal payload (words case-insensitive). `d128_parse_ctxnull`
+//! is the general body: on syntactic failure it returns null and signals invalidOperation
+//! on a non-null context. `d128_parseOrNaN` is best effort: a quiet NaN on failure, never
+//! null.
 //!
 //! Holder structs replace multiple return values: each packet fully describes its
 //! layer's output, so callers never carry loose locals alongside the status.
@@ -15,8 +15,6 @@ const std = @import("std");
 const a = @import("d128_constants.zig");
 const d = @import("d128.zig");
 const D128 = d.D128;
-const d48mod = @import("d48.zig");
-const D48 = d48mod.D48;
 const ctx_mod = @import("context.zig");
 const Context = ctx_mod.Context;
 const Round = @import("round.zig").Round;
@@ -97,79 +95,6 @@ pub fn d128_parseOrNaN(s: []const u8) D128 {
         return out;
     }
     return d.D128_QNAN0;
-}
-
-// MARK: - D48 parse (exact <= 48-digit coefficient form)
-
-/// Parse a `D48` exactly: an optional sign, digits with at most one '.', an
-/// optional exponent; at most 48 significant digits. Traps on malformed or
-/// inexact input. A zero parses to D48_ZERO (no -0).
-pub fn d48_parse(s: []const u8) D48 {
-    // The D128 parser builds a U128 coefficient, which cannot hold 48 digits, so D48
-    // has its own: used for constants and tests only.
-    var i: usize = 0;
-    var sign = false;
-    if ((i < s.len) and ((s[i] == a.ascii_plus) or (s[i] == a.ascii_minus))) {
-        sign = s[i] == a.ascii_minus;
-        i += 1;
-    }
-    var coeff: u160 = 0;
-    var sigDigits: i64 = 0;
-    var anyDigit = false;
-    var fracDigits: i64 = 0;
-    var hasDot = false;
-    while (i < s.len) : (i += 1) {
-        const ch = s[i];
-        if ((ch >= a.ascii_0) and (ch <= a.ascii_9)) {
-            anyDigit = true;
-            if (hasDot) {
-                fracDigits += 1;
-            }
-            if ((coeff != 0) or (ch != a.ascii_0)) {
-                sigDigits += 1;
-            }
-            if (sigDigits > 48) {
-                impossible("D48 parse: more than 48 significant digits");
-            }
-            coeff = coeff * 10 + (ch - a.ascii_0);
-        } else if ((ch == a.ascii_dot) and !hasDot) {
-            hasDot = true;
-        } else {
-            break;
-        }
-    }
-    if (!anyDigit) {
-        impossible("D48 parse error");
-    }
-    var exp: i64 = 0;
-    if ((i < s.len) and ((s[i] == 'e') or (s[i] == 'E'))) {
-        i += 1;
-        var expSign = false;
-        if ((i < s.len) and ((s[i] == a.ascii_plus) or (s[i] == a.ascii_minus))) {
-            expSign = s[i] == a.ascii_minus;
-            i += 1;
-        }
-        const start = i;
-        while ((i < s.len) and (s[i] >= a.ascii_0) and (s[i] <= a.ascii_9)) : (i += 1) {
-            exp = exp * 10 + (s[i] - a.ascii_0);
-            if (exp > 1_000_000_000) {
-                impossible("D48 parse: exponent out of range");
-            }
-        }
-        if (i == start) {
-            impossible("D48 parse error");
-        }
-        if (expSign) {
-            exp = -exp;
-        }
-    }
-    if (i != s.len) {
-        impossible("D48 parse error");
-    }
-    if (coeff == 0) {
-        return d48mod.D48_ZERO; // the internal domain has no −0
-    }
-    return d48mod.d48_fromSignQExp_160(sign, exp - fracDigits, .{ .v = coeff });
 }
 
 // MARK: - Byte cursor (reads past the end return 0)

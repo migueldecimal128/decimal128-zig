@@ -1,17 +1,15 @@
-//! IEEE 754-2019 Section 9.2 pown(x, n): x raised to a signed integer power.
-//! Left-to-right binary exponentiation in the 48-digit D48 domain with a single final
-//! round (n >= 3 and n <= -2; n <= -2 first tries the exact 2^a / 5^b rule), exact fast
-//! paths for n in {0, +-1, 2} and |x| in {1, 10}, plus the special classes (zero /
-//! infinity / NaN). For |n| > 2^31 the result comes from pown_largeN's log route, whose
-//! error does not grow with n (PownLargeNWorkOrder.md). Correctly rounded except in the
-//! documented 1-ulp gap for bases very close to 1 in directed modes
-//! (CrossPlatformArchitecture.md Section 12, "Transcendental Accuracy").
+//! IEEE 754-2019 §9.2 pown(x, n) = x^n, Go's math/decimal Pown: the special cases and the
+//! exact powers decided from the coefficients, and the rest computed in multiple
+//! precision (multi_precision_elementary.zig) and rounded once, so that the results are
+//! Go's bit for bit under ties to even. Go rounds only to nearest with ties to even; the
+//! other rounding directions round the same 37 digits and sticky bit, which serve any
+//! direction. The flags are the port's: zero to a negative power is a division by zero,
+//! and the rounding signals inexact, overflow and underflow. Ported from decimal128-c
+//! (core/src/D128Pown.c).
 //!
-//! In Zig: n is i64 and every value of it is valid (D48ZigWorkOrder.md Z-8): |n| is
-//! taken as u64 (@abs) and every product with n is formed in i128, so n = minInt(i64)
-//! follows the rules (overflow / full underflow / +-1) instead of overflowing.
+//! In Zig: n is i64 and every value of it is valid: |n| is taken as u64 (@abs), so n =
+//! minInt(i64) needs no special case.
 
-const std = @import("std");
 const d = @import("d128.zig");
 const D128 = d.D128;
 const ctx_mod = @import("context.zig");
@@ -19,37 +17,182 @@ const Context = ctx_mod.Context;
 const Round = @import("round.zig").Round;
 const residue = @import("../primitive/residue.zig");
 const finalize = @import("finalize.zig");
-const compare = @import("d128_arith_compare.zig");
 const divmod = @import("d128_arith_div.zig");
 const mul = @import("d128_arith_mul.zig");
 const tables = @import("../primitive/primitive_tables.zig");
 const arith = @import("../primitive/u128_arith.zig");
-const verify = @import("../verify.zig").verify;
-const d48mod = @import("d48.zig");
-const logd48 = @import("d128_log_d48.zig");
-const d48div = @import("d48_div.zig");
-const D48 = d48mod.D48;
-const decide = @import("d48_decide.zig");
 const U128 = @import("../primitive/u128.zig").U128;
-const U320 = @import("../primitive/u320.zig").U320;
-const addsub48 = @import("d48_addsub.zig");
-const d48fma = @import("d48_fma.zig");
-const lc = @import("d48_log_constants.zig");
-
-inline fn imin(a: i64, b: i64) i64 {
-    return if (a < b) a else b;
-}
-inline fn imax(a: i64, b: i64) i64 {
-    return if (a > b) a else b;
-}
-const expd48 = @import("d128_exp_d48.zig");
+const ft = @import("finalize_tte.zig"); // mul64, add64, bitLen_u64, p10lo
+const mpe = @import("multi_precision_elementary.zig");
 const Flags = @import("flags.zig").Flags;
 const round05Up = @import("round05_up.zig");
-const D128_TEN = d.d128_fromInt64(10);
-const D128_ONE = d.d128_fromInt64(1);
 
-const POWN_QEXP_OVER: i64 = 6200;
-const POWN_QEXP_UNDER: i64 = -6250;
+// MARK: - small n: the exact power, rounded once
+
+/// The exact path keeps c^|n| whole when it fits in this many bits (16 words).
+const EXACT_POWER_MAX_BITS: u64 = 1024;
+const EXACT_POWER_MAX_WORDS: usize = EXACT_POWER_MAX_BITS / 64;
+
+/// The digits the exact path hands to the rounding: the format's 34 and 3 more, as the
+/// multiple-precision path does, so a nonzero remainder below them only needs to be
+/// marked (RESIDUE_LT_HALF), never compared with a half.
+const EXACT_POWER_KEPT_DIGITS: i64 = 37;
+
+fn trimmedWordCount(words: [*]const u64, countIn: usize) usize {
+    var count = countIn;
+    while (count > 0 and words[count - 1] == 0) {
+        count -= 1;
+    }
+    return count;
+}
+
+fn wordStringBitLength(words: [*]const u64, count: usize) i64 {
+    return if (count == 0) 0 else 64 * @as(i64, @intCast(count - 1)) + ft.bitLen_u64(words[count - 1]);
+}
+
+/// multiplyWordStrings sets product (room for aCount + bCount words) to a * b and returns
+/// its word count without leading zero words.
+fn multiplyWordStrings(product: [*]u64, a: [*]const u64, aCount: usize, b: [*]const u64, bCount: usize) usize {
+    @memset(product[0 .. aCount + bCount], 0);
+    for (0..aCount) |i| {
+        var carry: u64 = 0;
+        for (0..bCount) |j| {
+            const p = ft.mul64(a[i], b[j]);
+            const s1 = ft.add64(p.lo, product[i + j], 0);
+            const s2 = ft.add64(s1.v, carry, 0);
+            product[i + j] = s2.v;
+            carry = p.hi +% s1.c +% s2.c;
+        }
+        product[i + bCount] = carry;
+    }
+    return trimmedWordCount(product, aCount + bCount);
+}
+
+/// multiplyWordStringBySmall multiplies words (count words, room for one more) by factor
+/// in place and returns the new count.
+fn multiplyWordStringBySmall(words: [*]u64, count: usize, factor: u64) usize {
+    var carry: u64 = 0;
+    for (0..count) |i| {
+        const p = ft.mul64(words[i], factor);
+        const s = ft.add64(p.lo, carry, 0);
+        words[i] = s.v;
+        carry = p.hi +% s.c;
+    }
+    words[count] = carry;
+    return trimmedWordCount(words, count + 1);
+}
+
+/// powerOfTenWords sets words (room for WORD_STRING_MAX_WORDS) to 10^digits and returns
+/// its word count.
+fn powerOfTenWords(words: [*]u64, digitsIn: i64) usize {
+    var digits = digitsIn;
+    words[0] = 1;
+    var count: usize = 1;
+    while (digits >= 19) : (digits -= 19) {
+        count = multiplyWordStringBySmall(words, count, ft.p10lo(19));
+    }
+    if (digits > 0) {
+        count = multiplyWordStringBySmall(words, count, ft.p10lo(digits));
+    }
+    return count;
+}
+
+/// exactCoefficientPower sets power (room for 2 * EXACT_POWER_MAX_WORDS words) to
+/// coefficient^count, by squaring and multiplying, and returns its word count. The caller
+/// has checked that the power fits in EXACT_POWER_MAX_BITS.
+fn exactCoefficientPower(power: [*]u64, coefficient: [*]const u64, coefficientWords: usize, count: u64) usize {
+    var first: [2 * EXACT_POWER_MAX_WORDS]u64 = undefined;
+    var second: [2 * EXACT_POWER_MAX_WORDS]u64 = undefined;
+    var current: [*]u64 = &first;
+    var next: [*]u64 = &second;
+    for (0..coefficientWords) |i| current[i] = coefficient[i];
+    var currentWords = coefficientWords;
+    var bit = ft.bitLen_u64(count) - 2;
+    while (bit >= 0) : (bit -= 1) {
+        currentWords = multiplyWordStrings(next, current, currentWords, current, currentWords);
+        var swap = current;
+        current = next;
+        next = swap;
+        if (((count >> @intCast(bit)) & 1) != 0) {
+            currentWords = multiplyWordStrings(next, current, currentWords, coefficient, coefficientWords);
+            swap = current;
+            current = next;
+            next = swap;
+        }
+    }
+    for (0..currentWords) |i| power[i] = current[i];
+    return currentWords;
+}
+
+/// decimalDigitsAtMost returns a lower bound on the number of decimal digits of a positive
+/// integer of bitLength bits: the true count or one less.
+fn decimalDigitsAtMost(bitLength: i64) i64 {
+    return (((bitLength - 1) * 1233) >> 12) + 1;
+}
+
+/// pownByExactPower computes x^n, for a finite nonzero x and |n| >= 2, from the exact
+/// integer power of x's coefficient, rounded once: correctly rounded, so the result is the
+/// one Go gives. It returns null, and leaves the work to the multiple-precision path, when
+/// the power would not fit in EXACT_POWER_MAX_BITS or when the result is exact (whose
+/// exponent then follows the preferred one).
+fn pownByExactPower(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
+    const c = d.d128_u128(x).v;
+    var coefficient = [2]u64{ @truncate(c), @truncate(c >> 64) };
+    var exponent = d.d128_qExp(x);
+    // Without trailing zeros, the power has none either, so a power longer than the kept
+    // digits is never exact.
+    while (true) {
+        const high = coefficient[1] / 10;
+        const low: u64 = @intCast(((@as(u128, coefficient[1] % 10) << 64) | coefficient[0]) / 10);
+        if (coefficient[0] -% (low *% 10) != 0) {
+            break;
+        }
+        coefficient[0] = low;
+        coefficient[1] = high;
+        exponent += 1;
+    }
+    const coefficientWords: usize = if (coefficient[1] != 0) 2 else 1;
+    const count: u64 = @abs(n);
+    const coefficientBits: u64 = @intCast(wordStringBitLength(&coefficient, coefficientWords));
+    if (count > EXACT_POWER_MAX_BITS or coefficientBits * count > EXACT_POWER_MAX_BITS) {
+        return null;
+    }
+    const negative = d.d128_signFlag(x) and (n & 1) != 0;
+    var power: [2 * EXACT_POWER_MAX_WORDS + 1]u64 = undefined;
+    const powerWords = exactCoefficientPower(&power, &coefficient, coefficientWords, count);
+    const powerBits = wordStringBitLength(&power, powerWords);
+    const powerExponent = exponent * @as(i64, @intCast(count));
+    var remainderNonzero = false;
+    var kept: [mpe.WORD_STRING_MAX_WORDS]u64 = undefined;
+    var keptExponent: i64 = 0;
+    var ten: [mpe.WORD_STRING_MAX_WORDS]u64 = undefined;
+    if (n > 0) {
+        if (powerBits <= 126) {
+            return null; // at most 38 digits: exact, or the multiple-precision path is as quick
+        }
+        // Drop all but the first 37 or 38 digits: power / 10^dropped.
+        const dropped = decimalDigitsAtMost(powerBits) - EXACT_POWER_KEPT_DIGITS;
+        const tenWords = powerOfTenWords(&ten, dropped);
+        remainderNonzero = mpe.divideWordStrings(&kept, &power, powerWords, &ten, tenWords);
+        keptExponent = powerExponent + dropped;
+    } else {
+        // 1 / (power * 10^powerExponent) = (10^scale / power) * 10^(-scale - powerExponent),
+        // with scale such that the quotient has 36 or 37 digits.
+        const scale = decimalDigitsAtMost(powerBits) + EXACT_POWER_KEPT_DIGITS - 1;
+        const tenWords = powerOfTenWords(&ten, scale);
+        remainderNonzero = mpe.divideWordStrings(&kept, &ten, tenWords, &power, powerWords);
+        keptExponent = -scale - powerExponent;
+    }
+    if (!remainderNonzero) {
+        return null; // exact: the multiple-precision path gives the preferred exponent
+    }
+    // keptExponent is within a few million of zero: |exponent| <= 6177 + 33 and count <=
+    // EXACT_POWER_MAX_BITS; finalize overflows or underflows it as needed.
+    const keptCoefficient = U128{ .v = (@as(u128, kept[1]) << 64) | kept[0] };
+    return finalize.finalize_128_ctxnull(negative, keptExponent, keptCoefficient, residue.RESIDUE_LT_HALF, rounding, ctxnull);
+}
+
+// MARK: - entries
 
 pub fn d128_pown_tte(x: D128, n: i64) D128 {
     return d128_pown_rnd_ctxnull(x, n, Round.ROUND_TIES_TO_EVEN, null);
@@ -63,9 +206,8 @@ pub fn d128_pown_ctx(x: D128, n: i64, ctx: *Context) D128 {
     return d128_pown_rnd_ctxnull(x, n, ctx.round, ctx);
 }
 
-/// IEEE 754-2019 Section 9.2 pown(x, n): x raised to a signed integer power.
-/// Correctly rounded, except within the documented 1-ulp gap
-/// (CrossPlatformArchitecture.md, "Transcendental accuracy").
+/// IEEE 754-2019 Section 9.2 pown(x, n): x raised to a signed integer power, correctly
+/// rounded in every rounding direction.
 pub fn d128_pown_rnd_ctxnull(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
     if (rounding.code == Round.ROUND_05_UP.code) {
         // Cold route: toward zero, then fix the last digit (round05_up.zig).
@@ -74,346 +216,42 @@ pub fn d128_pown_rnd_ctxnull(x: D128, n: i64, rounding: Round, ctxnull: ?*Contex
         const t = d128_pown_rnd_ctxnull(x, n, Round.ROUND_TOWARD_ZERO, &tz);
         return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
     }
-    if (d.d128_isFIN(x)) {
-        if (d.d128_isZER(x)) {
-            return pownZER(x, n, ctxnull);
-        }
-        return pownFNZ(x, n, rounding, ctxnull);
-    }
     if (d.d128_isNAN(x)) {
+        // pown(x, 0) is 1 unless x is a signaling NaN (IEEE 754-2019 §9.2).
         if (n == 0 and d.d128_isQNAN(x)) {
             return d.d128_fromInt64(1);
         }
         return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
     }
-    verify(d.d128_isINF(x), "");
-    return pownINF(x, n);
-}
-
-fn pownINF(x: D128, n: i64) D128 {
-    const resultSign = d.d128_signFlag(x) and ((n & 1) != 0);
-    if (n > 0) {
-        return d.d128_infinity(resultSign);
-    }
-    if (n < 0) {
-        return d.d128_zero(resultSign, 0);
-    }
-    return d.d128_fromInt64(1);
-}
-
-fn pownZER(x: D128, n: i64, ctxnull: ?*Context) D128 {
-    const resultSign = d.d128_signFlag(x) and ((n & 1) != 0);
-    if (n > 0) {
-        const pClamp = imin(n, 9999);
-        return d.d128_zero(resultSign, d.d128_qExp(x) * pClamp);
-    }
-    if (n < 0) {
-        return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, resultSign);
-    }
-    return d.d128_fromInt64(1);
-}
-
-fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
-    if (n == 0) {
-        return d.d128_fromInt64(1);
-    }
-    if (n == 1) {
-        return x;
-    }
-    if (n == 2) {
-        return mul.d128_square_rnd_ctxnull(x, rounding, ctxnull);
-    }
-
-    const negative = d.d128_signFlag(x) and ((n & 1) != 0);
-
-    // |x| == 1: ±1 carrying the preferred exponent n·Q(x), clamped to [−33, 0]
-    // (the product in i128: n may be minInt(i64)).
-    if (compare.cmpMagFnzFnz(x, D128_ONE) == 0) {
-        const q: i64 = d.d128_qExp(x);
-        const pr = @mulWithOverflow(n, q);
-        const nq: i64 = if (pr[1] != 0) (if ((n < 0) == (q < 0)) std.math.maxInt(i64) else std.math.minInt(i64)) else pr[0];
-        const resultQExp = imax(imin(nq, 0), -33);
-        return d128_oneWithQExp(negative, resultQExp);
-    }
-
-    // |x| == 10: an exact power of ten.
-    if (compare.cmpMagFnzFnz(x, D128_TEN) == 0) {
-        if (n > 6144) {
-            return finalize.finalizeOverflow_ctxnull(negative, rounding, ctxnull);
+    if (d.d128_isFIN(x) and !d.d128_isZER(x)) {
+        // One correctly rounded operation, whose preferred exponent is pown's n * Q(x): the
+        // same result as the evaluation below, without it.
+        switch (n) {
+            1 => return x,
+            2 => return mul.d128_square_rnd_ctxnull(x, rounding, ctxnull),
+            -1 => return divmod.d128_divide_rnd_ctxnull(d.d128_fromInt64(1), x, rounding, ctxnull),
+            0 => return d.d128_fromInt64(1),
+            else => if (pownByExactPower(x, n, rounding, ctxnull)) |result| return result,
         }
-        if (n < -6176) {
-            return finalize.finalizeUnderflowFullySwamped(negative, rounding, ctxnull);
+    }
+    const dx = mpe.unpackedFromD128(x);
+    const r = mpe.multiPrecisionPown128(dx, n);
+    if (r.value.kind == .infinity) {
+        if (dx.kind == .finite) {
+            return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, r.value.negative); // 0^(n<0)
         }
-        const preferredQExpLong = n * d.d128_qExp(x); // |n| <= 6176 here
-        const minPreferredQExp = imin(imax(n - 33, -32), 0);
-        const preferredQExp = imax(preferredQExpLong, minPreferredQExp);
-        return tenPowN(negative, n, preferredQExp, rounding, ctxnull);
+        return d.d128_infinity(r.value.negative); // inf^(n>0)
     }
-
-    // |n| > 2^31: 10^(n·log1p(ε)/ln10) with ε = |x| − 1, whose error does not grow
-    // with n (pown_largeN).
-    if (@abs(n) > POWN_LARGE_N) {
-        const eps = addsub48.d48_subtract(logd48.d48_fromD128(x, false), lc.D48_ONE);
-        return pown_largeN(eps, n, negative, false, rounding, ctxnull);
-    }
-
-    // n <= -2: |x|^|n| and the reciprocal in D48, rounded once
-    // (pownFNZ_negative_d48). n = -1 is a single correctly rounded divide, so it
-    // keeps the D128 path below.
-    if (n < -1) {
-        return pownFNZ_negative_d48(x, n, rounding, ctxnull);
-    }
-    // n = −1: raise to |n| then reciprocate. Choosing raise-first vs
-    // reciprocate-first by the estimated result exponent avoids a spurious
-    // subnormal underflow on the intermediate.
-    if (n < 0) {
-        const absPow = -n;
-        const estimatedResultExp = d.d128_sciExp(x) * absPow;
-        if (estimatedResultExp < 6100) {
-            const raised = pownFNZ(x, absPow, rounding, ctxnull);
-            return divmod.d128_divide_rnd_ctxnull(D128_ONE, raised, rounding, ctxnull);
-        }
-        const reciprocal = divmod.d128_divide_rnd_ctxnull(D128_ONE, x, rounding, ctxnull);
-        return pownFNZ(reciprocal, absPow, rounding, ctxnull);
-    }
-    return pownFNZ_powGE3(x, @intCast(n), rounding, ctxnull);
+    // The coefficient has 37 digits when sticky is set, so the rounding drops at least
+    // three and the fraction below its last digit only breaks a tie among them.
+    return mpe.roundUnroundedResult_ctxnull(r, rounding, ctxnull);
 }
 
-/// The ladder's first bit below |n|'s top bit (|n| >= 2), as u64.
-// Quantum-exponent guard band on the running D48 ladder value. D48 is a bare
-// finite carrier with no infinity, so the ladder guards qExp: a value with
-// qExp > OVER has magnitude >= 10^6200 and one with qExp < UNDER magnitude
-// < 10^-6203, both unrepresentable in decimal128, so clamping never drops a
-// representable result. The ladder magnitude is monotonic, so the first band
-// crossing is terminal.
+// MARK: - exact builders
 
-fn pownFNZ_powGE3(x: D128, n: u64, rounding: Round, ctxnull: ?*Context) D128 {
-    verify(n >= 3, "");
-    return pown_d48Positive(logd48.d48_fromD128(x, d.d128_signFlag(x)), n, pownPositiveExact(x, n), rounding, ctxnull);
-}
-
-// MARK: - large n (PownLargeNWorkOrder.md)
-
-/// |n| above which pown and compound take the log route (LN-1). Up to it the D48
-/// ladder's error, about |n|·5·10^-48, stays below 10^-38; past about 10^12 it
-/// exceeds an ulp.
-pub const POWN_LARGE_N: u64 = 1 << 31;
-
-// MARK: - D48-base bodies (shared with compound, CompoundD48OnePlusXWorkOrder.md CX-2)
-
-/// Left-to-right binary exponentiation m^n (n >= 1) in the 48-digit D48 domain.
-/// Stops at the first guard-band crossing and returns that value: the caller
-/// tests d48_qExp against POWN_QEXP_OVER / POWN_QEXP_UNDER.
-pub fn pown_d48Ladder(m: D48, n: u64) D48 {
-    if (n == 1) {
-        return m; // the top-bit shift needs n >= 2
-    }
-    var z = m;
-    var bit = @as(u64, 1) << @intCast(62 - @clz(n));
-    while (bit != 0) {
-        z = d48mod.d48_square(z);
-        if ((n & bit) != 0) {
-            z = d48mod.d48_multiply(z, m);
-        }
-        if ((d48mod.d48_qExp(z) > POWN_QEXP_OVER) or (d48mod.d48_qExp(z) < POWN_QEXP_UNDER)) {
-            return z;
-        }
-        bit = bit >> 1;
-    }
-    return z;
-}
-
-/// m^n for n >= 2 over D48, rounded once into decimal128. `exact` says the true
-/// power is exact in decimal128 (pownPositiveExact): no exact rule gates the
-/// ladder (an exact power never leaves 48 digits, so the ladder never rounded
-/// it), so z is rounded as is -- the documented 1-ulp gap near 1. Its tail can
-/// still fall below 48 digits and land z on a decimal128 point: Inexact comes
-/// from the operands, not z.
-pub fn pown_d48Positive(m: D48, n: u64, exact: bool, rounding: Round, ctxnull: ?*Context) D128 {
-    verify(n >= 2, "");
-    const resultSign = d48mod.d48_signFlag(m) and ((n & 1) != 0);
-    const z = pown_d48Ladder(m, n);
-    if (d48mod.d48_qExp(z) > POWN_QEXP_OVER) {
-        return finalize.finalizeOverflow_ctxnull(resultSign, rounding, ctxnull);
-    }
-    if (d48mod.d48_qExp(z) < POWN_QEXP_UNDER) {
-        return finalize.finalizeUnderflowFullySwamped(resultSign, rounding, ctxnull);
-    }
-    const r = decide.finalizeD48_ctxnull(z, rounding, ctxnull);
-    return if (exact) r else decide.d48_forceInexact(r, ctxnull);
-}
-
-/// 1/m^absPow (absPow >= 1) over D48: ladder on absPow, one D48 divide 1/z, one
-/// final rounding. The caller has already run the exact rule, so the result is
-/// inexact. The guard bands are inverted: a huge z means 1/z fully underflows,
-/// a tiny z means 1/z overflows.
-pub fn pown_d48Negative(m: D48, absPow: u64, rounding: Round, ctxnull: ?*Context) D128 {
-    verify(absPow >= 1, "");
-    const resultSign = d48mod.d48_signFlag(m) and ((absPow & 1) != 0);
-    const z = pown_d48Ladder(m, absPow);
-    if (d48mod.d48_qExp(z) > POWN_QEXP_OVER) {
-        return finalize.finalizeUnderflowFullySwamped(resultSign, rounding, ctxnull);
-    }
-    if (d48mod.d48_qExp(z) < POWN_QEXP_UNDER) {
-        return finalize.finalizeOverflow_ctxnull(resultSign, rounding, ctxnull);
-    }
-    return decide.d48_forceInexact(decide.finalizeD48_ctxnull(d48div.d48_divide(d48mod.d48_fromInt32(1), z), rounding, ctxnull), ctxnull);
-}
-
-/// log1p(eps) for |eps| < 10^-5: eps*sum (-1)^(k+1)*eps^(k-1)/k, Horner in D48. Ten terms
-/// reach 48 digits relative to eps however small eps is; the general
-/// d48_logMagnitude is only absolutely accurate near 1.
-pub fn d48_log1pSeries(eps: D48) D48 {
-    const w = &lc.D48_LOG1P_WEIGHTS;
-    var acc = w[w.len - 1];
-    var k: usize = w.len - 1;
-    while (k > 0) {
-        k -= 1;
-        acc = d48fma.d48_fma(acc, eps, w[k]);
-    }
-    return d48mod.d48_multiply(acc, eps);
-}
-
-/// +/-(1 + eps)^n for |n| > 2^31, rounded once: eps = |x| - 1 (pown) or x (compound),
-/// exact in D48. |eps| >= 10^-5 certainly overflows or fully underflows; below it
-/// z = n*log1p(eps)/ln10 has absolute error about 10^-43 for any finite result, so
-/// 10^z keeps about 8 guard digits whatever n is. No exact rule applies (x^n is
-/// exact here only for |x| in {1, 10}, handled before), so a result too close to
-/// a rounding boundary is rounded as is: the documented 1-ulp gap, which here
-/// includes bases a few ulps from 1 in every mode (PownLargeNWorkOrder.md LN-6).
-/// `tinyRule` (compound only, whose eps can be far below 10^-34): |z| < 10^-35
-/// makes 10^z 1 +/- tiny, decided by z's sign.
-pub fn pown_largeN(eps: D48, n: i64, resultSign: bool, tinyRule: bool, rounding: Round, ctxnull: ?*Context) D128 {
-    verify((@abs(n) > POWN_LARGE_N) and !d48mod.d48_isZero(eps), "");
-    // |n·ln(1 + ε)| > 2·10^4: the magnitude exceeds 1 iff ε and n share a sign (LN-3).
-    if (d48mod.d48_sciExp(eps) >= -5) {
-        return if (d48mod.d48_signFlag(eps) == (n < 0))
-            finalize.finalizeOverflow_ctxnull(resultSign, rounding, ctxnull)
-        else
-            finalize.finalizeUnderflowFullySwamped(resultSign, rounding, ctxnull);
-    }
-    const z = d48div.d48_divide(d48mod.d48_multiply(d48_log1pSeries(eps), d48mod.d48_fromInt32(n)), lc.D48_LN10);
-    if (tinyRule and (d48mod.d48_sciExp(z) < decide.TINY_SCI_EXP)) {
-        return decide.d48_forceInexact(decide.d48_onePlusTiny(!d48mod.d48_signFlag(z), rounding, ctxnull), ctxnull);
-    }
-    // z on an integer is a D48 accident (the true z is irrational): still Inexact.
-    if (expd48.exp10Trivial(resultSign, z, rounding, ctxnull)) |t| {
-        return decide.d48_forceInexact(t, ctxnull);
-    }
-    const s = expd48.exp10Scaled_d48(z);
-    return expd48.finalizeScaled(resultSign, s.z, s.n, rounding, ctxnull);
-}
-
-const POW10_34: u128 = 10_000_000_000_000_000_000_000_000_000_000_000;
-
-/// True if x^n (n >= 2) has at most 34 significant digits, i.e. is exact in
-/// decimal128 before range limits: c'^n < 10^34 with c' the coefficient of x
-/// stripped of trailing zeros (c' not a multiple of 10, so neither is c'^n).
-fn pownPositiveExact(x: D128, n: u64) bool {
-    return pown_positiveExactCoeff(d.d128_u128(x).v, n);
-}
-
-/// pownPositiveExact on a coefficient: c^n has at most 34 significant digits.
-pub fn pown_positiveExactCoeff(cIn: u128, n: u64) bool {
-    var c: u128 = cIn;
-    while (c % 10 == 0) {
-        c /= 10;
-    }
-    if (c == 1) {
-        return true;
-    }
-    var p: u128 = 1;
-    var i: u64 = 0;
-    while (i < n) : (i += 1) { // c >= 2: at most 113 rounds before p >= 10^34
-        const t = @mulWithOverflow(p, c);
-        if ((t[1] != 0) or (t[0] >= POW10_34)) {
-            return false;
-        }
-        p = t[0];
-    }
-    return true;
-}
-
-/// Clamps an exponent to +/-10^9; finalize turns it into the overflow or
-/// underflow it stands for.
-fn saturate(v: i128) i64 {
-    const lim: i128 = 1_000_000_000;
-    return @intCast(@max(-lim, @min(lim, v)));
-}
-
-/// Exact 1/x^m (m >= 1) when it exists in decimal128, else nil. Strip x's
-/// trailing zeros: x = c'*10^e. 1/x^m is a terminating decimal iff c' = 2^a or
-/// 5^b (or 1), and fits 34 digits iff a*m <= 48 (5^48 < 10^34) or b*m <= 112
-/// (2^112 < 10^34). The result takes the exponent closest to the preferred n*Q(x).
-fn pownNegativeExact(x: D128, m: u64, rounding: Round, ctxnull: ?*Context) ?D128 {
-    return pown_negativeExactCoeff(d.d128_signFlag(x), d.d128_u128(x).v, d.d128_qExp(x), d.d128_qExp(x), m, rounding, ctxnull);
-}
-
-/// pownNegativeExact on a value c*10^qExp with sign `xSign` (m >= 1); an exact
-/// result takes the exponent nearest -m*`preferredBaseQExp` (the base's quantum
-/// exponent before any trailing zeros were stripped).
-pub fn pown_negativeExactCoeff(xSign: bool, c: u128, qExp: i64, preferredBaseQExp: i64, m: u64, rounding: Round, ctxnull: ?*Context) ?D128 {
-    const p2: u7 = @intCast(@ctz(c));
-    var odd = c >> p2;
-    var q5: i64 = 0;
-    while (odd % 5 == 0) {
-        odd /= 5;
-        q5 += 1;
-    }
-    if (odd != 1) {
-        return null; // c' has a prime factor other than 2 and 5
-    }
-    const t = @min(@as(i64, p2), q5);
-    const a = @as(i64, p2) - t; // power of two left after stripping tens
-    const b = q5 - t; // power of five left (a and b are not both > 0)
-    const e: i128 = @as(i128, qExp) + t;
-    const mi: i128 = m;
-    var coeff: u128 = 1;
-    var k: i128 = 0; // 1/x^m = coeff · 10^(−k − e·m)
-    if (a > 0) {
-        if (a * mi > 48) {
-            return null;
-        }
-        var i: i128 = 0;
-        while (i < a * mi) : (i += 1) {
-            coeff *= 5;
-        }
-        k = a * mi;
-    } else if (b > 0) {
-        if (b * mi > 112) {
-            return null;
-        }
-        coeff = @as(u128, 1) << @intCast(b * mi);
-        k = b * mi;
-    }
-    const sign = xSign and ((m & 1) != 0);
-    return decide.d48_exactWithPreferred(sign, U128{ .v = coeff }, saturate(-k - e * mi), saturate(-mi * preferredBaseQExp), rounding, ctxnull);
-}
-
-/// pown for n <= -2: the exact rule, else pown_d48Negative.
-fn pownFNZ_negative_d48(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) D128 {
-    verify(n <= -2, "");
-    const absPow: u64 = @intCast(-n);
-    if (pownNegativeExact(x, absPow, rounding, ctxnull)) |exact| {
-        return exact;
-    }
-    return pown_d48Negative(logd48.d48_fromD128(x, d.d128_signFlag(x)), absPow, rounding, ctxnull);
-}
-
-// +/-1 carrying quantum exponent `qExp` (in [-33, 0]); coefficient is 10^(-qExp).
+/// +/-1 carrying quantum exponent `qExp` (in [-33, 0]); coefficient is 10^(-qExp).
 pub fn d128_oneWithQExp(sign: bool, qExp: i64) D128 {
     const p = -qExp;
     const coeff = arith.fromLoHi_128_64x64(tables.pow10_128_dw0(p), tables.pow10_128_dw1(p));
     return D128.from_sign_qexp_coeff(sign, qExp, coeff);
-}
-
-/// +/-10^n with the preferred cohort exponent `preferredQExp`; `finalize` clamps
-/// the exponent into range / overflows in the large-n branch.
-fn tenPowN(sign: bool, n: i64, preferredQExp: i64, rounding: Round, ctxnull: ?*Context) D128 {
-    const coeffExp = n - preferredQExp;
-    if ((coeffExp <= 0) or (coeffExp > 33)) {
-        return finalize.finalize_128_ctxnull(sign, n, arith.fromLoHi_128_64x64(1, 0), residue.RESIDUE_EXACT, rounding, ctxnull);
-    }
-    const coeff = arith.fromLoHi_128_64x64(tables.pow10_128_dw0(coeffExp), tables.pow10_128_dw1(coeffExp));
-    return finalize.finalize_128_ctxnull(sign, preferredQExp, coeff, residue.RESIDUE_EXACT, rounding, ctxnull);
 }

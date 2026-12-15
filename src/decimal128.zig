@@ -58,9 +58,6 @@ test {
     _ = @import("tests/finance_test.zig");
     _ = @import("tests/golden_log_exp_test.zig");
     _ = @import("tests/dpd64_telco_test.zig");
-    _ = @import("tests/d48_test.zig");
-    _ = @import("tests/d48_constants_test.zig");
-    _ = @import("tests/d48_bounds_test.zig");
     _ = @import("tests/d48_gap_lines_test.zig");
     _ = @import("tests/result_digest_test.zig");
     _ = @import("tests/nan_paren_payload_test.zig");
@@ -146,7 +143,7 @@ test {
     // Core wave E — U256Div/U256Sqrt
     _ = @import("primitive/u256_div.zig");
     _ = @import("core/u256_sqrt.zig");
-    // D48 — the transcendentals' 48-digit internal domain (D48ZigWorkOrder.md)
+    // U320 primitives and the U320 square root (from the D48 domain, D48ZigWorkOrder.md)
     _ = @import("primitive/u320.zig");
     _ = @import("primitive/u320_mul.zig");
     _ = @import("primitive/u320_pow10.zig");
@@ -154,18 +151,7 @@ test {
     _ = @import("primitive/div_pow10_recipmul320.zig");
     _ = @import("primitive/u320_div_mg.zig");
     _ = @import("primitive/u320_isqrt.zig");
-    _ = @import("core/d48_decide.zig");
-    _ = @import("core/d48.zig");
-    _ = @import("core/d48_finalize.zig");
-    _ = @import("core/d48_compare.zig");
-    _ = @import("core/d48_addsub.zig");
-    _ = @import("core/d48_div.zig");
     _ = @import("core/u320_sqrt.zig");
-    _ = @import("core/d48_sqrt.zig");
-    _ = @import("core/d48_fma.zig");
-    _ = @import("core/d48_round_to_integral.zig");
-    _ = @import("core/d48_exp_constants.zig");
-    _ = @import("core/d48_log_constants.zig");
     // Core wave F — D128 arithmetic + IEEE compare
     _ = @import("core/comparison754.zig");
     _ = @import("core/bexp_minmax.zig");
@@ -200,6 +186,10 @@ test {
     _ = @import("core/d128_rootn.zig");
     _ = @import("core/d128_compound.zig");
     _ = @import("core/d128_logp1_expm1.zig");
+    _ = @import("core/multi_precision_elementary.zig");
+    _ = @import("core/fixed_point_exp_log.zig");
+    _ = @import("core/d128_pow_fixed_point.zig");
+    _ = @import("primitive/elementary_tables.zig");
     // Rosetta core conformance gate
     _ = @import("core/rosetta/dispatch.zig");
     _ = @import("core/rosetta/native_corpus.zig");
