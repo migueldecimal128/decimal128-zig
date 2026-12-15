@@ -20,7 +20,7 @@
 //! (SMALL_STORE_WORDS), and moves to the heap when a pass needs more (see WordArena).
 
 const std = @import("std");
-const ft = @import("finalize_tte.zig"); // mul64, add64, sub64, p10lo, p10hi
+const ft = @import("finalize_tte.zig"); // mul64, add64, sub64, p10lo, p10hi, pow10_64
 const tables = @import("../primitive/elementary_tables.zig");
 const d = @import("d128.zig");
 const D128 = d.D128;
@@ -82,10 +82,7 @@ inline fn divide128By64(hi: u64, lo: u64, dv: u64) struct { q: u64, r: u64 } {
     return .{ .q = q, .r = lo -% (q *% dv) };
 }
 
-/// pow10_64(k) = 10^k, k in [0, 19].
-inline fn pow10_64(k: i64) u64 {
-    return ft.p10lo(k);
-}
+const pow10_64 = ft.pow10_64; // 10^k, k in [0, 19]
 
 // MARK: - Multi-word floats (Go's mpf) and the arena
 

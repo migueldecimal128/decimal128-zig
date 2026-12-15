@@ -19,6 +19,7 @@ const calc = @import("../primitive/calc_bit_len_digit_len.zig");
 const mulPow10_128_128 = @import("../primitive/mul_pow10.zig").mulPow10_128_128;
 const cmp_int_128x128 = @import("../primitive/u128_arith.zig").cmp_int_128x128;
 const verify = @import("../verify.zig").verify;
+const ft = @import("finalize_tte.zig"); // mul64, pow10_64
 
 const LT = c754.CMP754_LT;
 const EQ = c754.CMP754_EQ;
@@ -29,7 +30,7 @@ const UNORDERED = c754.CMP754_UNORDERED;
 
 /// IEEE 754 quiet compare core. NaN operands yield `.unordered`.
 /// Signaling NaNs do not signal under `Quiet` (flags discarded).
-pub fn comparePartialQuiet754(x: D128, y: D128) Comparison754 {
+pub inline fn comparePartialQuiet754(x: D128, y: D128) Comparison754 {
     if (d.bothFinite(x, y)) {
         return compareFinFin(x, y);
     }
@@ -41,7 +42,7 @@ pub fn comparePartialQuiet754(x: D128, y: D128) Comparison754 {
 
 /// IEEE 754 signaling compare core. Same as `comparePartialQuiet754` but signals
 /// invalid on any NaN (quiet or signaling). Under `Quiet`, signaling is a no-op.
-pub fn comparePartialSignaling754(x: D128, y: D128) Comparison754 {
+pub inline fn comparePartialSignaling754(x: D128, y: D128) Comparison754 {
     if (d.bothFinite(x, y)) {
         return compareFinFin(x, y);
     }
@@ -52,17 +53,131 @@ pub fn comparePartialSignaling754(x: D128, y: D128) Comparison754 {
     return compareNonFinite(x, y);
 }
 
+// MARK: - One-word operands
+
+/// Whether x and y are both finite with one-word coefficients: their high words hold
+/// only the exponent and the sign. An infinity or a NaN has bits set there.
+inline fn bothOneWord(x: D128, y: D128) bool {
+    return ((x.ubdHi64 | y.ubdHi64) & ((@as(i64, 1) << 49) - 1)) == 0;
+}
+
+/// `compareOneWord` (Go's ubdCmpWord) returns -1, 0 or 1 as x is below, equal to or
+/// above y, for x and y that pass `bothOneWord`. The coefficient of the operand with
+/// the larger exponent is scaled by 10^gap, gap capped at 19 (a larger gap with a
+/// nonzero coefficient decides by itself), and compared with the other after one
+/// 64-by-64-bit multiply; the result is chosen without branches.
+inline fn compareOneWord(x: D128, y: D128) i64 {
+    const xCoefficient: u64 = @bitCast(x.ubdLo64);
+    const yCoefficient: u64 = @bitCast(y.ubdLo64);
+    // The sign that counts: a zero is not negative.
+    const xNegative: i64 = @bitCast((@as(u64, @bitCast(x.ubdHi64)) >> 49) & ((xCoefficient | (0 -% xCoefficient)) >> 63) & 1);
+    const yNegative: i64 = @bitCast((@as(u64, @bitCast(y.ubdHi64)) >> 49) & ((yCoefficient | (0 -% yCoefficient)) >> 63) & 1);
+    const gap = (x.ubdHi64 >> 50) - (y.ubdHi64 >> 50);
+    const swapped = gap >> 63; // all ones if x has the smaller exponent, and y is scaled
+    const difference = (xCoefficient ^ yCoefficient) & @as(u64, @bitCast(swapped));
+    const scaled = xCoefficient ^ difference;
+    const other = yCoefficient ^ difference;
+    const gapMagnitude = (gap ^ swapped) - swapped;
+    const product = ft.mul64(scaled, ft.pow10_64(if (gapMagnitude < 19) gapMagnitude else 19));
+    const far = (@as(u64, @bitCast(19 - gapMagnitude)) >> 63) & ((scaled | (0 -% scaled)) >> 63);
+    const below: i64 = @intFromBool(product.lo < other);
+    const above: i64 = @intFromBool(other < product.lo);
+    const beyond: i64 = @bitCast(((product.hi | (0 -% product.hi)) >> 63) | far);
+    var order = (above | beyond) - (below & ~beyond);
+    order = (order ^ swapped) - swapped; // reversed if the operands were swapped
+    order = (order ^ -xNegative) + xNegative; // reversed for a negative x
+    const signOrder = yNegative - xNegative; // the order when the signs differ
+    const signsDiffer = -(signOrder & 1);
+    return (order & ~signsDiffer) | (signOrder & signsDiffer);
+}
+
+/// -1, 0 or 1 for x and y whose high words are equal and hold no coefficient bits:
+/// the same sign and exponent, one-word coefficients. The coefficients compare as
+/// they are, reversed for a negative sign (two zeros of one sign are equal).
+inline fn compareSameHighWord(x: D128, y: D128) i64 {
+    const xCoefficient: u64 = @bitCast(x.ubdLo64);
+    const yCoefficient: u64 = @bitCast(y.ubdLo64);
+    const order = @as(i64, @intFromBool(xCoefficient > yCoefficient)) - @as(i64, @intFromBool(xCoefficient < yCoefficient));
+    const negative: i64 = @bitCast((@as(u64, @bitCast(x.ubdHi64)) >> 49) & 1);
+    return (order ^ -negative) + negative;
+}
+
+/// Whether x and y have equal high words that hold no coefficient bits (the test of
+/// d128_add_tte's inline entry): finite, one-word, the same sign and exponent.
+inline fn sameHighWordOneWord(x: D128, y: D128) bool {
+    const xh: u64 = @bitCast(x.ubdHi64);
+    return ((xh ^ @as(u64, @bitCast(y.ubdHi64))) | (xh << 15)) == 0;
+}
+
+/// For one-word x and y, the order when a zero or the signs decide it: a zero against
+/// a zero is equal, a zero against a nonzero or a negative against a positive goes by
+/// the signs. Null when both are nonzero with one sign.
+inline fn compareOneWordBySign(x: D128, y: D128) ?i64 {
+    const xCoefficient = x.ubdLo64;
+    const yCoefficient = y.ubdLo64;
+    const xNegative = (x.ubdHi64 >> 49) & 1;
+    const yNegative = (y.ubdHi64 >> 49) & 1;
+    if (xCoefficient != 0 and yCoefficient != 0 and xNegative == yNegative) {
+        return null;
+    }
+    // x's signed sense: -1, 0 or 1; the same for y; their difference's sign orders them.
+    const xSense: i64 = if (xCoefficient == 0) 0 else 1 - 2 * xNegative;
+    const ySense: i64 = if (yCoefficient == 0) 0 else 1 - 2 * yNegative;
+    return @as(i64, @intFromBool(xSense > ySense)) - @as(i64, @intFromBool(xSense < ySense));
+}
+
+/// The quiet compare past the inline test: one-word operands by the branch-free path,
+/// everything else by the general core. Out of line, like d128_add_slow_tte.
+noinline fn comparePartialQuiet754Slow(x: D128, y: D128) Comparison754 {
+    if (bothOneWord(x, y)) {
+        if (compareOneWordBySign(x, y)) |order| {
+            return order + 1; // LT, EQ or GT
+        }
+        return compareOneWord(x, y) + 1;
+    }
+    return comparePartialQuiet754(x, y);
+}
+
+/// The signaling compare past the inline test (a finite one-word pair signals
+/// nothing).
+noinline fn comparePartialSignaling754Slow(x: D128, y: D128) Comparison754 {
+    if (bothOneWord(x, y)) {
+        if (compareOneWordBySign(x, y)) |order| {
+            return order + 1; // LT, EQ or GT
+        }
+        return compareOneWord(x, y) + 1;
+    }
+    return comparePartialSignaling754(x, y);
+}
+
+/// The quiet core for the entries without a context: inline, only the same sign and
+/// exponent with one-word coefficients; the rest out of line.
+inline fn comparePartialQuiet754WithWordPath(x: D128, y: D128) Comparison754 {
+    if (sameHighWordOneWord(x, y)) {
+        return compareSameHighWord(x, y) + 1; // LT, EQ or GT
+    }
+    return comparePartialQuiet754Slow(x, y);
+}
+
+/// The signaling core for the entries without a context, as the quiet one.
+inline fn comparePartialSignaling754WithWordPath(x: D128, y: D128) Comparison754 {
+    if (sameHighWordOneWord(x, y)) {
+        return compareSameHighWord(x, y) + 1; // LT, EQ or GT
+    }
+    return comparePartialSignaling754Slow(x, y);
+}
+
 // MARK: - Public Int boundary (CMP754_* codes)
 
 /// IEEE 754 quiet compare. Returns a `CMP754_*` code; NaN operands yield
 /// `CMP754_UNORDERED`.
-pub fn d128_comparePartial(x: D128, y: D128) i64 {
-    return comparePartialQuiet754(x, y);
+pub inline fn d128_comparePartial(x: D128, y: D128) i64 {
+    return comparePartialQuiet754WithWordPath(x, y);
 }
 /// IEEE 754 signaling compare. As `d128_comparePartial`, but signals invalid on any
 /// NaN. Returns a `CMP754_*` code.
-pub fn d128_comparePartialSignaling(x: D128, y: D128) i64 {
-    return comparePartialSignaling754(x, y);
+pub inline fn d128_comparePartialSignaling(x: D128, y: D128) i64 {
+    return comparePartialSignaling754WithWordPath(x, y);
 }
 
 /// Magnitude compare of two finite-nonzero values: -1 / 0 / +1. Shared with the
@@ -120,104 +235,104 @@ inline fn eExpFnz(qExp: i64, digitLen: i64) i64 {
 }
 // Quiet, no-ctx
 
-pub fn d128_isEqual(x: D128, y: D128) bool {
-    return comparePartialQuiet754(x, y) == EQ;
+pub inline fn d128_isEqual(x: D128, y: D128) bool {
+    return comparePartialQuiet754WithWordPath(x, y) == EQ;
 }
-pub fn d128_isNotEqual(x: D128, y: D128) bool {
-    return comparePartialQuiet754(x, y) != EQ;
+pub inline fn d128_isNotEqual(x: D128, y: D128) bool {
+    return comparePartialQuiet754WithWordPath(x, y) != EQ;
 }
-pub fn d128_isLess(x: D128, y: D128) bool {
-    return comparePartialQuiet754(x, y) == LT;
+pub inline fn d128_isLess(x: D128, y: D128) bool {
+    return comparePartialQuiet754WithWordPath(x, y) == LT;
 }
-pub fn d128_isLessEqual(x: D128, y: D128) bool {
-    const r = comparePartialQuiet754(x, y);
+pub inline fn d128_isLessEqual(x: D128, y: D128) bool {
+    const r = comparePartialQuiet754WithWordPath(x, y);
     return (r == LT) or (r == EQ);
 }
-pub fn d128_isGreater(x: D128, y: D128) bool {
-    return comparePartialQuiet754(x, y) == GT;
+pub inline fn d128_isGreater(x: D128, y: D128) bool {
+    return comparePartialQuiet754WithWordPath(x, y) == GT;
 }
-pub fn d128_isGreaterEqual(x: D128, y: D128) bool {
-    const r = comparePartialQuiet754(x, y);
+pub inline fn d128_isGreaterEqual(x: D128, y: D128) bool {
+    const r = comparePartialQuiet754WithWordPath(x, y);
     return (r == GT) or (r == EQ);
 }
-pub fn d128_isUnordered(x: D128, y: D128) bool {
-    return comparePartialQuiet754(x, y) == UNORDERED;
+pub inline fn d128_isUnordered(x: D128, y: D128) bool {
+    return comparePartialQuiet754WithWordPath(x, y) == UNORDERED;
 }
-pub fn d128_isOrdered(x: D128, y: D128) bool {
-    return comparePartialQuiet754(x, y) != UNORDERED;
+pub inline fn d128_isOrdered(x: D128, y: D128) bool {
+    return comparePartialQuiet754WithWordPath(x, y) != UNORDERED;
 }
 /// `not(x > y)` -- true when `x <= y` or unordered. Distinct from
 /// `isLessEqual` because NaN cases differ: this returns true on
 /// unordered, the other false.
-pub fn d128_isNotGreater(x: D128, y: D128) bool {
-    return comparePartialQuiet754(x, y) != GT;
+pub inline fn d128_isNotGreater(x: D128, y: D128) bool {
+    return comparePartialQuiet754WithWordPath(x, y) != GT;
 }
 /// `not(x < y)` -- true when `x >= y` or unordered.
-pub fn d128_isNotLess(x: D128, y: D128) bool {
-    return comparePartialQuiet754(x, y) != LT;
+pub inline fn d128_isNotLess(x: D128, y: D128) bool {
+    return comparePartialQuiet754WithWordPath(x, y) != LT;
 }
 /// True when `x > y` or unordered.
-pub fn d128_isGreaterUnordered(x: D128, y: D128) bool {
-    const r = comparePartialQuiet754(x, y);
+pub inline fn d128_isGreaterUnordered(x: D128, y: D128) bool {
+    const r = comparePartialQuiet754WithWordPath(x, y);
     return (r == GT) or (r == UNORDERED);
 }
 /// True when `x < y` or unordered.
-pub fn d128_isLessUnordered(x: D128, y: D128) bool {
-    const r = comparePartialQuiet754(x, y);
+pub inline fn d128_isLessUnordered(x: D128, y: D128) bool {
+    const r = comparePartialQuiet754WithWordPath(x, y);
     return (r == LT) or (r == UNORDERED);
 }
 
 // Signaling, no-ctx
 
-pub fn d128_isEqualSignaling(x: D128, y: D128) bool {
-    return comparePartialSignaling754(x, y) == EQ;
+pub inline fn d128_isEqualSignaling(x: D128, y: D128) bool {
+    return comparePartialSignaling754WithWordPath(x, y) == EQ;
 }
 
-pub fn d128_isNotEqualSignaling(x: D128, y: D128) bool {
-    return comparePartialSignaling754(x, y) != EQ;
+pub inline fn d128_isNotEqualSignaling(x: D128, y: D128) bool {
+    return comparePartialSignaling754WithWordPath(x, y) != EQ;
 }
 
-pub fn d128_isLessSignaling(x: D128, y: D128) bool {
-    return comparePartialSignaling754(x, y) == LT;
+pub inline fn d128_isLessSignaling(x: D128, y: D128) bool {
+    return comparePartialSignaling754WithWordPath(x, y) == LT;
 }
 
-pub fn d128_isLessEqualSignaling(x: D128, y: D128) bool {
-    const r = comparePartialSignaling754(x, y);
+pub inline fn d128_isLessEqualSignaling(x: D128, y: D128) bool {
+    const r = comparePartialSignaling754WithWordPath(x, y);
     return (r == LT) or (r == EQ);
 }
 
-pub fn d128_isGreaterSignaling(x: D128, y: D128) bool {
-    return comparePartialSignaling754(x, y) == GT;
+pub inline fn d128_isGreaterSignaling(x: D128, y: D128) bool {
+    return comparePartialSignaling754WithWordPath(x, y) == GT;
 }
 
-pub fn d128_isGreaterEqualSignaling(x: D128, y: D128) bool {
-    const r = comparePartialSignaling754(x, y);
+pub inline fn d128_isGreaterEqualSignaling(x: D128, y: D128) bool {
+    const r = comparePartialSignaling754WithWordPath(x, y);
     return (r == GT) or (r == EQ);
 }
 
-pub fn d128_isUnorderedSignaling(x: D128, y: D128) bool {
-    return comparePartialSignaling754(x, y) == UNORDERED;
+pub inline fn d128_isUnorderedSignaling(x: D128, y: D128) bool {
+    return comparePartialSignaling754WithWordPath(x, y) == UNORDERED;
 }
 
-pub fn d128_isOrderedSignaling(x: D128, y: D128) bool {
-    return comparePartialSignaling754(x, y) != UNORDERED;
+pub inline fn d128_isOrderedSignaling(x: D128, y: D128) bool {
+    return comparePartialSignaling754WithWordPath(x, y) != UNORDERED;
 }
 
-pub fn d128_isNotGreaterSignaling(x: D128, y: D128) bool {
-    return comparePartialSignaling754(x, y) != GT;
+pub inline fn d128_isNotGreaterSignaling(x: D128, y: D128) bool {
+    return comparePartialSignaling754WithWordPath(x, y) != GT;
 }
 
-pub fn d128_isNotLessSignaling(x: D128, y: D128) bool {
-    return comparePartialSignaling754(x, y) != LT;
+pub inline fn d128_isNotLessSignaling(x: D128, y: D128) bool {
+    return comparePartialSignaling754WithWordPath(x, y) != LT;
 }
 
-pub fn d128_isGreaterUnorderedSignaling(x: D128, y: D128) bool {
-    const r = comparePartialSignaling754(x, y);
+pub inline fn d128_isGreaterUnorderedSignaling(x: D128, y: D128) bool {
+    const r = comparePartialSignaling754WithWordPath(x, y);
     return (r == GT) or (r == UNORDERED);
 }
 
-pub fn d128_isLessUnorderedSignaling(x: D128, y: D128) bool {
-    const r = comparePartialSignaling754(x, y);
+pub inline fn d128_isLessUnorderedSignaling(x: D128, y: D128) bool {
+    const r = comparePartialSignaling754WithWordPath(x, y);
     return (r == LT) or (r == UNORDERED);
 }
 

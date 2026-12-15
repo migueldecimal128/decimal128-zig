@@ -69,6 +69,11 @@ pub inline fn p10hi(p: i64) u64 {
     return @bitCast(tables.pow10_128_dw1(p));
 }
 
+/// pow10_64(k) = 10^k, k in [0, 19].
+pub inline fn pow10_64(k: i64) u64 {
+    return p10lo(k);
+}
+
 /// pow10_4 returns 10^t, t in [0, 77], as four words.
 pub inline fn pow10_4(t: i64) [4]u64 {
     if (t <= 38) {
