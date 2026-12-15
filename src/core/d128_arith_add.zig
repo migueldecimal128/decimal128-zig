@@ -113,6 +113,13 @@ pub inline fn addSub_slow_tte(x: D128, y: D128, comptime isSub: bool) D128 {
         const ah = if (swap) yh else xh;
         const bl = if (swap) xl else yl;
         const bh = if (swap) xh else yh;
+        // A zero a with b not zero: the exact sum is b as it is, whose exponent is the
+        // smaller, the preferred one (a zero line plus an amount, as in the tax
+        // application). Tested here, where only the gap path pays for it. Two zeros go on
+        // below: the difference gives +0 for opposite signs, and the sum keeps a shared sign.
+        if ((al == 0) and (bl != 0)) {
+            return D128.new(@bitCast(bl), bh);
+        }
         const gap = (ah >> 50) - (bh >> 50);
         if (gap <= 19) {
             const pm = mul64(al, tte.p10lo(gap));
