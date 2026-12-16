@@ -572,7 +572,7 @@ pub fn arity(op: []const u8) ?usize {
         "abs",                 "copyabs",                 "minus",                       "copynegate",
         "copy",                "reduce",                  "apply",                       "sqrt",
         "square",              "exp",                     "exp10",                       "log",
-        "log10",               "logp1",                    "log2p1",                      "log10p1",
+        "log10",               "logp1",                   "log2p1",                      "log10p1",
         "expm1",               "exp10m1",                 "tosci",                       "toeng",
         "toexp",               "toraw",                   "logb",                        "nextplus",
         "nextminus",           "tointegralx",             "round_integral_nearest_even", "round_integral_nearest_away",
