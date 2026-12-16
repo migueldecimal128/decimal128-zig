@@ -67,6 +67,7 @@ test {
     _ = @import("tests/rosetta_parsers_test.zig");
     _ = @import("tests/resource_load_test.zig");
     _ = @import("tests/decimal128_wrapper_test.zig");
+    _ = @import("tests/from_int64_qexp_test.zig");
     _ = @import("tests/finance_wrapper_test.zig");
     _ = @import("tests/quiet_comparison_test.zig");
     _ = @import("tests/hash_test.zig");

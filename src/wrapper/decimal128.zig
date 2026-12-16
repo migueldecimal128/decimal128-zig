@@ -259,6 +259,16 @@ pub const Decimal128 = struct {
         return .{ .core = core.d128_fromInt64(value) };
     }
 
+    /// `n * 10^qExp`, with `n` the signed coefficient and `qExp` the quantum exponent:
+    /// `fromIntQExp(1234, -2)` is 12.34 with quantum 0.01. A DECIMAL(p, s) column gives
+    /// `qExp = -s`. For a `qExp` in -6176..6111 the result is exact and keeps `qExp` as its
+    /// quantum; outside that range it is `scaled` of `n` (IEEE `scaleB`), ties to even, with no
+    /// flag tracking. A zero `n` gives +0. For flag tracking and other rounding directions use
+    /// `DecimalContext.fromIntQExp`.
+    pub inline fn fromIntQExp(n: i64, qExp: i64) Decimal128 {
+        return .{ .core = core.d128_fromInt64QExp_ctxnull(n, qExp, null) };
+    }
+
     /// A value exactly equal to the given unsigned integer.
     pub inline fn fromUInt(value: u64) Decimal128 {
         return .{ .core = core.d128_fromUInt64(value) };
@@ -969,6 +979,16 @@ pub const DecimalContext = struct {
     /// context.
     pub fn quantized(self: *DecimalContext, x: Decimal128, other: Decimal128) Decimal128 {
         return self.run2(core.d128_quantize_ctx, x, other);
+    }
+    /// `n * 10^qExp`, with `n` the signed coefficient and `qExp` the quantum exponent, as
+    /// `Decimal128.fromIntQExp` does. A `qExp` outside -6176..6111 is `scaled` of `n`: rounded by
+    /// this context's direction, with `overflow`, `underflow` and `inexact` recorded into this
+    /// context as `scaled` records them. In range nothing is recorded.
+    pub fn fromIntQExp(self: *DecimalContext, n: i64, qExp: i64) Decimal128 {
+        var ctx = self.coreCtx();
+        const r = core.d128_fromInt64QExp_ctxnull(n, qExp, &ctx);
+        self.flags = ctx.flags.*;
+        return .{ .core = r };
     }
     /// `x` multiplied by `10^n` (IEEE `scaleB`), flag-tracked through this context.
     pub fn scaled(self: *DecimalContext, x: Decimal128, n: i64) Decimal128 {

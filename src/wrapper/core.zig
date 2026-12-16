@@ -203,6 +203,7 @@ pub const d128_from_dpd64 = dpdmod.d128_from_dpd64;
 const lsmod = @import("../core/d128_logb_scaleb.zig");
 pub const d128_logB_ctxnull = lsmod.d128_logB_ctxnull;
 pub const d128_scaleB_ctxnull = lsmod.d128_scaleB_ctxnull;
+pub const d128_fromInt64QExp_ctxnull = lsmod.d128_fromInt64QExp_ctxnull;
 pub const d128_isSameQuantum = lsmod.d128_isSameQuantum;
 pub const d128_quantumInt_ctxnull = lsmod.d128_quantumInt_ctxnull;
 pub const d128_quantize_tte = lsmod.d128_quantize_tte;
