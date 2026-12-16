@@ -189,7 +189,7 @@ test "squareRootAndFma" {
 test "transcendentals" {
     try t.expect(d(0).exp().isEqual(d(1))); // e^0 = 1
     try t.expect(d(2).exp10().isEqual(d(100))); // 10^2 = 100
-    try t.expect(d(1).ln().isEqual(d(0))); // ln 1 = 0
+    try t.expect(d(1).log().isEqual(d(0))); // ln 1 = 0
     try t.expect(p("1000").log10().isEqual(d(3))); // log10 1000 = 3
 }
 

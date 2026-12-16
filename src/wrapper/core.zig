@@ -124,9 +124,9 @@ pub const d128_sqrt_rnd = sqrtmod.d128_sqrt_rnd;
 pub const d128_sqrt_ctx = sqrtmod.d128_sqrt_ctx;
 
 const rsqrtmod = @import("../core/d128_rsqrt.zig");
-pub const d128_rsqrt_tte = rsqrtmod.d128_rsqrt_tte;
-pub const d128_rsqrt_rnd = rsqrtmod.d128_rsqrt_rnd;
-pub const d128_rsqrt_ctx = rsqrtmod.d128_rsqrt_ctx;
+pub const d128_rSqrt_tte = rsqrtmod.d128_rSqrt_tte;
+pub const d128_rSqrt_rnd = rsqrtmod.d128_rSqrt_rnd;
+pub const d128_rSqrt_ctx = rsqrtmod.d128_rSqrt_ctx;
 
 const hypotmod = @import("../core/d128_hypot.zig");
 pub const d128_hypot_tte = hypotmod.d128_hypot_tte;
@@ -145,20 +145,20 @@ pub const d128_exp2_rnd = expmod.d128_exp2_rnd;
 pub const d128_exp2_ctx = expmod.d128_exp2_ctx;
 
 const logmod = @import("../core/d128_log.zig");
-pub const d128_ln_tte = logmod.d128_ln_tte;
+pub const d128_log_tte = logmod.d128_log_tte;
 pub const d128_log10_tte = logmod.d128_log10_tte;
-pub const d128_ln_rnd = logmod.d128_ln_rnd;
+pub const d128_log_rnd = logmod.d128_log_rnd;
 pub const d128_log10_rnd = logmod.d128_log10_rnd;
-pub const d128_ln_ctx = logmod.d128_ln_ctx;
+pub const d128_log_ctx = logmod.d128_log_ctx;
 pub const d128_log10_ctx = logmod.d128_log10_ctx;
 pub const d128_log2_tte = logmod.d128_log2_tte;
 pub const d128_log2_rnd = logmod.d128_log2_rnd;
 pub const d128_log2_ctx = logmod.d128_log2_ctx;
 
 const logp1mod = @import("../core/d128_logp1_expm1.zig");
-pub const d128_lnp1_tte = logp1mod.d128_lnp1_tte;
-pub const d128_lnp1_rnd = logp1mod.d128_lnp1_rnd;
-pub const d128_lnp1_ctx = logp1mod.d128_lnp1_ctx;
+pub const d128_logp1_tte = logp1mod.d128_logp1_tte;
+pub const d128_logp1_rnd = logp1mod.d128_logp1_rnd;
+pub const d128_logp1_ctx = logp1mod.d128_logp1_ctx;
 pub const d128_log2p1_tte = logp1mod.d128_log2p1_tte;
 pub const d128_log2p1_rnd = logp1mod.d128_log2p1_rnd;
 pub const d128_log2p1_ctx = logp1mod.d128_log2p1_ctx;

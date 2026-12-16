@@ -178,16 +178,16 @@ pub const Rounding = enum(i64) {
         return .{ .core = core.d128_exp10_rnd(x.core, self.coreRound()) };
     }
     /// `ln x`, rounded in this direction. Correctly rounded in every rounding direction.
-    pub fn ln(self: Rounding, x: Decimal128) Decimal128 {
-        return .{ .core = core.d128_ln_rnd(x.core, self.coreRound()) };
+    pub fn log(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_log_rnd(x.core, self.coreRound()) };
     }
     /// `log10 x`, rounded in this direction. Correctly rounded in every rounding direction.
     pub fn log10(self: Rounding, x: Decimal128) Decimal128 {
         return .{ .core = core.d128_log10_rnd(x.core, self.coreRound()) };
     }
     /// `ln(1 + x)`, rounded in this direction. Correctly rounded in every rounding direction.
-    pub fn lnp1(self: Rounding, x: Decimal128) Decimal128 {
-        return .{ .core = core.d128_lnp1_rnd(x.core, self.coreRound()) };
+    pub fn logp1(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_logp1_rnd(x.core, self.coreRound()) };
     }
     /// `log2(1 + x)`, rounded in this direction. Correctly rounded in every rounding direction.
     pub fn log2p1(self: Rounding, x: Decimal128) Decimal128 {
@@ -220,7 +220,7 @@ pub const Rounding = enum(i64) {
     /// `1/sqrt(x)` (IEEE 754 `rSqrt`), rounded in this direction. Correctly rounded in every
     /// rounding direction.
     pub fn rSqrt(self: Rounding, x: Decimal128) Decimal128 {
-        return .{ .core = core.d128_rsqrt_rnd(x.core, self.coreRound()) };
+        return .{ .core = core.d128_rSqrt_rnd(x.core, self.coreRound()) };
     }
     /// `sqrt(x^2 + y^2)` (IEEE 754 `hypot`), rounded in this direction. Correctly rounded in
     /// every rounding direction.
@@ -229,12 +229,12 @@ pub const Rounding = enum(i64) {
     }
     /// `x^n` for an integer power `n` (IEEE 754 `pown`), rounded in this direction. Correctly
     /// rounded in every rounding direction.
-    pub fn raisedToInt(self: Rounding, x: Decimal128, n: i64) Decimal128 {
+    pub fn pown(self: Rounding, x: Decimal128, n: i64) Decimal128 {
         return .{ .core = core.d128_pown_rnd(x.core, n, self.coreRound()) };
     }
     /// `x^exponent` for a decimal power `exponent` (IEEE 754 `pow`), rounded in this direction.
     /// Correctly rounded in every rounding direction.
-    pub fn raisedTo(self: Rounding, x: Decimal128, exponent: Decimal128) Decimal128 {
+    pub fn pow(self: Rounding, x: Decimal128, exponent: Decimal128) Decimal128 {
         return .{ .core = core.d128_pow_rnd(x.core, exponent.core, self.coreRound()) };
     }
     /// `x^exponent` as `exp(exponent * log(x))` (IEEE 754 `powr`: no negative `x`), rounded in
@@ -244,11 +244,11 @@ pub const Rounding = enum(i64) {
     }
     /// The `n`th root of `x` (IEEE 754 `rootn`), rounded in this direction. Correctly rounded in
     /// every rounding direction.
-    pub fn root(self: Rounding, x: Decimal128, n: i64) Decimal128 {
+    pub fn rootn(self: Rounding, x: Decimal128, n: i64) Decimal128 {
         return .{ .core = core.d128_rootn_rnd(x.core, n, self.coreRound()) };
     }
     /// `(1 + x)^n` (IEEE 754 `compound`), rounded in this direction.
-    pub fn compounded(self: Rounding, x: Decimal128, n: i64) Decimal128 {
+    pub fn compound(self: Rounding, x: Decimal128, n: i64) Decimal128 {
         return .{ .core = core.d128_compound_rnd(x.core, n, self.coreRound()) };
     }
 };
@@ -421,8 +421,8 @@ pub const Decimal128 = struct {
     }
     /// The natural logarithm (`ln x`), rounded ties-to-even. Correctly rounded in every rounding
     /// direction.
-    pub fn ln(self: Decimal128) Decimal128 {
-        return .{ .core = core.d128_ln_tte(self.core) };
+    pub fn log(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_log_tte(self.core) };
     }
     /// The base-10 logarithm (`log10 x`), rounded ties-to-even. Correctly rounded in every rounding
     /// direction.
@@ -430,10 +430,10 @@ pub const Decimal128 = struct {
         return .{ .core = core.d128_log10_tte(self.core) };
     }
     /// The natural logarithm of one plus this value (`ln(1 + x)`), accurate for x near 0 where
-    /// computing `ln` of `1 + x` would lose digits, rounded ties-to-even (IEEE 754 `logp1`).
+    /// computing `log` of `1 + x` would lose digits, rounded ties-to-even (IEEE 754 `logp1`).
     /// Correctly rounded in every rounding direction.
-    pub fn lnp1(self: Decimal128) Decimal128 {
-        return .{ .core = core.d128_lnp1_tte(self.core) };
+    pub fn logp1(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_logp1_tte(self.core) };
     }
     /// The base-2 logarithm of one plus this value (`log2(1 + x)`), rounded ties-to-even (IEEE 754
     /// `log2p1`). Correctly rounded in every rounding direction.
@@ -474,7 +474,7 @@ pub const Decimal128 = struct {
     /// The reciprocal of the square root (`1/sqrt(x)`), rounded ties-to-even (IEEE 754
     /// `rSqrt`). Correctly rounded in every rounding direction.
     pub fn rSqrt(self: Decimal128) Decimal128 {
-        return .{ .core = core.d128_rsqrt_tte(self.core) };
+        return .{ .core = core.d128_rSqrt_tte(self.core) };
     }
     /// `sqrt(self^2 + other^2)` without intermediate overflow or underflow, rounded
     /// ties-to-even (IEEE 754 `hypot`). Correctly rounded in every rounding direction.
@@ -483,13 +483,13 @@ pub const Decimal128 = struct {
     }
     /// This value raised to the integer power `n` (`self^n`), rounded ties-to-even (IEEE 754
     /// `pown`). Correctly rounded in every rounding direction.
-    pub fn raisedToInt(self: Decimal128, n: i64) Decimal128 {
+    pub fn pown(self: Decimal128, n: i64) Decimal128 {
         return .{ .core = core.d128_pown_tte(self.core, n) };
     }
     /// This value raised to the decimal power `exponent` (`self^exponent`), rounded ties-to-even
     /// (IEEE 754 `pow`). A negative base with a non-integer exponent yields NaN
     /// (`invalidOperation`). Correctly rounded in every rounding direction.
-    pub fn raisedTo(self: Decimal128, exponent: Decimal128) Decimal128 {
+    pub fn pow(self: Decimal128, exponent: Decimal128) Decimal128 {
         return .{ .core = core.d128_pow_tte(self.core, exponent.core) };
     }
     /// This value raised to the decimal power `exponent` as `exp(exponent * log(self))`, rounded
@@ -502,13 +502,13 @@ pub const Decimal128 = struct {
     /// The `n`th root of this value (`self^(1/n)`), rounded ties-to-even (IEEE 754 `rootn`). An
     /// even-degree root of a negative value yields NaN (`invalidOperation`); `n` must be non-zero.
     /// Correctly rounded in every rounding direction.
-    pub fn root(self: Decimal128, n: i64) Decimal128 {
+    pub fn rootn(self: Decimal128, n: i64) Decimal128 {
         return .{ .core = core.d128_rootn_tte(self.core, n) };
     }
     /// `(1 + self)` raised to the integer power `n` (IEEE 754 `compound`), rounded ties-to-even --
     /// the compound growth of a rate `self` over `n` periods. `self` must be >= -1 (else NaN,
     /// `invalidOperation`).
-    pub fn compounded(self: Decimal128, n: i64) Decimal128 {
+    pub fn compound(self: Decimal128, n: i64) Decimal128 {
         return .{ .core = core.d128_compound_tte(self.core, n) };
     }
     /// The truncating remainder of `self / other` -- quotient truncated toward zero (fmod / C `%`
@@ -915,8 +915,8 @@ pub const DecimalContext = struct {
         return self.run1(core.d128_exp10_ctx, x);
     }
     /// `ln x`, flag-tracked through this context. Correctly rounded in every rounding direction.
-    pub fn ln(self: *DecimalContext, x: Decimal128) Decimal128 {
-        return self.run1(core.d128_ln_ctx, x);
+    pub fn log(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_log_ctx, x);
     }
     /// `log10 x`, flag-tracked through this context. Correctly rounded in every rounding direction.
     pub fn log10(self: *DecimalContext, x: Decimal128) Decimal128 {
@@ -924,8 +924,8 @@ pub const DecimalContext = struct {
     }
     /// `ln(1 + x)`, flag-tracked through this context. Correctly rounded in every rounding
     /// direction.
-    pub fn lnp1(self: *DecimalContext, x: Decimal128) Decimal128 {
-        return self.run1(core.d128_lnp1_ctx, x);
+    pub fn logp1(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_logp1_ctx, x);
     }
     /// `log2(1 + x)`, flag-tracked through this context. Correctly rounded in every rounding
     /// direction.
@@ -963,7 +963,7 @@ pub const DecimalContext = struct {
     /// `1/sqrt(x)` (IEEE 754 `rSqrt`), flag-tracked through this context. Correctly rounded in
     /// every rounding direction.
     pub fn rSqrt(self: *DecimalContext, x: Decimal128) Decimal128 {
-        return self.run1(core.d128_rsqrt_ctx, x);
+        return self.run1(core.d128_rSqrt_ctx, x);
     }
     /// `sqrt(x^2 + y^2)` (IEEE 754 `hypot`), flag-tracked through this context. Correctly
     /// rounded in every rounding direction.
@@ -976,7 +976,7 @@ pub const DecimalContext = struct {
     }
     /// `x^exponent` for a decimal power `exponent` (IEEE 754 `pow`), flag-tracked. Correctly
     /// rounded in every rounding direction.
-    pub fn raisedTo(self: *DecimalContext, x: Decimal128, exponent: Decimal128) Decimal128 {
+    pub fn pow(self: *DecimalContext, x: Decimal128, exponent: Decimal128) Decimal128 {
         return self.run2(core.d128_pow_ctx, x, exponent);
     }
     /// `x^exponent` as `exp(exponent * log(x))` (IEEE 754 `powr`), flag-tracked. Correctly
@@ -986,16 +986,16 @@ pub const DecimalContext = struct {
     }
     /// `x^n` for an integer power `n` (IEEE 754 `pown`), flag-tracked. Correctly rounded in every
     /// rounding direction.
-    pub fn raisedToInt(self: *DecimalContext, x: Decimal128, n: i64) Decimal128 {
+    pub fn pown(self: *DecimalContext, x: Decimal128, n: i64) Decimal128 {
         return self.run1i(core.d128_pown_ctx, x, n);
     }
     /// The `n`th root of `x` (IEEE 754 `rootn`), flag-tracked. Correctly rounded in every rounding
     /// direction.
-    pub fn root(self: *DecimalContext, x: Decimal128, n: i64) Decimal128 {
+    pub fn rootn(self: *DecimalContext, x: Decimal128, n: i64) Decimal128 {
         return self.run1i(core.d128_rootn_ctx, x, n);
     }
     /// `(1 + x)^n` (IEEE 754 `compound`), flag-tracked.
-    pub fn compounded(self: *DecimalContext, x: Decimal128, n: i64) Decimal128 {
+    pub fn compound(self: *DecimalContext, x: Decimal128, n: i64) Decimal128 {
         return self.run1i(core.d128_compound_ctx, x, n);
     }
 

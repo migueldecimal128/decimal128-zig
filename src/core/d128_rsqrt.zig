@@ -29,22 +29,22 @@ const verify = @import("../verify.zig").verify;
 const Flags = @import("flags.zig").Flags;
 const round05Up = @import("round05_up.zig");
 
-pub fn d128_rsqrt_tte(x: D128) D128 {
-    return d128_rsqrt_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
+pub fn d128_rSqrt_tte(x: D128) D128 {
+    return d128_rSqrt_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
 }
-pub fn d128_rsqrt_rnd(x: D128, rnd: Round) D128 {
-    return d128_rsqrt_rnd_ctxnull(x, rnd, null);
+pub fn d128_rSqrt_rnd(x: D128, rnd: Round) D128 {
+    return d128_rSqrt_rnd_ctxnull(x, rnd, null);
 }
-pub fn d128_rsqrt_ctx(x: D128, ctx: *Context) D128 {
-    return d128_rsqrt_rnd_ctxnull(x, ctx.round, ctx);
+pub fn d128_rSqrt_ctx(x: D128, ctx: *Context) D128 {
+    return d128_rSqrt_rnd_ctxnull(x, ctx.round, ctx);
 }
 
-pub fn d128_rsqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+pub fn d128_rSqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (rounding.code == Round.ROUND_05_UP.code) {
         // Cold route: toward zero, then fix the last digit (round05_up.zig).
         var local = Flags.new();
         var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
-        const t = d128_rsqrt_rnd_ctxnull(x, Round.ROUND_TOWARD_ZERO, &tz);
+        const t = d128_rSqrt_rnd_ctxnull(x, Round.ROUND_TOWARD_ZERO, &tz);
         return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
     }
     if (d.d128_isFIN(x)) {

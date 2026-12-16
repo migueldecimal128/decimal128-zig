@@ -95,7 +95,7 @@ fn run(op: []const u8, f: *const fn (D128, *Context) D128) !void {
 }
 
 test "testLn" {
-    try run("bid128_log", lg.d128_ln_ctx);
+    try run("bid128_log", lg.d128_log_ctx);
 }
 
 test "testLog10" {

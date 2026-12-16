@@ -210,9 +210,9 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     if (eq(op, "sqrt")) return un1ctxRnd(case, pc, ctx, DecimalContext.squareRoot, Rounding.squareRoot);
     if (eq(op, "exp")) return un1ctxRnd(case, pc, ctx, DecimalContext.exp, Rounding.exp);
     if (eq(op, "exp10")) return un1ctxRnd(case, pc, ctx, DecimalContext.exp10, Rounding.exp10);
-    if (eq(op, "ln")) return un1ctxRnd(case, pc, ctx, DecimalContext.ln, Rounding.ln);
+    if (eq(op, "log")) return un1ctxRnd(case, pc, ctx, DecimalContext.log, Rounding.log);
     if (eq(op, "log10")) return un1ctxRnd(case, pc, ctx, DecimalContext.log10, Rounding.log10);
-    if (eq(op, "lnp1")) return un1ctxRnd(case, pc, ctx, DecimalContext.lnp1, Rounding.lnp1);
+    if (eq(op, "logp1")) return un1ctxRnd(case, pc, ctx, DecimalContext.logp1, Rounding.logp1);
     if (eq(op, "log2p1")) return un1ctxRnd(case, pc, ctx, DecimalContext.log2p1, Rounding.log2p1);
     if (eq(op, "log10p1")) return un1ctxRnd(case, pc, ctx, DecimalContext.log10p1, Rounding.log10p1);
     if (eq(op, "expm1")) return un1ctxRnd(case, pc, ctx, DecimalContext.expm1, Rounding.expm1);
@@ -220,16 +220,16 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     if (eq(op, "exp2")) return un1ctxRnd(case, pc, ctx, DecimalContext.exp2, Rounding.exp2);
     if (eq(op, "exp2m1")) return un1ctxRnd(case, pc, ctx, DecimalContext.exp2m1, Rounding.exp2m1);
     if (eq(op, "log2")) return un1ctxRnd(case, pc, ctx, DecimalContext.log2, Rounding.log2);
-    if (eq(op, "rsqrt")) return un1ctxRnd(case, pc, ctx, DecimalContext.rSqrt, Rounding.rSqrt);
+    if (eq(op, "rSqrt")) return un1ctxRnd(case, pc, ctx, DecimalContext.rSqrt, Rounding.rSqrt);
     if (eq(op, "square")) return un1ctxRnd(case, pc, ctx, DecimalContext.square, Rounding.square);
 
     // Native-only power/root/compound corpus — cross-checked `_ctx` vs `_rnd`.
-    if (eq(op, "pow")) return bin2ctxRnd(case, pc, ctx, DecimalContext.raisedTo, Rounding.raisedTo);
+    if (eq(op, "pow")) return bin2ctxRnd(case, pc, ctx, DecimalContext.pow, Rounding.pow);
     if (eq(op, "powr")) return bin2ctxRnd(case, pc, ctx, DecimalContext.powr, Rounding.powr);
     if (eq(op, "hypot")) return bin2ctxRnd(case, pc, ctx, DecimalContext.hypot, Rounding.hypot);
-    if (eq(op, "pown")) return intCtxRnd(case, pc, ctx, DecimalContext.raisedToInt, Rounding.raisedToInt);
-    if (eq(op, "rootn")) return intCtxRnd(case, pc, ctx, DecimalContext.root, Rounding.root);
-    if (eq(op, "compound")) return intCtxRnd(case, pc, ctx, DecimalContext.compounded, Rounding.compounded);
+    if (eq(op, "pown")) return intCtxRnd(case, pc, ctx, DecimalContext.pown, Rounding.pown);
+    if (eq(op, "rootn")) return intCtxRnd(case, pc, ctx, DecimalContext.rootn, Rounding.rootn);
+    if (eq(op, "compound")) return intCtxRnd(case, pc, ctx, DecimalContext.compound, Rounding.compound);
 
     // Round to integral: context (flag-tracked) then quiet directed forms.
     if (eq(op, "tointegralx")) return un1ctx(case, pc, ctx, DecimalContext.roundToIntegral, true);

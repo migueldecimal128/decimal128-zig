@@ -15,24 +15,24 @@ const verify = @import("../verify.zig").verify;
 const fpe = @import("fixed_point_elementary.zig");
 const mpe = @import("multi_precision_elementary.zig");
 
-pub fn d128_ln_tte(x: D128) D128 {
-    return d128_ln_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
+pub fn d128_log_tte(x: D128) D128 {
+    return d128_log_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
 }
-pub fn d128_ln_rnd(x: D128, rnd: Round) D128 {
-    return d128_ln_rnd_ctxnull(x, rnd, null);
+pub fn d128_log_rnd(x: D128, rnd: Round) D128 {
+    return d128_log_rnd_ctxnull(x, rnd, null);
 }
-pub fn d128_ln_ctx(x: D128, ctx: *Context) D128 {
-    return d128_ln_rnd_ctxnull(x, ctx.round, ctx);
+pub fn d128_log_ctx(x: D128, ctx: *Context) D128 {
+    return d128_log_rnd_ctxnull(x, ctx.round, ctx);
 }
 
 /// IEEE 754-2019 Section 9.2 log(x), the natural logarithm: correctly rounded in every
 /// rounding direction.
-pub fn d128_ln_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+pub fn d128_log_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (rounding.code == Round.ROUND_05_UP.code) {
         // Cold route: toward zero, then fix the last digit (round05_up.zig).
         var local = Flags.new();
         var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
-        const t = d128_ln_rnd_ctxnull(x, Round.ROUND_TOWARD_ZERO, &tz);
+        const t = d128_log_rnd_ctxnull(x, Round.ROUND_TOWARD_ZERO, &tz);
         return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
     }
     return logDispatch(x, fpe.FIXED_POINT_BASE_E, rounding, ctxnull);

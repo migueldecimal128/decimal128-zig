@@ -147,14 +147,14 @@ fn digestCall(op: []const u8, rng: *DigestRng, mode: Round, ctx: *Context) D128 
     if (eql(op, "log2")) {
         return logm.d128_log2_rnd_ctxnull(digestDecimal(rng), mode, ctx);
     }
-    if (eql(op, "rsqrt")) {
-        return rsqrtm.d128_rsqrt_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    if (eql(op, "rSqrt")) {
+        return rsqrtm.d128_rSqrt_rnd_ctxnull(digestDecimal(rng), mode, ctx);
     }
-    if (eql(op, "ln")) {
-        return logm.d128_ln_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    if (eql(op, "log")) {
+        return logm.d128_log_rnd_ctxnull(digestDecimal(rng), mode, ctx);
     }
-    if (eql(op, "lnp1")) {
-        return lp1m.d128_lnp1_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    if (eql(op, "logp1")) {
+        return lp1m.d128_logp1_rnd_ctxnull(digestDecimal(rng), mode, ctx);
     }
     if (eql(op, "log10")) {
         return logm.d128_log10_rnd_ctxnull(digestDecimal(rng), mode, ctx);

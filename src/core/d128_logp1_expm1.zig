@@ -1,4 +1,4 @@
-//! IEEE 754-2019 Section 9.2 lnp1 = ln(1 + x), log2p1 = log2(1 + x), log10p1 = log10(1 + x),
+//! IEEE 754-2019 Section 9.2 logp1 = ln(1 + x), log2p1 = log2(1 + x), log10p1 = log10(1 + x),
 //! expm1 = e^x - 1, exp2m1 = 2^x - 1 and exp10m1 = 10^x - 1. A finite non-zero x is computed in fixed point
 //! first (fixed_point_elementary.zig, decimal128-c-libbid's method), which decides nearly
 //! every result; the rest are computed in multiple precision to as many digits as the
@@ -28,25 +28,25 @@ const LOGP1_BASE_E: i64 = 0;
 const LOGP1_BASE_2: i64 = 2;
 const LOGP1_BASE_10: i64 = 10;
 
-// MARK: - lnp1 / log2p1 / log10p1 ladders
+// MARK: - logp1 / log2p1 / log10p1 ladders
 
-pub fn d128_lnp1_tte(x: D128) D128 {
-    return d128_lnp1_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
+pub fn d128_logp1_tte(x: D128) D128 {
+    return d128_logp1_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
 }
-pub fn d128_lnp1_rnd(x: D128, rnd: Round) D128 {
-    return d128_lnp1_rnd_ctxnull(x, rnd, null);
+pub fn d128_logp1_rnd(x: D128, rnd: Round) D128 {
+    return d128_logp1_rnd_ctxnull(x, rnd, null);
 }
-pub fn d128_lnp1_ctx(x: D128, ctx: *Context) D128 {
-    return d128_lnp1_rnd_ctxnull(x, ctx.round, ctx);
+pub fn d128_logp1_ctx(x: D128, ctx: *Context) D128 {
+    return d128_logp1_rnd_ctxnull(x, ctx.round, ctx);
 }
-/// IEEE 754-2019 Section 9.2 lnp1(x) = ln(1 + x): accurate for x near 0, where ln(1 + x)
+/// IEEE 754-2019 Section 9.2 logp1(x) = ln(1 + x): accurate for x near 0, where ln(1 + x)
 /// composed in decimal128 loses digits; correctly rounded in every rounding direction.
-pub fn d128_lnp1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+pub fn d128_logp1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (rounding.code == Round.ROUND_05_UP.code) {
         // Cold route: toward zero, then fix the last digit (round05_up.zig).
         var local = Flags.new();
         var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
-        const t = d128_lnp1_rnd_ctxnull(x, Round.ROUND_TOWARD_ZERO, &tz);
+        const t = d128_logp1_rnd_ctxnull(x, Round.ROUND_TOWARD_ZERO, &tz);
         return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
     }
     return logP1Dispatch(x, LOGP1_BASE_E, rounding, ctxnull);

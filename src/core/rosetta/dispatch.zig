@@ -287,9 +287,9 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
     if (eq(op, "sqrt")) return unaryDecCtx(sqrtm.d128_sqrt_ctx, case, ctx, decOp(case), false);
     if (eq(op, "exp10")) return unaryDecCtx(expm.d128_exp10_ctx, case, ctx, decOp(case), false);
     if (eq(op, "exp")) return unaryDecCtx(expm.d128_exp_ctx, case, ctx, decOp(case), false);
-    if (eq(op, "ln")) return unaryDecCtx(logm.d128_ln_ctx, case, ctx, decOp(case), false);
+    if (eq(op, "log")) return unaryDecCtx(logm.d128_log_ctx, case, ctx, decOp(case), false);
     if (eq(op, "log10")) return unaryDecCtx(logm.d128_log10_ctx, case, ctx, decOp(case), false);
-    if (eq(op, "lnp1")) return unaryDecCtx(lp1m.d128_lnp1_ctx, case, ctx, decOp(case), false);
+    if (eq(op, "logp1")) return unaryDecCtx(lp1m.d128_logp1_ctx, case, ctx, decOp(case), false);
     if (eq(op, "log2p1")) return unaryDecCtx(lp1m.d128_log2p1_ctx, case, ctx, decOp(case), false);
     if (eq(op, "log10p1")) return unaryDecCtx(lp1m.d128_log10p1_ctx, case, ctx, decOp(case), false);
     if (eq(op, "expm1")) return unaryDecCtx(lp1m.d128_expm1_ctx, case, ctx, decOp(case), false);
@@ -297,7 +297,7 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
     if (eq(op, "exp2")) return unaryDecCtx(expm.d128_exp2_ctx, case, ctx, decOp(case), false);
     if (eq(op, "exp2m1")) return unaryDecCtx(lp1m.d128_exp2m1_ctx, case, ctx, decOp(case), false);
     if (eq(op, "log2")) return unaryDecCtx(logm.d128_log2_ctx, case, ctx, decOp(case), false);
-    if (eq(op, "rsqrt")) return unaryDecCtx(rsqrtm.d128_rsqrt_ctx, case, ctx, decOp(case), false);
+    if (eq(op, "rSqrt")) return unaryDecCtx(rsqrtm.d128_rSqrt_ctx, case, ctx, decOp(case), false);
     if (eq(op, "square")) return unaryDecCtx(muls.d128_square_ctx, case, ctx, decOp(case), false);
 
     // decimal64 -> decimal128 widening decode (exact; a strict subset, so never
@@ -571,8 +571,8 @@ pub fn arity(op: []const u8) ?usize {
     const one = [_][]const u8{
         "abs",                 "copyabs",                 "minus",                       "copynegate",
         "copy",                "reduce",                  "apply",                       "sqrt",
-        "square",              "exp",                     "exp10",                       "ln",
-        "log10",               "lnp1",                    "log2p1",                      "log10p1",
+        "square",              "exp",                     "exp10",                       "log",
+        "log10",               "logp1",                    "log2p1",                      "log10p1",
         "expm1",               "exp10m1",                 "tosci",                       "toeng",
         "toexp",               "toraw",                   "logb",                        "nextplus",
         "nextminus",           "tointegralx",             "round_integral_nearest_even", "round_integral_nearest_away",
@@ -587,7 +587,7 @@ pub fn arity(op: []const u8) ?usize {
         "to_uint64_xfloor",    "to_uint64_xint",          "fitsint64",                   "fitsuint64",
         "from_bid64",          "from_dpd64",              "parse",                       "from_int64",
         "from_uint64",         "parse_ctx",               "round_integral_mode",         "to_int64_xmode",
-        "exp2",                "exp2m1",                  "log2",                        "rsqrt",
+        "exp2",                "exp2m1",                  "log2",                        "rSqrt",
     };
     if (std.mem.eql(u8, op, "fma") or std.mem.eql(u8, op, "fms")) return 3;
     for (two) |t| {

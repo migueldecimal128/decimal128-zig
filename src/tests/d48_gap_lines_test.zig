@@ -53,9 +53,9 @@ fn evaluate(op: []const u8, rnd: Round, args: []const []const u8) D128 {
     const x = parse(args[0]);
     if (std.mem.eql(u8, op, "d128_exp_ctx")) return expm.d128_exp_rnd(x, rnd);
     if (std.mem.eql(u8, op, "d128_exp10_ctx")) return expm.d128_exp10_rnd(x, rnd);
-    if (std.mem.eql(u8, op, "d128_ln_ctx")) return logm.d128_ln_rnd(x, rnd);
+    if (std.mem.eql(u8, op, "d128_log_ctx")) return logm.d128_log_rnd(x, rnd);
     if (std.mem.eql(u8, op, "d128_log10_ctx")) return logm.d128_log10_rnd(x, rnd);
-    if (std.mem.eql(u8, op, "d128_lnp1_ctx")) return lp1m.d128_lnp1_rnd(x, rnd);
+    if (std.mem.eql(u8, op, "d128_logp1_ctx")) return lp1m.d128_logp1_rnd(x, rnd);
     if (std.mem.eql(u8, op, "d128_log2p1_ctx")) return lp1m.d128_log2p1_rnd(x, rnd);
     if (std.mem.eql(u8, op, "d128_log10p1_ctx")) return lp1m.d128_log10p1_rnd(x, rnd);
     if (std.mem.eql(u8, op, "d128_expm1_ctx")) return lp1m.d128_expm1_rnd(x, rnd);

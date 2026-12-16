@@ -445,8 +445,8 @@ fn nativeOperation(name: []const u8) ?[]const u8 {
         .{ "d128_pow_ctx", "pow" },                                             .{ "d128_pown_ctx", "pown" },
         .{ "d128_rootn_ctx", "rootn" },                                         .{ "d128_compound_ctx", "compound" },
         .{ "d128_exp_ctx", "exp" },                                             .{ "d128_exp10_ctx", "exp10" },
-        .{ "d128_ln_ctx", "ln" },                                               .{ "d128_log10_ctx", "log10" },
-        .{ "d128_lnp1_ctx", "lnp1" },                                           .{ "d128_log2p1_ctx", "log2p1" },
+        .{ "d128_log_ctx", "log" },                                               .{ "d128_log10_ctx", "log10" },
+        .{ "d128_logp1_ctx", "logp1" },                                           .{ "d128_log2p1_ctx", "log2p1" },
         .{ "d128_log10p1_ctx", "log10p1" },                                     .{ "d128_expm1_ctx", "expm1" },
         .{ "d128_exp10m1_ctx", "exp10m1" },                                     .{ "d128_toString", "tosci" },
         .{ "d128_toEngString", "toeng" },                                       .{ "d128_toExpString", "toexp" },
@@ -468,7 +468,7 @@ fn nativeOperation(name: []const u8) ?[]const u8 {
         .{ "d128_parse", "parse" },                                             .{ "d128_remainderTrunc_ctx", "remainder" },
         .{ "d128_remainderNear_ctx", "remaindernear" },                         .{ "d128_exp2_ctx", "exp2" },
         .{ "d128_exp2m1_ctx", "exp2m1" },                                       .{ "d128_log2_ctx", "log2" },
-        .{ "d128_rsqrt_ctx", "rsqrt" },                                         .{ "d128_hypot_ctx", "hypot" },
+        .{ "d128_rSqrt_ctx", "rSqrt" },                                         .{ "d128_hypot_ctx", "hypot" },
         .{ "d128_powr_ctx", "powr" },
     };
     inline for (map) |pair| {

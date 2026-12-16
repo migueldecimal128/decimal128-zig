@@ -32,7 +32,7 @@ pub fn main() void {
         const x = Decimal128.parse(it.next().?).?;
         const arg = it.next();
         const r: Decimal128 = if (std.mem.eql(u8, op, "ln"))
-            rnd.ln(x)
+            rnd.log(x)
         else if (std.mem.eql(u8, op, "log10"))
             rnd.log10(x)
         else if (std.mem.eql(u8, op, "exp"))
@@ -40,13 +40,13 @@ pub fn main() void {
         else if (std.mem.eql(u8, op, "exp10"))
             rnd.exp10(x)
         else if (std.mem.eql(u8, op, "pow"))
-            rnd.raisedTo(x, Decimal128.parse(arg.?).?)
+            rnd.pow(x, Decimal128.parse(arg.?).?)
         else if (std.mem.eql(u8, op, "pown"))
-            rnd.raisedToInt(x, std.fmt.parseInt(i64, arg.?, 10) catch unreachable)
+            rnd.pown(x, std.fmt.parseInt(i64, arg.?, 10) catch unreachable)
         else if (std.mem.eql(u8, op, "rootn"))
-            rnd.root(x, std.fmt.parseInt(i64, arg.?, 10) catch unreachable)
+            rnd.rootn(x, std.fmt.parseInt(i64, arg.?, 10) catch unreachable)
         else if (std.mem.eql(u8, op, "compound"))
-            rnd.compounded(x, std.fmt.parseInt(i64, arg.?, 10) catch unreachable)
+            rnd.compound(x, std.fmt.parseInt(i64, arg.?, 10) catch unreachable)
         else
             @panic("unknown op");
         std.debug.print("{s} -> {s}\n", .{ line, r.string(.exponential, &buf) });
