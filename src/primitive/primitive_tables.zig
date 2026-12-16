@@ -325,6 +325,35 @@ pub inline fn recip10_128_s(j: i64) i64 {
     return RECIP10_128_S[@intCast(j & 127)];
 }
 
+// The one-word reciprocals of 5^k (the quantize entry, d128_logb_scaleb.zig): for c < 2^64
+// and k in [1, 19], c / 10^k = ((c >> k) * m) >> 64 >> s, with m = RECIP5_64_M[k] =
+// ceil(2^(64+s) / 5^k) and s = RECIP5_64_S[k]. Index 0 and the padding (zero) are unused.
+// The values are decimal128-c's; quantize_coarser_test.zig recomputes them.
+const RECIP5_64_M = [32]i64{
+    0,                    -3689348814741910323, -6640827866535438581, -9002011107970261188,
+    -3335171328526686932, -6357485877563259868, -8775337516792518218, -2972493582642298179,
+    -6067343680855748867, -8543223759426509416, -2601111570856684097, -5770238071427257601,
+    -8305539271883716404, -2220816390788215276, -5466001927372482544, -8062150356639896358,
+    -1831394126398103204, -5154464115860392886, -7812920107430224632, -1432625727662628442,
+    0,                    0,                    0,                    0,
+    0,                    0,                    0,                    0,
+    0,                    0,                    0,                    0,
+};
+
+const RECIP5_64_S = [32]u8{
+    0, 2, 4, 6, 9, 11, 13, 16, 18, 20, 23, 25, 27, 30, 32, 34, 37, 39, 41, 44, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+};
+
+/// The one-word reciprocal of 5^k, k in [1, 19]: for c < 2^64,
+/// c / 10^k = ((c >> k) * recip5_64_m(k)) >> 64 >> recip5_64_s(k).
+pub inline fn recip5_64_m(k: i64) u64 {
+    return @bitCast(RECIP5_64_M[@intCast(k & 31)]);
+}
+/// The shift s of recip5_64_m's entry k.
+pub inline fn recip5_64_s(k: i64) i64 {
+    return RECIP5_64_S[@intCast(k & 31)];
+}
+
 // INV5POW_128[(s<<1)+0..1] is the inverse of 5^s modulo 2^128, lo/hi dwords, for s in
 // [0, 34]; the rest is padding for the index mask.
 const INV5POW_128 = [128]i64{

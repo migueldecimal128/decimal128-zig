@@ -17,6 +17,7 @@ const mulPow10_128_128 = @import("../primitive/mul_pow10.zig").mulPow10_128_128;
 const calc = @import("../primitive/calc_bit_len_digit_len.zig");
 const arith = @import("../primitive/u128_arith.zig");
 const primitive_tables = @import("../primitive/primitive_tables.zig");
+const U128 = @import("../primitive/u128.zig").U128;
 const Flags = @import("flags.zig").Flags;
 const round05Up = @import("round05_up.zig");
 
@@ -143,26 +144,72 @@ pub fn d128_quantumInt_ctxnull(x: D128, ctxnull: ?*Context) i64 {
 /// comes from a valid operand, and the coefficient either shrinks (coarser)
 /// or is checked against precision up front (finer).
 ///
-/// `_rnd_ctxnull` is the canonical body (rounding as a value, sink optional);
-/// the `_tte` / `_rnd` / `_ctx` rungs below forward into it -- the same factoring
-/// as `d128_divide_*` (D128ArithDiv). `quantize` is the sole rounding op with a
-/// `_rnd` form; the non-rounding neighbours (scaleB/logB/...) keep bare `_ctxnull`.
-pub fn d128_quantize_tte(x: D128, y: D128) D128 {
+/// `d128_quantize_rnd_ctxnull` is the one-word entry (rounding as a value, sink
+/// optional), inline in the caller as the add and multiply entries are; the
+/// `_tte` / `_rnd` / `_ctx` rungs below forward into it, and every case it does
+/// not take goes out of line to `d128_quantize_slow_rnd_ctxnull`. `quantize` is the
+/// sole rounding op with a `_rnd` form; the non-rounding neighbours
+/// (scaleB/logB/...) keep bare `_ctxnull`.
+pub inline fn d128_quantize_tte(x: D128, y: D128) D128 {
     return d128_quantize_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
 }
-pub fn d128_quantize_rnd(x: D128, y: D128, rnd: Round) D128 {
+pub inline fn d128_quantize_rnd(x: D128, y: D128, rnd: Round) D128 {
     return d128_quantize_rnd_ctxnull(x, y, rnd, null);
 }
-pub fn d128_quantize_ctx(x: D128, y: D128, ctx: *Context) D128 {
+pub inline fn d128_quantize_ctx(x: D128, y: D128, ctx: *Context) D128 {
     return d128_quantize_rnd_ctxnull(x, y, ctx.round, ctx);
 }
 
-/// quantize(x, y): x rescaled to the quantum (encoded exponent) of y, keeping
-/// x's sign (IEEE 754-2019 Section 5.3.2). Both operands finite and y's
-/// exponent 1 to 34 places above x's -- a computed value rounded to its unit --
-/// is decided by an exact division by 10^d (quantizeCoarser_ctxnull); the rest
-/// is the general body's.
-pub fn d128_quantize_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+/// quantize(x, y), its one-word entry inline in the caller as the add and multiply
+/// entries are. It takes x finite with a coefficient below 2^64 (which excludes the
+/// non-finite values, whose coefficient bits are set), y finite at a quantum of
+/// -6143 or more (so the result cannot be subnormal), and a change of quantum of
+/// at most 19 digits. To a coarser quantum the coefficient is divided by 10^k with
+/// one reciprocal multiply and rounded in the direction given, inexact signaled
+/// when digits are dropped; to a finer one it is multiplied by 10^k when the
+/// product stays below 2^112, so below 10^34. Round05Up and every other case go to
+/// d128_quantize_slow_rnd_ctxnull.
+pub inline fn d128_quantize_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    const qTarget = d.d128_qExp(y);
+    const delta = d.d128_qExp(x) - qTarget;
+    if (d.d128_hi49(x) == 0 and qTarget >= -6143 and @as(u64, @bitCast(delta +% 19)) <= 38) {
+        const sign = d.d128_signFlag(x);
+        const c: u64 = @bitCast(x.ubdLo64);
+        if (delta < 0) {
+            const k = -delta;
+            const dk: u64 = @bitCast(primitive_tables.pow10_128_dw0(k));
+            const m = mul64x64(c >> @intCast(k), primitive_tables.recip5_64_m(k));
+            var q: u64 = @as(u64, @truncate(m >> 64)) >> @intCast(primitive_tables.recip5_64_s(k));
+            const r = c -% q *% dk;
+            const half = dk >> 1;
+            const up = switch (rounding.code) {
+                0 => r > half or (r == half and (q & 1) != 0), // ROUND_TIES_TO_EVEN
+                1 => r >= half and r != 0, // ROUND_TIES_TO_AWAY
+                2 => false, // ROUND_TOWARD_ZERO
+                3 => r != 0 and !sign, // ROUND_TOWARD_POSITIVE
+                4 => r != 0 and sign, // ROUND_TOWARD_NEGATIVE
+                5 => r != 0, // ROUND_AWAY_FROM_ZERO
+                else => return d128_quantize_slow_rnd_ctxnull(x, y, rounding, ctxnull),
+            };
+            q += @intFromBool(up); // q <= (2^64 - 1) / 10 + 1: no carry out of the word
+            if (r != 0) {
+                if (ctxnull) |ctx| ctx.flags.set(.INEXACT);
+            }
+            return D128.from_sign_qexp_coeff(sign, qTarget, arith.fromLoHi_128_64x64(@bitCast(q), 0));
+        }
+        const pw = mul64x64(c, @bitCast(primitive_tables.pow10_128_dw0(delta)));
+        if ((pw >> 112) == 0) {
+            return D128.from_sign_qexp_coeff(sign, qTarget, U128{ .v = pw });
+        }
+    }
+    return d128_quantize_slow_rnd_ctxnull(x, y, rounding, ctxnull);
+}
+
+/// quantize(x, y), out of line: every case the one-word entry does not take. Both
+/// operands finite and y's exponent 1 to 34 places above x's -- a computed value
+/// rounded to its unit -- is decided by an exact division by 10^d
+/// (quantizeCoarser_ctxnull); the rest is the general body's.
+pub noinline fn d128_quantize_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (rounding.code != Round.ROUND_05_UP.code and d.d128_isFinite(x) and d.d128_isFinite(y)) {
         const qTarget = d.d128_qExp(y);
         const dd = qTarget - d.d128_qExp(x);
@@ -174,7 +221,7 @@ pub fn d128_quantize_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*C
 }
 
 /// The general body of quantize, with no coarser-quantum path: what
-/// d128_quantize_rnd_ctxnull falls back on, and what tests compare it with.
+/// d128_quantize_slow_rnd_ctxnull falls back on, and what tests compare it with.
 pub fn d128_quantize_general_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (rounding.code == Round.ROUND_05_UP.code) {
         // Cold route: toward zero, then fix the last digit (round05_up.zig).

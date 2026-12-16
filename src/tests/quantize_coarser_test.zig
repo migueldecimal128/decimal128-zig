@@ -1,9 +1,9 @@
-// quantize to a coarser quantum (d128_quantize_rnd_ctxnull's exact-division
-// path, quantizeCoarser_ctxnull): the reciprocal table and divPow10Recip_128
-// against exact u128 arithmetic, and the path against the general body, bit for
-// bit with the same flags, in every direction but Round05Up, with and without a
-// context. Ported from decimal128-c test_quantize_coarser.c / decimal128-go
-// quantize_coarser_test.go.
+// quantize: the one-word entry d128_quantize_rnd_ctxnull and the out-of-line
+// coarser-quantum path (quantizeCoarser_ctxnull) of d128_quantize_slow_rnd_ctxnull.
+// The reciprocal tables and divPow10Recip_128 against exact u128 arithmetic, and
+// the public quantize against the general body, bit for bit with the same flags,
+// in every direction, with and without a context. Ported from decimal128-c
+// test_quantize_coarser.c / decimal128-go quantize_coarser_test.go.
 
 const std = @import("std");
 const t = std.testing;
@@ -14,6 +14,7 @@ const U128 = @import("../primitive/u128.zig").U128;
 const Round = @import("../core/round.zig").Round;
 const Context = @import("../core/context.zig").Context;
 const Flags = @import("../core/flags.zig").Flags;
+const pt = @import("../primitive/primitive_tables.zig");
 
 fn pow10(k: usize) u128 {
     var p: u128 = 1;
@@ -30,6 +31,30 @@ test "recip10Table" {
         const want = std.math.maxInt(u128) / pow10(k);
         const got = (@as(u128, q.RECIP10_128[2 * k + 1]) << 64) | q.RECIP10_128[2 * k];
         try t.expectEqual(want, got);
+    }
+}
+
+// m = ceil(2^(64+s) / 5^k) with its top bit set, and the one-word quotient
+// ((c >> k) * m) >> 64 >> s = c / 10^k for k in [1, 19].
+test "recip5Table" {
+    var prng = std.Random.DefaultPrng.init(5);
+    const rng = prng.random();
+    for (1..20) |k| {
+        const m = pt.recip5_64_m(@intCast(k));
+        const sh: u7 = @intCast(pt.recip5_64_s(@intCast(k)));
+        var five: u128 = 1;
+        for (0..k) |_| five *= 5;
+        const want = ((@as(u128, 1) << (64 + sh)) + five - 1) / five;
+        try t.expectEqual(want, @as(u128, m));
+        try t.expect(m >> 63 == 1);
+        const p: u64 = @intCast(pow10(k));
+        for (0..20000) |i| {
+            var c = rng.int(u64) >> rng.int(u6);
+            if (i % 4 == 1) c = (c / p * p) -% 1 else if (i % 4 == 2) c = c / p * p;
+            if (i == 0) c = std.math.maxInt(u64);
+            const qt: u64 = @truncate(((@as(u128, c >> @intCast(k)) * m) >> 64) >> sh);
+            try t.expectEqual(c / p, qt);
+        }
     }
 }
 
@@ -67,19 +92,29 @@ test "quantizeCoarserMatchesGeneral" {
     const dirs = [_]Round{
         Round.ROUND_TIES_TO_EVEN,    Round.ROUND_TIES_TO_AWAY,    Round.ROUND_TOWARD_ZERO,
         Round.ROUND_TOWARD_POSITIVE, Round.ROUND_TOWARD_NEGATIVE, Round.ROUND_AWAY_FROM_ZERO,
+        Round.ROUND_05_UP,
     };
     var prng = std.Random.DefaultPrng.init(3);
     const rng = prng.random();
     var cases: usize = 0;
-    for (0..300000) |_| {
-        const n = rng.uintLessThan(u32, 35);
+    for (0..400000) |_| {
+        var n = rng.uintLessThan(u32, 35);
         var qx: i64 = rng.intRangeLessThan(i64, -40, 40);
         switch (rng.uintLessThan(u32, 8)) {
             0 => qx = -6176 + rng.intRangeLessThan(i64, 0, 40),
             1 => qx = 6111 - rng.intRangeLessThan(i64, 0, 40),
             else => {},
         }
-        const qy = qx + rng.intRangeLessThan(i64, -3, 37);
+        var qy = qx + rng.intRangeLessThan(i64, -3, 37);
+        if (rng.boolean()) {
+            // The one-word entry: up to 20 digits, |qy - qx| <= 20 (one past its
+            // limit), and a third of the time y's quantum near -6143, on both
+            // sides of its bound.
+            n = rng.uintLessThan(u32, 21);
+            qy = if (rng.uintLessThan(u32, 3) == 0) -6143 + rng.intRangeLessThan(i64, -4, 5) else rng.intRangeLessThan(i64, -40, 40);
+            qx = qy + rng.intRangeLessThan(i64, -20, 21);
+            if (qx < -6176 or qx > 6111) continue;
+        }
         if (qy < -6176 or qy > 6111) continue;
         // 0 to 34 digits, with ties and runs of nines and zeros below the cut
         // made likely.
