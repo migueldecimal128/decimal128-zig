@@ -159,12 +159,22 @@ pub fn fixedPointExp(x: D128, rounding: Round, ctxnull: ?*Context) ?D128 {
     return roundFixed(false, r.z, r.aboveHalf, r.e10, rounding, ctxnull);
 }
 
-/// 10^x for a finite nonzero x.
+/// 10^x for a finite nonzero x. A whole x gives its exact power of ten, with the preferred
+/// exponent 0 (IEEE 754-2019 9.2.2) or as near to it as 34 digits allow.
 pub fn fixedPointExp10(x: D128, rounding: Round, ctxnull: ?*Context) ?D128 {
     const a = fixedOperand(x);
     if ((a.sci > 3) or (a.sci < -35)) return null;
-    // A whole x is the only exact one, and there is no half way: the caller's.
-    if ((a.sci >= 0) and (wholeNumber(a.c, a.q) != null)) return null;
+    // A whole x is the only exact one, and there is no half way.
+    if (a.sci >= 0) {
+        if (wholeNumber(a.c, a.q)) |w| {
+            const n: i64 = if (a.neg) -@as(i64, @intCast(w)) else @intCast(w);
+            if ((n < -6176) or (n > 6144)) return null;
+            // The preferred exponent is 0 (IEEE 754-2019 9.2.2); this is as near as 34 digits
+            // allow.
+            const zeros: i64 = if (n <= 0) 0 else (if (n < 33) n else 33);
+            return D128.from_sign_qexp_coeff(false, n - zeros, U128{ .v = fx.fixedTen(zeros) });
+        }
+    }
     var o: [5]u64 = undefined;
     var p: [9]u64 = undefined;
     fx.toFixed(&o, a.c, a.q);
