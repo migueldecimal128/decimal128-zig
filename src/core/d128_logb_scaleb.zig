@@ -397,9 +397,11 @@ fn quantizeCoarser_ctxnull(x: D128, qTarget: i64, dd: i64, rounding: Round, ctxn
     var h0: u64 = undefined;
     var h1: u64 = undefined;
     if (c1 == 0 and dd <= 19) {
-        // One word: the hardware divide.
+        // One word: the entry's exact division, (c >> d) times the reciprocal
+        // of 5^d (RECIP5_64), not a hardware divide.
         const p: u64 = @bitCast(primitive_tables.pow10_128_dw0(dd));
-        q0 = c0 / p;
+        const m = mul64x64(c0 >> @intCast(dd), primitive_tables.recip5_64_m(dd));
+        q0 = @as(u64, @truncate(m >> 64)) >> @intCast(primitive_tables.recip5_64_s(dd));
         q1 = 0;
         r0 = c0 - q0 * p;
         r1 = 0;

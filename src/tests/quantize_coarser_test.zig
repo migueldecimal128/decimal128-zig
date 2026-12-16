@@ -97,6 +97,7 @@ test "quantizeCoarserMatchesGeneral" {
     var prng = std.Random.DefaultPrng.init(3);
     const rng = prng.random();
     var cases: usize = 0;
+    var wordBranch: usize = 0;
     for (0..400000) |_| {
         var n = rng.uintLessThan(u32, 35);
         var qx: i64 = rng.intRangeLessThan(i64, -40, 40);
@@ -128,7 +129,25 @@ test "quantizeCoarserMatchesGeneral" {
             };
             coeff = coeff * 10 + digit;
         }
+        if (rng.uintLessThan(u32, 8) == 0) {
+            // The coarser path's one-word branch behind the entry: a coefficient
+            // of 2^63 or more, d up to 19 (19 a third of the time), y's quantum
+            // below -6143; exact, tie or random below the cut.
+            const dd: usize = if (rng.uintLessThan(u32, 3) == 0) 19 else 1 + rng.uintLessThan(usize, 19);
+            qy = -6157 + rng.intRangeLessThan(i64, 0, 14);
+            qx = qy - @as(i64, @intCast(dd));
+            const p: u64 = @intCast(pow10(dd));
+            var c = rng.int(u64) | (@as(u64, 1) << 63);
+            switch (rng.uintLessThan(u32, 3)) {
+                0 => c = c - c % p,
+                1 => c = (c - c % p) +% p / 2,
+                else => {},
+            }
+            if (c < (@as(u64, 1) << 63)) c = std.math.maxInt(u64) - std.math.maxInt(u64) % p - 1;
+            coeff = c;
+        }
         const x = D128.from_sign_qexp_coeff(rng.boolean(), qx, U128{ .v = coeff });
+        if (coeff >= (@as(u128, 1) << 63) and coeff < (@as(u128, 1) << 64) and qy < -6143 and qy - qx >= 1 and qy - qx <= 19) wordBranch += 1;
         const y = D128.from_sign_qexp_coeff(rng.boolean(), qy, U128{ .v = rng.uintLessThan(u32, 1000) });
         cases += 1;
         for (dirs) |rnd| {
@@ -147,4 +166,5 @@ test "quantizeCoarserMatchesGeneral" {
         }
     }
     try t.expect(cases > 200000);
+    try t.expect(wordBranch > 20000);
 }
