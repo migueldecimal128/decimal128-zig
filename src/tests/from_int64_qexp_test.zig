@@ -68,12 +68,12 @@ test "fromIntQExpOutOfRange" {
 
 test "fromIntQExpMatchesScaleB" {
     const ns = [_]i64{
-        0, 1, -1, 9, -10, 1234, -1234, 999999999999999999, I64_MAX, -I64_MAX, I64_MIN,
+        0,                   1,  -1, 9,   -10, 1234, -1234, 999999999999999999, I64_MAX, -I64_MAX, I64_MIN,
         5000000000000000000, 15, 25, -35,
     };
     const qs = [_]i64{
-        I64_MIN, I32_MIN, -100000, -6200, -6195, -6177, -6176, -6175, -2, 0, 2, 6100, 6110,
-        6111, 6112, 6125, 6129, 6130, 6145, 6146, 6200, 100000, I32_MAX, I64_MAX,
+        I64_MIN, I32_MIN, -100000, -6200, -6195, -6177, -6176, -6175, -2,     0,       2,       6100, 6110,
+        6111,    6112,    6125,    6129,  6130,  6145,  6146,  6200,  100000, I32_MAX, I64_MAX,
     };
     const dirs = [_]Rounding{
         .tiesToEven, .tiesToAway, .towardZero, .towardPositive, .towardNegative, .awayFromZero, .round05Up,
