@@ -1,7 +1,10 @@
-//! exp(x) = e^x and exp10(x) = 10^x. A finite non-zero x is computed in multiple
-//! precision to as many digits as the rounding needs (multi_precision_elementary.zig, Go's
-//! math/decimal method), then rounded once: correctly rounded in every rounding
-//! direction. Ported from decimal128-c (core/src/D128Exp.c).
+//! exp(x) = e^x and exp10(x) = 10^x. A finite non-zero x is computed in fixed point first
+//! (fixed_point_elementary.zig, decimal128-c-libbid's method), which decides nearly every
+//! result; the rest are computed in multiple precision to as many digits as the rounding
+//! needs (multi_precision_elementary.zig, Go's math/decimal method). Either way the result
+//! is rounded once: correctly rounded in every rounding direction. exp10 of an integer is
+//! exact; any other non-special result is irrational, hence inexact. Ported from
+//! decimal128-c (core/src/D128Exp.c).
 
 const d = @import("d128.zig");
 const D128 = d.D128;
@@ -10,6 +13,7 @@ const Context = ctx_mod.Context;
 const Round = @import("round.zig").Round;
 const verify = @import("../verify.zig").verify;
 const finalize = @import("finalize.zig");
+const fpe = @import("fixed_point_elementary.zig");
 const mpe = @import("multi_precision_elementary.zig");
 
 pub fn d128_exp_tte(x: D128) D128 {
@@ -64,6 +68,8 @@ fn expDispatch(x: D128, isExp10: bool, rounding: Round, ctxnull: ?*Context) D128
         if (d.d128_sciExp(x) >= 6) {
             return if (d.d128_signFlag(x)) finalize.finalizeUnderflowFullySwamped(false, rounding, ctxnull) else finalize.finalizeOverflow_ctxnull(false, rounding, ctxnull);
         }
+        const fixed = if (isExp10) fpe.fixedPointExp10(x, rounding, ctxnull) else fpe.fixedPointExp(x, rounding, ctxnull);
+        if (fixed) |r| return r;
         const u = mpe.unpackedFromD128(x);
         const r = if (isExp10) mpe.multiPrecisionExp10_128(u) else mpe.multiPrecisionExp128(u);
         return mpe.roundUnroundedResult_ctxnull(r, rounding, ctxnull);

@@ -1,10 +1,13 @@
-//! Fixed-point exp and ln, for pow (d128_pow_fixed_point.zig). Words are least significant
-//! first. Products keep the high words and drop the rest, so each is low by less than one
-//! last bit. Ported from decimal128-c (core/include/FixedPointExpLog.h), which copied them
-//! from decimal128-c-libbid 7180e91 (src/bid_fixed.h and src/bid_explog.h); only expFixed
+//! Fixed-point exp and ln, for pow (d128_pow_fixed_point.zig) and the elementary functions
+//! (fixed_point_elementary.zig). Words are least significant first. Products keep the high
+//! words and drop the rest, so each is low by less than one last bit. Ported from
+//! decimal128-c (core/include/FixedPointExpLog.h), which copied them from
+//! decimal128-c-libbid 7180e91 (src/bid_fixed.h and src/bid_explog.h); only expFixed
 //! differs from there: it returns the digits, the exponent and whether the fraction is
-//! above a half, which the caller rounds, instead of a BID value. Only what pow uses is
-//! here. The tables are in elementary_tables.zig.
+//! above a half, which the caller rounds, instead of a BID value.
+//! divideUnsigned128By64 and fixedUnitOverTen (C's u128_div64 and fixed_unitOverTen) are
+//! decimal128-c's own. Only what pow and the elementary functions use is here. The tables
+//! are in elementary_tables.zig.
 //!
 //! In Zig: C's unsigned __int128 is u128, and the unsigned arithmetic wraps (+%, -%, *%)
 //! wherever C's does. Mixed shift, bitwise and arithmetic expressions are parenthesized as
@@ -26,14 +29,14 @@ pub inline fn fixedTen(k: i64) u128 {
     return wordsToUnsigned128(ft.p10hi(k), ft.p10lo(k));
 }
 
-inline fn low64(a: u128) u64 {
+pub inline fn low64(a: u128) u64 {
     return @truncate(a);
 }
-inline fn high64(a: u128) u64 {
+pub inline fn high64(a: u128) u64 {
     return @truncate(a >> 64);
 }
 
-inline fn fixedLoad(p: *const [3]u64) FixedThreeWords {
+pub inline fn fixedLoad(p: *const [3]u64) FixedThreeWords {
     return p.*;
 }
 inline fn fixedTop(p: *const [3]u64) u128 {
@@ -44,7 +47,7 @@ inline fn fixedOf(a: u128) FixedThreeWords {
 }
 
 /// a + b and the carry out (C's f3_add).
-inline fn fixedAdd(a: FixedThreeWords, b: FixedThreeWords, carry: *u64) FixedThreeWords {
+pub inline fn fixedAdd(a: FixedThreeWords, b: FixedThreeWords, carry: *u64) FixedThreeWords {
     const s0 = ft.add64(a[0], b[0], 0);
     const s1 = ft.add64(a[1], b[1], s0.c);
     const s2 = ft.add64(a[2], b[2], s1.c);
@@ -53,19 +56,19 @@ inline fn fixedAdd(a: FixedThreeWords, b: FixedThreeWords, carry: *u64) FixedThr
 }
 
 /// a - b (C's f3_sub).
-inline fn fixedSubtract(a: FixedThreeWords, b: FixedThreeWords) FixedThreeWords {
+pub inline fn fixedSubtract(a: FixedThreeWords, b: FixedThreeWords) FixedThreeWords {
     const s0 = ft.sub64(a[0], b[0], 0);
     const s1 = ft.sub64(a[1], b[1], s0.c);
     const s2 = ft.sub64(a[2], b[2], s1.c);
     return .{ s0.v, s1.v, s2.v };
 }
 
-inline fn product(a: u64, b: u64) u128 {
+pub inline fn product(a: u64, b: u64) u128 {
     return @as(u128, a) * @as(u128, b);
 }
 
 /// The high 192 bits of a * b (C's f3_mul).
-inline fn fixedMultiply(a: FixedThreeWords, b: FixedThreeWords) FixedThreeWords {
+pub inline fn fixedMultiply(a: FixedThreeWords, b: FixedThreeWords) FixedThreeWords {
     var t: u128 = product(a[0], b[0]);
     t = product(a[0], b[1]) +% high64(t);
     const r1 = low64(t);
@@ -138,7 +141,7 @@ pub inline fn wordsNegate(a: [*]u64, n: usize) void {
 }
 
 /// c * 10^q for c < 10^34 and -80 <= q < 0, as p / 2^(the return value) (C's words_decimal).
-inline fn wordsDecimal(p: *[7]u64, c: u128, q: i64) i64 {
+pub inline fn wordsDecimal(p: *[7]u64, c: u128, q: i64) i64 {
     const j = (15 - q) >> 4;
     const m = ft.p10lo(16 * j + q);
     var cw: [3]u64 = undefined;
@@ -152,12 +155,48 @@ inline fn wordsDecimal(p: *[7]u64, c: u128, q: i64) i64 {
     return tables.FIXED_P10_SHIFT[ju];
 }
 
-const ExpCoreResult = struct { y: FixedThreeWords, k: i64 };
+/// |c * 10^q|, below 10^18 and at least 10^-35, as 256 fraction bits and an integer word
+/// (C's toFixed).
+pub inline fn toFixed(o: *[5]u64, c: u128, q: i64) void {
+    if (q >= 0) {
+        o[0] = 0;
+        o[1] = 0;
+        o[2] = 0;
+        o[3] = 0;
+        o[4] = low64(c) *% ft.p10lo(q);
+    } else {
+        var p: [7]u64 = undefined;
+        const sh = wordsDecimal(&p, c, q);
+        wordsShiftRight(o, 5, &p, 7, sh - 256);
+    }
+}
+
+/// floor(a / dv), dv nonzero (C's u128_div64): the high word, then the remainder and the
+/// low word, as two divisions of 128 by 64 bits whose quotients fit a word.
+pub inline fn divideUnsigned128By64(a: u128, dv: u64) u128 {
+    const hi = high64(a) / dv;
+    const lo: u64 = @intCast(((@as(u128, high64(a) % dv) << 64) | low64(a)) / dv);
+    return wordsToUnsigned128(hi, lo);
+}
+
+/// floor((2^128 - 1) / 10^m), m from 1 to 38: 10^-m in 128 fraction bits, low by less
+/// than a bit (C's fixed_unitOverTen).
+pub inline fn fixedUnitOverTen(m_in: i64) u128 {
+    var m = m_in;
+    var a: u128 = ~@as(u128, 0);
+    if (m > 19) {
+        a = divideUnsigned128By64(a, ft.p10lo(19));
+        m -= 19;
+    }
+    return divideUnsigned128By64(a, ft.p10lo(m));
+}
+
+pub const ExpCoreResult = struct { y: FixedThreeWords, k: i64 };
 
 /// e^x for |x| = o, at most 14200, as y 10^k: y has 188 fraction bits, its error is below 6
 /// of the last, and it is 1 or a last bit less, to 10. null, never in practice, when r is
 /// not below ln 10 as computed. It overwrites o.
-inline fn expCore(o: *[5]u64, neg: bool) ?ExpCoreResult {
+pub inline fn expCore(o: *[5]u64, neg: bool) ?ExpCoreResult {
     const f = o; // the fraction is f[0 .. 4)
     var whole: i64 = @bitCast(o[4]);
     if (neg) { // x, rounded down
@@ -237,19 +276,32 @@ inline fn expCore(o: *[5]u64, neg: bool) ?ExpCoreResult {
 
 pub const ExpFixedResult = struct { z: u128, aboveHalf: bool, e10: i64 };
 
-/// The same times 10^n, as its 34 digits z * 10^e10 and whether the fraction after z is
-/// above a half; the error is below 2^-window of a unit. null when that does not decide the
-/// rounding, or near the ends of the range. It overwrites o. (decimal128-c-libbid's expm1
-/// also subtracts 1 here; nothing in this library does.)
-pub inline fn expFixed(o: *[5]u64, neg: bool, n: i64, comptime window: u7) ?ExpFixedResult {
+/// The same times 10^n or, when less1, minus 1, as its 34 digits z * 10^e10 and whether the
+/// fraction after z is above a half; the error is below 2^-window of a unit. With less1 the
+/// result must be at least 10^33 (x at least 77). null when that does not decide the
+/// rounding, or near the ends of the range. It overwrites o.
+pub inline fn expFixed(o: *[5]u64, neg: bool, n: i64, less1: bool, comptime window: u7) ?ExpFixedResult {
     const core = expCore(o, neg) orelse return null;
     const y = core.y;
     const k = core.k;
     const ten = [2]u64{ ft.p10lo(33), ft.p10hi(33) };
     var w: [5]u64 = undefined;
     wordsMultiply(&w, &y, 3, &ten, 2);
-    const z = wordsToUnsigned128((w[3] >> 60) | (w[4] << 4), (w[2] >> 60) | (w[3] << 4));
-    const fr = wordsToUnsigned128((w[2] << 4) | (w[1] >> 60), (w[1] << 4) | (w[0] >> 60));
+    var z = wordsToUnsigned128((w[3] >> 60) | (w[4] << 4), (w[2] >> 60) | (w[3] << 4));
+    var fr = wordsToUnsigned128((w[2] << 4) | (w[1] >> 60), (w[1] << 4) | (w[0] >> 60));
+    if (less1) {
+        if (k < 33) return null;
+        // 1 is 10^(33 - k) of a unit: the whole unit at k = 33, a fraction of 128 bits up to
+        // k = 71, and beyond that below the error.
+        var one: u128 = 0;
+        if (k == 33) {
+            z -%= 1;
+        } else if (k - 33 <= 38) {
+            one = fixedUnitOverTen(k - 33);
+        }
+        if (fr < one) z -%= 1;
+        fr -%= one;
+    }
     const gap = @as(u128, 1) << (128 - @as(u8, window));
     const half = @as(u128, 1) << 127;
     if ((fr +% gap < 2 *% gap) or (fr -% half +% gap < 2 *% gap)) return null;

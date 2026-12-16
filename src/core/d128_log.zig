@@ -1,7 +1,9 @@
-//! Natural log and base-10 log. A finite x above zero is computed in multiple precision to
-//! as many digits as the rounding needs (multi_precision_elementary.zig, Go's math/decimal
-//! method), then rounded once: correctly rounded in every rounding direction. Ported from
-//! decimal128-c (core/src/D128Log.c).
+//! Natural log and base-10 log. A finite x above zero is computed in fixed point first
+//! (fixed_point_elementary.zig, decimal128-c-libbid's method), which decides nearly every
+//! result; the rest are computed in multiple precision to as many digits as the rounding
+//! needs (multi_precision_elementary.zig, Go's math/decimal method). Either way the result
+//! is rounded once: correctly rounded in every rounding direction. Ported from decimal128-c
+//! (core/src/D128Log.c).
 
 const d = @import("d128.zig");
 const D128 = d.D128;
@@ -10,6 +12,7 @@ const Context = ctx_mod.Context;
 const Round = @import("round.zig").Round;
 const tables = @import("../primitive/primitive_tables.zig");
 const verify = @import("../verify.zig").verify;
+const fpe = @import("fixed_point_elementary.zig");
 const mpe = @import("multi_precision_elementary.zig");
 
 pub fn d128_ln_tte(x: D128) D128 {
@@ -84,6 +87,7 @@ fn logDispatch(x: D128, isLog10: bool, rounding: Round, ctxnull: ?*Context) D128
 /// ln(x) or log10(x) for a finite x above zero, rounded once into D128. ln(1) = 0 is the
 /// one exact natural log; log10's exact results take the fast path above.
 fn logImplFNZ(x: D128, isLog10: bool, rounding: Round, ctxnull: ?*Context) D128 {
+    if (fpe.fixedPointLog(x, if (isLog10) fpe.FIXED_POINT_BASE_10 else fpe.FIXED_POINT_BASE_E, rounding, ctxnull)) |r| return r;
     return mpe.roundUnroundedResult_ctxnull(mpe.multiPrecisionLog128(mpe.unpackedFromD128(x), isLog10), rounding, ctxnull);
 }
 

@@ -3,13 +3,17 @@
 //! script from decimal128-c 08ba2cd (core/include/FixedPointTables.h, which
 //! decimal128-c-libbid 7180e91's make_fixed_tables.py wrote, and the ln 2 and ln 10 words
 //! and PowerOfTenReciprocals192.inc of core/src/MultiPrecisionElementary.c) -- do not
-//! hand-edit. The fixed-point exp and ln of pow (fixed_point_exp_log.zig) read the FIXED_,
-//! EXP_ and LOG_ tables; the multiple-precision evaluation
-//! (multi_precision_elementary.zig) reads the MP_ ones.
+//! hand-edit. The fixed-point exp and ln (fixed_point_exp_log.zig, for pow and
+//! fixed_point_elementary.zig) read the FIXED_, EXP_ and LOG_ tables; the multiple-precision
+//! evaluation (multi_precision_elementary.zig) reads the MP_ ones.
 
 // ln 10 - 2 and ln 2, 256 fraction bits
 pub const FIXED_LN10 = [_]u64{ 0x0f187a0807c0b5ca, 0x8a3fb3e76977e43a, 0xa95b58ae0b4c28a3, 0x4d763776aaa2b05b };
 pub const FIXED_LN2 = [_]u64{ 0x8a0d175b8baafa2c, 0x40f343267298b62d, 0xc9e3b39803f2f6af, 0xb17217f7d1cf79ab };
+// 1 / ln 2, 511 fraction bits
+pub const FIXED_INVLN2_511 = [_]u64{ 0xc4bfaf0353df39b3, 0xea90b9e60c4a909f, 0x24d92f75c16be0b3, 0xde1c43f755176cd6, 0x8b25166cd1a13247, 0xeb577aa8dd695a58, 0xbe87fed0691d3e88, 0xb8aa3b295c17f0bb };
+// 1 / ln 10, 512 fraction bits
+pub const FIXED_INVLN10_512 = [_]u64{ 0x37d15c696466d3da, 0x8c671decfe9c6e5e, 0x4911aac96323250a, 0x3aa1277d0a0179f9, 0x1d1f96a27bc7529e, 0x1f71a30122e4d101, 0x9aadd557d699ee19, 0x6f2dec549b9438ca };
 // 10^-(16 j) is the row / 2^the shift, rounded down
 pub const FIXED_P10 = [_][4]u64{
     .{ 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x8000000000000000 },

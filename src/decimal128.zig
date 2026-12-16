@@ -180,6 +180,7 @@ test {
     _ = @import("core/d128_logp1_expm1.zig");
     _ = @import("core/multi_precision_elementary.zig");
     _ = @import("core/fixed_point_exp_log.zig");
+    _ = @import("core/fixed_point_elementary.zig");
     _ = @import("core/d128_pow_fixed_point.zig");
     _ = @import("primitive/elementary_tables.zig");
     // Rosetta core conformance gate
