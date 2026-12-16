@@ -123,6 +123,16 @@ pub const d128_sqrt_tte = sqrtmod.d128_sqrt_tte;
 pub const d128_sqrt_rnd = sqrtmod.d128_sqrt_rnd;
 pub const d128_sqrt_ctx = sqrtmod.d128_sqrt_ctx;
 
+const rsqrtmod = @import("../core/d128_rsqrt.zig");
+pub const d128_rsqrt_tte = rsqrtmod.d128_rsqrt_tte;
+pub const d128_rsqrt_rnd = rsqrtmod.d128_rsqrt_rnd;
+pub const d128_rsqrt_ctx = rsqrtmod.d128_rsqrt_ctx;
+
+const hypotmod = @import("../core/d128_hypot.zig");
+pub const d128_hypot_tte = hypotmod.d128_hypot_tte;
+pub const d128_hypot_rnd = hypotmod.d128_hypot_rnd;
+pub const d128_hypot_ctx = hypotmod.d128_hypot_ctx;
+
 const expmod = @import("../core/d128_exp.zig");
 pub const d128_exp_tte = expmod.d128_exp_tte;
 pub const d128_exp10_tte = expmod.d128_exp10_tte;
@@ -130,6 +140,9 @@ pub const d128_exp_rnd = expmod.d128_exp_rnd;
 pub const d128_exp10_rnd = expmod.d128_exp10_rnd;
 pub const d128_exp_ctx = expmod.d128_exp_ctx;
 pub const d128_exp10_ctx = expmod.d128_exp10_ctx;
+pub const d128_exp2_tte = expmod.d128_exp2_tte;
+pub const d128_exp2_rnd = expmod.d128_exp2_rnd;
+pub const d128_exp2_ctx = expmod.d128_exp2_ctx;
 
 const logmod = @import("../core/d128_log.zig");
 pub const d128_ln_tte = logmod.d128_ln_tte;
@@ -138,6 +151,9 @@ pub const d128_ln_rnd = logmod.d128_ln_rnd;
 pub const d128_log10_rnd = logmod.d128_log10_rnd;
 pub const d128_ln_ctx = logmod.d128_ln_ctx;
 pub const d128_log10_ctx = logmod.d128_log10_ctx;
+pub const d128_log2_tte = logmod.d128_log2_tte;
+pub const d128_log2_rnd = logmod.d128_log2_rnd;
+pub const d128_log2_ctx = logmod.d128_log2_ctx;
 
 const logp1mod = @import("../core/d128_logp1_expm1.zig");
 pub const d128_lnp1_tte = logp1mod.d128_lnp1_tte;
@@ -155,11 +171,19 @@ pub const d128_expm1_ctx = logp1mod.d128_expm1_ctx;
 pub const d128_exp10m1_tte = logp1mod.d128_exp10m1_tte;
 pub const d128_exp10m1_rnd = logp1mod.d128_exp10m1_rnd;
 pub const d128_exp10m1_ctx = logp1mod.d128_exp10m1_ctx;
+pub const d128_exp2m1_tte = logp1mod.d128_exp2m1_tte;
+pub const d128_exp2m1_rnd = logp1mod.d128_exp2m1_rnd;
+pub const d128_exp2m1_ctx = logp1mod.d128_exp2m1_ctx;
 
 const powmod = @import("../core/d128_pow.zig");
 pub const d128_pow_tte = powmod.d128_pow_tte;
 pub const d128_pow_rnd = powmod.d128_pow_rnd;
 pub const d128_pow_ctx = powmod.d128_pow_ctx;
+
+const powrmod = @import("../core/d128_powr.zig");
+pub const d128_powr_tte = powrmod.d128_powr_tte;
+pub const d128_powr_rnd = powrmod.d128_powr_rnd;
+pub const d128_powr_ctx = powrmod.d128_powr_ctx;
 
 const pownmod = @import("../core/d128_pown.zig");
 pub const d128_pown_tte = pownmod.d128_pown_tte;

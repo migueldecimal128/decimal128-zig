@@ -217,10 +217,16 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     if (eq(op, "log10p1")) return un1ctxRnd(case, pc, ctx, DecimalContext.log10p1, Rounding.log10p1);
     if (eq(op, "expm1")) return un1ctxRnd(case, pc, ctx, DecimalContext.expm1, Rounding.expm1);
     if (eq(op, "exp10m1")) return un1ctxRnd(case, pc, ctx, DecimalContext.exp10m1, Rounding.exp10m1);
+    if (eq(op, "exp2")) return un1ctxRnd(case, pc, ctx, DecimalContext.exp2, Rounding.exp2);
+    if (eq(op, "exp2m1")) return un1ctxRnd(case, pc, ctx, DecimalContext.exp2m1, Rounding.exp2m1);
+    if (eq(op, "log2")) return un1ctxRnd(case, pc, ctx, DecimalContext.log2, Rounding.log2);
+    if (eq(op, "rsqrt")) return un1ctxRnd(case, pc, ctx, DecimalContext.rSqrt, Rounding.rSqrt);
     if (eq(op, "square")) return un1ctxRnd(case, pc, ctx, DecimalContext.square, Rounding.square);
 
     // Native-only power/root/compound corpus — cross-checked `_ctx` vs `_rnd`.
     if (eq(op, "pow")) return bin2ctxRnd(case, pc, ctx, DecimalContext.raisedTo, Rounding.raisedTo);
+    if (eq(op, "powr")) return bin2ctxRnd(case, pc, ctx, DecimalContext.powr, Rounding.powr);
+    if (eq(op, "hypot")) return bin2ctxRnd(case, pc, ctx, DecimalContext.hypot, Rounding.hypot);
     if (eq(op, "pown")) return intCtxRnd(case, pc, ctx, DecimalContext.raisedToInt, Rounding.raisedToInt);
     if (eq(op, "rootn")) return intCtxRnd(case, pc, ctx, DecimalContext.root, Rounding.root);
     if (eq(op, "compound")) return intCtxRnd(case, pc, ctx, DecimalContext.compounded, Rounding.compounded);

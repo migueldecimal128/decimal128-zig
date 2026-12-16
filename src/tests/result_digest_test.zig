@@ -23,6 +23,9 @@ const fmam = @import("../core/d128_arith_fma.zig");
 const sqrtm = @import("../core/d128_sqrt.zig");
 const quantm = @import("../core/d128_logb_scaleb.zig");
 const powm = @import("../core/d128_pow.zig");
+const powrm = @import("../core/d128_powr.zig");
+const hypotm = @import("../core/d128_hypot.zig");
+const rsqrtm = @import("../core/d128_rsqrt.zig");
 const expm = @import("../core/d128_exp.zig");
 const logm = @import("../core/d128_log.zig");
 const lp1m = @import("../core/d128_logp1_expm1.zig");
@@ -135,6 +138,18 @@ fn digestCall(op: []const u8, rng: *DigestRng, mode: Round, ctx: *Context) D128 
     if (eql(op, "exp10m1")) {
         return lp1m.d128_exp10m1_rnd_ctxnull(digestDecimal(rng), mode, ctx);
     }
+    if (eql(op, "exp2")) {
+        return expm.d128_exp2_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (eql(op, "exp2m1")) {
+        return lp1m.d128_exp2m1_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (eql(op, "log2")) {
+        return logm.d128_log2_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (eql(op, "rsqrt")) {
+        return rsqrtm.d128_rsqrt_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
     if (eql(op, "ln")) {
         return logm.d128_ln_rnd_ctxnull(digestDecimal(rng), mode, ctx);
     }
@@ -177,6 +192,12 @@ fn digestCall(op: []const u8, rng: *DigestRng, mode: Round, ctx: *Context) D128 
     }
     if (eql(op, "pow")) {
         return powm.d128_pow_rnd_ctxnull(x, y, mode, ctx);
+    }
+    if (eql(op, "powr")) {
+        return powrm.d128_powr_rnd_ctxnull(x, y, mode, ctx);
+    }
+    if (eql(op, "hypot")) {
+        return hypotm.d128_hypot_rnd_ctxnull(x, y, mode, ctx);
     }
     if (eql(op, "quantize")) {
         return quantm.d128_quantize_rnd_ctxnull(x, y, mode, ctx);

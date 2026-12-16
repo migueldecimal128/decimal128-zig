@@ -466,7 +466,10 @@ fn nativeOperation(name: []const u8) ?[]const u8 {
         .{ "d128_fitsUInt64", "fitsuint64" },                                   .{ "d128_square_ctx", "square" },
         .{ "d128_from_bid64", "from_bid64" },                                   .{ "d128_from_dpd64", "from_dpd64" },
         .{ "d128_parse", "parse" },                                             .{ "d128_remainderTrunc_ctx", "remainder" },
-        .{ "d128_remainderNear_ctx", "remaindernear" },
+        .{ "d128_remainderNear_ctx", "remaindernear" },                         .{ "d128_exp2_ctx", "exp2" },
+        .{ "d128_exp2m1_ctx", "exp2m1" },                                       .{ "d128_log2_ctx", "log2" },
+        .{ "d128_rsqrt_ctx", "rsqrt" },                                         .{ "d128_hypot_ctx", "hypot" },
+        .{ "d128_powr_ctx", "powr" },
     };
     inline for (map) |pair| {
         if (std.mem.eql(u8, name, pair[0])) return pair[1];

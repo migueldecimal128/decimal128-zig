@@ -175,6 +175,9 @@ test {
     _ = @import("core/d128_exp.zig");
     _ = @import("core/d128_pown.zig");
     _ = @import("core/d128_pow.zig");
+    _ = @import("core/d128_powr.zig");
+    _ = @import("core/d128_hypot.zig");
+    _ = @import("core/d128_rsqrt.zig");
     _ = @import("core/d128_rootn.zig");
     _ = @import("core/d128_compound.zig");
     _ = @import("core/d128_logp1_expm1.zig");

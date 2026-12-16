@@ -29,6 +29,9 @@ const expm = @import("../d128_exp.zig");
 const logm = @import("../d128_log.zig");
 const lp1m = @import("../d128_logp1_expm1.zig");
 const powm = @import("../d128_pow.zig");
+const powrm = @import("../d128_powr.zig");
+const hypotm = @import("../d128_hypot.zig");
+const rsqrtm = @import("../d128_rsqrt.zig");
 const pownm = @import("../d128_pown.zig");
 const rootnm = @import("../d128_rootn.zig");
 const compoundm = @import("../d128_compound.zig");
@@ -291,6 +294,10 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
     if (eq(op, "log10p1")) return unaryDecCtx(lp1m.d128_log10p1_ctx, case, ctx, decOp(case), false);
     if (eq(op, "expm1")) return unaryDecCtx(lp1m.d128_expm1_ctx, case, ctx, decOp(case), false);
     if (eq(op, "exp10m1")) return unaryDecCtx(lp1m.d128_exp10m1_ctx, case, ctx, decOp(case), false);
+    if (eq(op, "exp2")) return unaryDecCtx(expm.d128_exp2_ctx, case, ctx, decOp(case), false);
+    if (eq(op, "exp2m1")) return unaryDecCtx(lp1m.d128_exp2m1_ctx, case, ctx, decOp(case), false);
+    if (eq(op, "log2")) return unaryDecCtx(logm.d128_log2_ctx, case, ctx, decOp(case), false);
+    if (eq(op, "rsqrt")) return unaryDecCtx(rsqrtm.d128_rsqrt_ctx, case, ctx, decOp(case), false);
     if (eq(op, "square")) return unaryDecCtx(muls.d128_square_ctx, case, ctx, decOp(case), false);
 
     // decimal64 -> decimal128 widening decode (exact; a strict subset, so never
@@ -480,6 +487,8 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
     if (eq(op, "pown")) return decIntArg(pownm.d128_pown_ctx, case, ctx);
     if (eq(op, "rootn")) return decIntArg(rootnm.d128_rootn_ctx, case, ctx);
     if (eq(op, "compound")) return decIntArg(compoundm.d128_compound_ctx, case, ctx);
+    if (eq(op, "hypot")) return binDecCtxPlain(hypotm.d128_hypot_ctx, case, ctx);
+    if (eq(op, "powr")) return binDecCtxPlain(powrm.d128_powr_ctx, case, ctx);
 
     // Intel-only conversions (RosettaCoveragePartitionWorkOrder.md Phase 1).
     if (eq(op, "from_int64")) {
@@ -557,7 +566,7 @@ pub fn arity(op: []const u8) ?usize {
         "sig_greater_equal",  "sig_greater_unordered", "sig_less",        "sig_less_equal",
         "sig_less_unordered", "sig_not_greater",       "sig_not_less",    "totalorder",
         "totalordermag",      "pow",                   "pown",            "rootn",
-        "compound",
+        "compound",           "hypot",                 "powr",
     };
     const one = [_][]const u8{
         "abs",                 "copyabs",                 "minus",                       "copynegate",
@@ -578,6 +587,7 @@ pub fn arity(op: []const u8) ?usize {
         "to_uint64_xfloor",    "to_uint64_xint",          "fitsint64",                   "fitsuint64",
         "from_bid64",          "from_dpd64",              "parse",                       "from_int64",
         "from_uint64",         "parse_ctx",               "round_integral_mode",         "to_int64_xmode",
+        "exp2",                "exp2m1",                  "log2",                        "rsqrt",
     };
     if (std.mem.eql(u8, op, "fma") or std.mem.eql(u8, op, "fms")) return 3;
     for (two) |t| {

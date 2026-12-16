@@ -1,11 +1,11 @@
 //! IEEE 754-2019 Section 9.2 lnp1 = ln(1 + x), log2p1 = log2(1 + x), log10p1 = log10(1 + x),
-//! expm1 = e^x - 1 and exp10m1 = 10^x - 1. A finite non-zero x is computed in fixed point
+//! expm1 = e^x - 1, exp2m1 = 2^x - 1 and exp10m1 = 10^x - 1. A finite non-zero x is computed in fixed point
 //! first (fixed_point_elementary.zig, decimal128-c-libbid's method), which decides nearly
 //! every result; the rest are computed in multiple precision to as many digits as the
 //! rounding needs (multi_precision_elementary.zig, Go's math/decimal method). Either way
 //! the result is rounded once: correctly rounded in every rounding direction. The exact
 //! results are log2(1 + x) = k for 1 + x = 2^k, log10(1 + x) = k for 1 + x = 10^k, and
-//! 10^k - 1 for an integer k. Ported from decimal128-c (core/src/D128LogP1ExpM1.c).
+//! 2^k - 1 and 10^k - 1 for an integer k when 34 digits hold them. Ported from decimal128-c (core/src/D128LogP1ExpM1.c).
 
 const d = @import("d128.zig");
 const D128 = d.D128;
@@ -22,6 +22,7 @@ const round05Up = @import("round05_up.zig");
 
 const D128_LOGP1_ONE = d.d128_fromInt64(1);
 const D128_EXP10M1_OVERFLOW = d.d128_fromInt64(6200);
+const D128_EXP2M1_OVERFLOW = d.d128_fromInt64(21000);
 
 const LOGP1_BASE_E: i64 = 0;
 const LOGP1_BASE_2: i64 = 2;
@@ -119,6 +120,32 @@ pub fn d128_expm1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128
     return expM1NonFinite(x, ctxnull);
 }
 
+pub fn d128_exp2m1_tte(x: D128) D128 {
+    return d128_exp2m1_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
+}
+pub fn d128_exp2m1_rnd(x: D128, rnd: Round) D128 {
+    return d128_exp2m1_rnd_ctxnull(x, rnd, null);
+}
+pub fn d128_exp2m1_ctx(x: D128, ctx: *Context) D128 {
+    return d128_exp2m1_rnd_ctxnull(x, ctx.round, ctx);
+}
+pub fn d128_exp2m1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    if (rounding.code == Round.ROUND_05_UP.code) {
+        // Cold route: toward zero, then fix the last digit (round05_up.zig).
+        var local = Flags.new();
+        var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
+        const t = d128_exp2m1_rnd_ctxnull(x, Round.ROUND_TOWARD_ZERO, &tz);
+        return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
+    if (d.d128_isFIN(x)) {
+        if (d.d128_isZER(x)) {
+            return x; // exp2m1(±0) = ±0
+        }
+        return exp2M1FNZ(x, rounding, ctxnull);
+    }
+    return expM1NonFinite(x, ctxnull);
+}
+
 pub fn d128_exp10m1_tte(x: D128) D128 {
     return d128_exp10m1_rnd_ctxnull(x, Round.ROUND_TIES_TO_EVEN, null);
 }
@@ -198,11 +225,11 @@ fn expM1FNZ(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (!d.d128_signFlag(x) and (d.d128_sciExp(x) >= 6)) {
         return finalize.finalizeOverflow_ctxnull(false, rounding, ctxnull);
     }
-    if (fpe.fixedPointExpMinusOne(x, false, rounding, ctxnull)) |r| return r;
+    if (fpe.fixedPointExpMinusOne(x, fpe.FIXED_POINT_BASE_E, rounding, ctxnull)) |r| return r;
     // x <= -10^6 is -1 and a little: the multiple-precision path says so without the
     // exponential.
     const t = if (d.d128_sciExp(x) >= 6) d.d128_fromInt64(-1000000) else x;
-    return mpe.roundUnroundedResult_ctxnull(mpe.multiPrecisionExpMinusOne128(mpe.unpackedFromD128(t), false), rounding, ctxnull);
+    return mpe.roundUnroundedResult_ctxnull(mpe.multiPrecisionExpMinusOne128(mpe.unpackedFromD128(t), LOGP1_BASE_E), rounding, ctxnull);
 }
 
 /// 10^x - 1 for a finite non-zero x.
@@ -210,8 +237,19 @@ fn exp10M1FNZ(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (!d.d128_signFlag(x) and (cmpm.cmpMagFnzFnz(x, D128_EXP10M1_OVERFLOW) > 0)) {
         return finalize.finalizeOverflow_ctxnull(false, rounding, ctxnull); // x > 6200
     }
-    if (fpe.fixedPointExpMinusOne(x, true, rounding, ctxnull)) |r| return r;
+    if (fpe.fixedPointExpMinusOne(x, fpe.FIXED_POINT_BASE_10, rounding, ctxnull)) |r| return r;
     // x <= -10^6 is -1 and a little, as for x = -10^6.
     const t = if (d.d128_sciExp(x) >= 6) d.d128_fromInt64(-1000000) else x;
-    return mpe.roundUnroundedResult_ctxnull(mpe.multiPrecisionExpMinusOne128(mpe.unpackedFromD128(t), true), rounding, ctxnull);
+    return mpe.roundUnroundedResult_ctxnull(mpe.multiPrecisionExpMinusOne128(mpe.unpackedFromD128(t), LOGP1_BASE_10), rounding, ctxnull);
+}
+
+/// 2^x - 1 for a finite non-zero x.
+fn exp2M1FNZ(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    if (!d.d128_signFlag(x) and (cmpm.cmpMagFnzFnz(x, D128_EXP2M1_OVERFLOW) > 0)) {
+        return finalize.finalizeOverflow_ctxnull(false, rounding, ctxnull); // x > 21000: 2^x > 10^6321
+    }
+    if (fpe.fixedPointExpMinusOne(x, fpe.FIXED_POINT_BASE_2, rounding, ctxnull)) |r| return r;
+    // x <= -10^6 is -1 and a little, as for x = -10^6.
+    const t = if (d.d128_sciExp(x) >= 6) d.d128_fromInt64(-1000000) else x;
+    return mpe.roundUnroundedResult_ctxnull(mpe.multiPrecisionExpMinusOne128(mpe.unpackedFromD128(t), LOGP1_BASE_2), rounding, ctxnull);
 }

@@ -55,7 +55,7 @@ pub fn sqrtFloorScaled(coeff: U128, qExp: i64, digitLen: i64) SqrtFloor {
 /// `x >= floor(sqrtR)`), then it descends until it stops decreasing. A
 /// bidirectional +/-1 pin makes the exact-floor guarantee independent of any
 /// seed/rounding edge case.
-fn isqrtFloor(r: U256) U256 {
+pub fn isqrtFloor(r: U256) U256 {
     const b = calc.bitLen_int_256(r.dw0(), r.dw1(), r.dw2(), r.dw3());
     // ~2^(b/2), within sqrt(2) of sqrt(R) and < 2^127 (fits U128).
     const seed = U256.from_lo(@as(u128, 1) << @intCast(@divTrunc(b, 2)));

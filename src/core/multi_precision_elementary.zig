@@ -2,8 +2,9 @@
 //! evaluation built on it: a port of decimal128-c's MultiPrecisionElementary.c, itself a
 //! port of Go's math/decimal (internal/decimal mp.go and elementary.go), so that exp, log,
 //! log10, rootn, pow, pown and compound give Go's results bit for bit. exp10, ln(1 + x),
-//! log2(1 + x), log10(1 + x), e^x - 1 and 10^x - 1, which Go does not have, use the same
-//! evaluation.
+//! log2(1 + x), log10(1 + x), e^x - 1 and 10^x - 1, which Go did not have when this was
+//! ported, use the same evaluation; exp2, log2 and 2^x - 1 are ported from Go's later
+//! expBaseDec, log2Dec and expm1Dec.
 //!
 //! Every operation takes its precision n, in 64-bit words, and truncates its result toward
 //! zero to n words. An evaluation computes its value at 3 words, takes 37 digits (the
@@ -1602,7 +1603,9 @@ const EvaluationKind = enum {
     pow, // Go's evalPow: (c * 10^e)^(+-c2 * 10^e2)
     exp10, // not in Go: 10^(+-c * 10^e), as e^(x ln 10)
     logOnePlus, // not in Go: |ln(1 + x)|, |log2(1 + x)| or |log10(1 + x)|
-    expMinusOne, // not in Go: |e^x - 1| or |10^x - 1|
+    expMinusOne, // not in Go: |e^x - 1|, |2^x - 1| or |10^x - 1|
+    exp2, // Go's evalExp with base 2: 2^(+-c * 10^e), as e^(x ln 2)
+    log2, // Go's evalLog2: |log2(c * 10^e)|
 };
 
 /// A value for evaluateWithRisingPrecision to compute (Go's eval).
@@ -1619,7 +1622,7 @@ const Evaluation = struct {
     negative: bool = false, // the sign of exp's argument or of pow's y
     exponentCoefficient: u128 = 0, // pow's |y| = exponentCoefficient * 10^exponentExponent
     exponentExponent: i64 = 0,
-    logBase: i64 = 0, // logOnePlus: 0 (e), 2 or 10; expMinusOne: 0 (e) or 10
+    logBase: i64 = 0, // logOnePlus and expMinusOne: 0 (e), 2 or 10
     operandBitsAbove: i64 = 0, // logOnePlus, expMinusOne: |x| < 2^operandBitsAbove
     tenPower: i64 = 0, // logOnePlus, base 10: k > 0 when x = 10^k, else 0
 };
@@ -1634,7 +1637,7 @@ fn approximateFloat(x: MultiWordFloat) f64 {
     return if (x.negative) -v else v;
 }
 
-/// expMinusOneValue returns |b^x - 1| (b is e, or 10 when base 10) for the decimal x =
+/// expMinusOneValue returns |b^x - 1| (b is e, 2 or 10, by logBase) for the decimal x =
 /// (-1)^neg * c * 10^e, to within a relative 2^-(64n-30), or reports the outcomes that are
 /// not a value. The subtraction loses as many bits as |b^x - 1| is below b^x, and |x| is at
 /// least 2^-(64n-50) here, so the exponential runs at up to n + 1 more words.
@@ -1642,6 +1645,8 @@ fn expMinusOneValue(a: *WordArena, n: i64, v: *const Evaluation, ev: *Evaluation
     var t = floatFromDecimal(a, n, v.negative, v.baseCoefficient, v.baseExponent);
     if (v.logBase == 10) {
         t = multiplyFloats(a, n, t, ln10Float(a, n));
+    } else if (v.logBase == 2) {
+        t = multiplyFloats(a, n, t, ln2Float(a, n));
     }
     const top = binaryExponentAbove(t);
     if (top > 15) {
@@ -1658,8 +1663,8 @@ fn expMinusOneValue(a: *WordArena, n: i64, v: *const Evaluation, ev: *Evaluation
         return ZERO_FLOAT;
     }
     if (top < -(64 * n - 31)) {
-        // e^t - 1 = t (1 + t/2 + ...): t is within a relative 2^-(64n-31) of it (only 10^x -
-        // 1 comes here; a tiny e^x - 1 is reported as x and a bit).
+        // e^t - 1 = t (1 + t/2 + ...): t is within a relative 2^-(64n-31) of it (only 2^x - 1
+        // and 10^x - 1 come here; a tiny e^x - 1 is reported as x and a bit).
         t.negative = false;
         return t;
     }
@@ -1668,6 +1673,8 @@ fn expMinusOneValue(a: *WordArena, n: i64, v: *const Evaluation, ev: *Evaluation
         t = floatFromDecimal(a, m, v.negative, v.baseCoefficient, v.baseExponent);
         if (v.logBase == 10) {
             t = multiplyFloats(a, m, t, ln10Float(a, m));
+        } else if (v.logBase == 2) {
+            t = multiplyFloats(a, m, t, ln2Float(a, m));
         }
     }
     const bx = exponential(a, m, t, ev);
@@ -1701,10 +1708,13 @@ fn runEvaluation(v: *const Evaluation, a: *WordArena, n: i64, ev: *EvaluationOut
         .compoundByLog => t = multiplyFloatByInteger(a, n, naturalLogOnePlus(a, n, v.compoundOperand), v.power),
         .exp => t = floatFromDecimal(a, n, v.negative, v.baseCoefficient, v.baseExponent),
         .exp10 => t = multiplyFloats(a, n, floatFromDecimal(a, n, v.negative, v.baseCoefficient, v.baseExponent), ln10Float(a, n)),
-        .log, .log10 => {
+        .exp2 => t = multiplyFloats(a, n, floatFromDecimal(a, n, v.negative, v.baseCoefficient, v.baseExponent), ln2Float(a, n)),
+        .log, .log2, .log10 => {
             var r = naturalLog(a, n, v.baseCoefficient, v.baseExponent);
             if (v.kind == .log10) {
                 r = divideFloats(a, n, r, ln10Float(a, n));
+            } else if (v.kind == .log2) {
+                r = divideFloats(a, n, r, ln2Float(a, n));
             }
             r.negative = false;
             return r;
@@ -2020,6 +2030,41 @@ pub fn multiPrecisionLog128(x: UnpackedDecimal, base10: bool) UnroundedResult {
     return evaluateWithRisingPrecision(isBelowOne(s.c, s.e), NO_NEAR, &v);
 }
 
+/// multiPrecisionExp2_128 returns 2^x, for a finite x that is not a whole number, with
+/// |x| < 10^6 (Go's expBaseDec with base 2, whose whole numbers are pown). 2^(p/q) for q > 1
+/// is irrational.
+pub fn multiPrecisionExp2_128(x: UnpackedDecimal) UnroundedResult {
+    const s = stripOperandTrailingZeros(x);
+    const v = Evaluation{ .kind = .exp2, .baseCoefficient = s.c, .baseExponent = s.e, .negative = x.negative };
+    return evaluateWithRisingPrecision(false, NO_NEAR, &v);
+}
+
+/// powerOfTwoExponent reports whether c * 10^e, c without trailing zeros, is 2^k, and returns
+/// k.
+fn powerOfTwoExponent(c: u128, e: i64) ?i64 {
+    if (e == 0 and (c & (c -% 1)) == 0) {
+        return bitLengthUnsigned128(c) - 1;
+    }
+    if (e < 0 and -e <= 55) { // 2^e = 5^-e * 10^e
+        const p = powerUnsigned128(5, @intCast(-e));
+        if (p.ok and p.v == c) {
+            return e;
+        }
+    }
+    return null;
+}
+
+/// multiPrecisionLog2_128 is Go's log2Dec, for a finite x above zero. Only a power of two,
+/// 2^k, has a rational log2, k.
+pub fn multiPrecisionLog2_128(x: UnpackedDecimal) UnroundedResult {
+    const s = stripOperandTrailingZeros(x);
+    if (powerOfTwoExponent(s.c, s.e)) |k| {
+        return exactResult(k < 0, @abs(k), 0, 0);
+    }
+    const v = Evaluation{ .kind = .log2, .baseCoefficient = s.c, .baseExponent = s.e };
+    return evaluateWithRisingPrecision(isBelowOne(s.c, s.e), NO_NEAR, &v);
+}
+
 /// multiPrecisionLogOnePlus128 returns ln(1 + x), log2(1 + x) or log10(1 + x) (base 0, 2
 /// or 10), for a finite x above -1 and not zero. Not in Go. Only 1 + x = 2^k or 10^k gives
 /// a rational result, k; and 1 + x is then a short decimal.
@@ -2058,10 +2103,25 @@ pub fn multiPrecisionLogOnePlus128(x: UnpackedDecimal, base: i64) UnroundedResul
     return evaluateWithRisingPrecision(x.negative, near, &v);
 }
 
-/// multiPrecisionExpMinusOne128 returns e^x - 1, or 10^x - 1 when base10, for a finite x
-/// other than zero with |x| < 10^6. Not in Go. Only 10^k - 1 for an integer k is rational.
-pub fn multiPrecisionExpMinusOne128(x: UnpackedDecimal, base10: bool) UnroundedResult {
+/// multiPrecisionExpMinusOne128 returns e^x - 1, 2^x - 1 or 10^x - 1 (base 0, 2 or 10), for
+/// a finite x other than zero with |x| < 10^6 (Go's expm1Dec). Only 2^k - 1 and 10^k - 1 for
+/// an integer k are rational.
+pub fn multiPrecisionExpMinusOne128(x: UnpackedDecimal, base: i64) UnroundedResult {
+    const base10 = base == 10;
     const s = stripOperandTrailingZeros(x);
+    if (base == 2 and s.e >= 0) {
+        // 2^k - 1, k = +-c * 10^e below 10^6 in size: exact when short enough. For k > 0 it is
+        // 2^k - 1, odd; for k < 0 it is -(1 - 2^k) = -(10^-k - 5^-k) * 10^k, ending in a 5.
+        const k: i64 = @as(i64, @intCast(lowWord(s.c))) * @as(i64, @intCast(pow10_64(s.e)));
+        if (!x.negative and k <= 127) {
+            const p = @as(u128, 1) << @intCast(k);
+            return exactResult(false, p - 1, 0, 0);
+        }
+        if (x.negative and k <= 38) {
+            const five = powerUnsigned128(5, @intCast(k));
+            return exactResult(true, powerOfTen128(k) - five.v, -k, 0);
+        }
+    }
     if (base10 and s.e >= 0) {
         const k: i64 = @as(i64, @intCast(lowWord(s.c))) * @as(i64, @intCast(pow10_64(s.e))); // 0 < |k| < 10^6
         var nines = powerOfTen128(@min(k, 37)) - 1;
@@ -2081,10 +2141,10 @@ pub fn multiPrecisionExpMinusOne128(x: UnpackedDecimal, base10: bool) UnroundedR
     // The number a result just above or below is: x for a tiny x (base e), else 1 (b^x - 1
     // for a large negative x is -1 and a little).
     var near = NO_NEAR;
-    if (!base10 and isBelowOne(s.c, s.e)) {
+    if (base == 0 and isBelowOne(s.c, s.e)) {
         near = .{ .coefficient = s.c, .exponent = s.e };
     }
-    const v = Evaluation{ .kind = .expMinusOne, .baseCoefficient = s.c, .baseExponent = s.e, .negative = x.negative, .logBase = if (base10) 10 else 0, .operandBitsAbove = operandBitsAbove(s.c, s.e) };
+    const v = Evaluation{ .kind = .expMinusOne, .baseCoefficient = s.c, .baseExponent = s.e, .negative = x.negative, .logBase = base, .operandBitsAbove = operandBitsAbove(s.c, s.e) };
     return evaluateWithRisingPrecision(x.negative, near, &v);
 }
 
@@ -2144,6 +2204,13 @@ fn preferredPowerExponent(y: UnpackedDecimal, q: i64) i64 {
         }
     }
     return v;
+}
+
+/// multiPrecisionPreferredPowerExponent returns floor(y * q), the preferred exponent of an
+/// exact pow(x, y) or powr(x, y) for q = Q(x) (IEEE 754-2019 9.2.2), for a finite y; beyond
+/// +-2^24 it is +-2^24 or so, past every exponent.
+pub fn multiPrecisionPreferredPowerExponent(y: UnpackedDecimal, q: i64) i64 {
+    return preferredPowerExponent(y, q);
 }
 
 /// multiPrecisionPow128 is Go's powDec, from the point where x is finite and not zero,
