@@ -16,6 +16,7 @@ const div_pow10 = @import("div_pow10.zig");
 const mulPow10_128_128 = @import("../primitive/mul_pow10.zig").mulPow10_128_128;
 const calc = @import("../primitive/calc_bit_len_digit_len.zig");
 const arith = @import("../primitive/u128_arith.zig");
+const primitive_tables = @import("../primitive/primitive_tables.zig");
 const Flags = @import("flags.zig").Flags;
 const round05Up = @import("round05_up.zig");
 
@@ -157,13 +158,29 @@ pub fn d128_quantize_ctx(x: D128, y: D128, ctx: *Context) D128 {
 }
 
 /// quantize(x, y): x rescaled to the quantum (encoded exponent) of y, keeping
-/// x's sign (IEEE 754-2019 Section 5.3.2). The general body.
+/// x's sign (IEEE 754-2019 Section 5.3.2). Both operands finite and y's
+/// exponent 1 to 34 places above x's -- a computed value rounded to its unit --
+/// is decided by an exact division by 10^d (quantizeCoarser_ctxnull); the rest
+/// is the general body's.
 pub fn d128_quantize_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+    if (rounding.code != Round.ROUND_05_UP.code and d.d128_isFinite(x) and d.d128_isFinite(y)) {
+        const qTarget = d.d128_qExp(y);
+        const dd = qTarget - d.d128_qExp(x);
+        if (@as(u64, @bitCast(dd -% 1)) < 34) {
+            return quantizeCoarser_ctxnull(x, qTarget, dd, rounding, ctxnull);
+        }
+    }
+    return d128_quantize_general_rnd_ctxnull(x, y, rounding, ctxnull);
+}
+
+/// The general body of quantize, with no coarser-quantum path: what
+/// d128_quantize_rnd_ctxnull falls back on, and what tests compare it with.
+pub fn d128_quantize_general_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (rounding.code == Round.ROUND_05_UP.code) {
         // Cold route: toward zero, then fix the last digit (round05_up.zig).
         var local = Flags.new();
         var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
-        const t = d128_quantize_rnd_ctxnull(x, y, Round.ROUND_TOWARD_ZERO, &tz);
+        const t = d128_quantize_general_rnd_ctxnull(x, y, Round.ROUND_TOWARD_ZERO, &tz);
         return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
     }
     if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
@@ -200,4 +217,174 @@ pub fn d128_quantize_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*C
     const qr = div_pow10.div_128_pow10_checked_q128res(coeff, -delta);
     const reduced = arith.fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
     return finalize.finalize_128_ctxnull(sign, qTarget, reduced, qr.residue, rounding, ctxnull);
+}
+
+// MARK: - Quantize to a coarser quantum
+
+/// floor((2^128 - 1) / 10^k), 0 <= k <= 38, low word then high word.
+/// quantize_coarser_test.zig recomputes them.
+pub const RECIP10_128 = [78]u64{
+    0xffffffffffffffff, 0xffffffffffffffff, // k = 0
+    0x9999999999999999, 0x1999999999999999, // k = 1
+    0x28f5c28f5c28f5c2, 0x028f5c28f5c28f5c, // k = 2
+    0x9db22d0e56041893, 0x004189374bc6a7ef, // k = 3
+    0x295e9e1b089a0275, 0x00068db8bac710cb, // k = 4
+    0x84230fcf80dc3372, 0x0000a7c5ac471b47, // k = 5
+    0x8d36b4c7f3493858, 0x000010c6f7a0b5ed, // k = 6
+    0xf485787a6520ec08, 0x000001ad7f29abca, // k = 7
+    0x1873bf3f70834acd, 0x0000002af31dc461, // k = 8
+    0xb5a52cb98b405447, 0x000000044b82fa09, // k = 9
+    0x5ef6eadf5ab9a207, 0x000000006df37f67, // k = 10
+    0xbcb24aafef78f69a, 0x000000000afebff0, // k = 11
+    0x12dea11197f27f0f, 0x0000000001197998, // k = 12
+    0x68497681c2650cb4, 0x00000000001c25c2, // k = 13
+    0x70d42573603d4e12, 0x000000000002d093, // k = 14
+    0xbe7b9d58566c87ce, 0x000000000000480e, // k = 15
+    0xaca5f6226f0ada61, 0x0000000000000734, // k = 16
+    0x77aa3236a4b44909, 0x00000000000000b8, // k = 17
+    0x725dd1d243aba0e7, 0x0000000000000012, // k = 18
+    0xd83c94fb6d2ac34a, 0x0000000000000001, // k = 19
+    0x2f394219248446ba, 0x0000000000000000, // k = 20
+    0x04b8ed0283a6d3df, 0x0000000000000000, // k = 21
+    0x0078e480405d7b96, 0x0000000000000000, // k = 22
+    0x000c16d9a0095928, 0x0000000000000000, // k = 23
+    0x0001357c299a88ea, 0x0000000000000000, // k = 24
+    0x00001ef2d0f5da7d, 0x0000000000000000, // k = 25
+    0x00000318481895d9, 0x0000000000000000, // k = 26
+    0x0000004f3a68dbc8, 0x0000000000000000, // k = 27
+    0x00000007ec3daf94, 0x0000000000000000, // k = 28
+    0x00000000cad2f7f5, 0x0000000000000000, // k = 29
+    0x0000000014484bfe, 0x0000000000000000, // k = 30
+    0x0000000002073acc, 0x0000000000000000, // k = 31
+    0x000000000033ec47, 0x0000000000000000, // k = 32
+    0x000000000005313a, 0x0000000000000000, // k = 33
+    0x00000000000084ec, 0x0000000000000000, // k = 34
+    0x0000000000000d4a, 0x0000000000000000, // k = 35
+    0x0000000000000154, 0x0000000000000000, // k = 36
+    0x0000000000000022, 0x0000000000000000, // k = 37
+    0x0000000000000003, 0x0000000000000000, // k = 38
+};
+
+pub const QR128 = struct { q0: u64, q1: u64, r0: u64, r1: u64 };
+
+/// q = floor(c / 10^k) and r = c mod 10^k, exactly, for a 128-bit c (words c0
+/// low, c1 high) and 0 <= k <= 38.
+///
+/// With m_k = floor((2^128 - 1) / 10^k) (RECIP10_128) the estimate
+/// floor(c * m_k / 2^128) is q or q - 1, so one comparison of the candidate
+/// remainder with 10^k corrects it. For k >= 20, m_k fits one word and so does
+/// the quotient (below 2^128/10^20 < 2^62); for k <= 19, 10^k fits one word and
+/// so does the remainder.
+pub inline fn divPow10Recip_128(c0: u64, c1: u64, k: i64) QR128 {
+    const ku: usize = @intCast(k);
+    const m0 = RECIP10_128[2 * ku];
+    const m1 = RECIP10_128[2 * ku + 1];
+    const d0: u64 = @bitCast(primitive_tables.pow10_128_dw0(k));
+    const d1: u64 = @bitCast(primitive_tables.pow10_128_dw1(k));
+    if (m1 == 0) {
+        const h0: u64 = @truncate(mul64x64(c0, m0) >> 64);
+        const p1 = mul64x64(c1, m0);
+        const l1 = @addWithOverflow(@as(u64, @truncate(p1)), h0);
+        var q: u64 = @as(u64, @truncate(p1 >> 64)) +% l1[1];
+        const pq = mul64x64(q, d0);
+        const pl: u64 = @truncate(pq);
+        const ph: u64 = @as(u64, @truncate(pq >> 64)) +% q *% d1;
+        const rs = @subWithOverflow(c0, pl);
+        var rl = rs[0];
+        var rh = c1 -% ph -% rs[1];
+        if (rh > d1 or (rh == d1 and rl >= d0)) {
+            q += 1;
+            const b = @subWithOverflow(rl, d0);
+            rl = b[0];
+            rh = rh -% d1 -% b[1];
+        }
+        return .{ .q0 = q, .q1 = 0, .r0 = rl, .r1 = rh };
+    }
+    // m_k * c, both two words: the top two words of the 256-bit product.
+    const p00 = mul64x64(c0, m0);
+    const p01 = mul64x64(c0, m1);
+    const p10 = mul64x64(c1, m0);
+    const p11 = mul64x64(c1, m1);
+    // The middle column only for its carries, then the upper two.
+    const mid = (p00 >> 64) + @as(u64, @truncate(p01)) + @as(u64, @truncate(p10));
+    var q: u128 = p11 + (p01 >> 64) + (p10 >> 64) + (mid >> 64);
+    const q0: u64 = @truncate(q);
+    const q1: u64 = @truncate(q >> 64);
+    const pq = mul64x64(q0, d0);
+    const pl: u64 = @truncate(pq);
+    const ph: u64 = @as(u64, @truncate(pq >> 64)) +% q1 *% d0;
+    const rs = @subWithOverflow(c0, pl);
+    var rl = rs[0];
+    const rh = c1 -% ph -% rs[1];
+    if (rh != 0 or rl >= d0) {
+        q += 1;
+        rl -%= d0;
+    }
+    return .{ .q0 = @truncate(q), .q1 = @truncate(q >> 64), .r0 = rl, .r1 = 0 };
+}
+
+inline fn mul64x64(a: u64, b: u64) u128 {
+    return @as(u128, a) * @as(u128, b);
+}
+
+/// quantize(x, y) for a finite x and a finite y whose exponent qTarget is d
+/// places above x's, 1 <= d <= 34, in any direction but Round05Up: the
+/// coefficient loses its d lowest digits, rounded in the direction, and the
+/// result takes y's exponent and x's sign.
+///
+/// Nothing else can happen. The quotient is below 10^(34-d) <= 10^33, so the
+/// rounded coefficient is below 10^34 and needs no trimming, and qTarget is the
+/// exponent of a valid operand, so the result cannot overflow or underflow: no
+/// digit count and no finalize. A zero x gives the zero of x's sign at qTarget,
+/// as the general body does. Inexact is signaled on ctxnull when the discarded
+/// digits are not zero. The remainder is exact, so half of 10^d (10^d is even)
+/// decides the nearest directions with one comparison.
+fn quantizeCoarser_ctxnull(x: D128, qTarget: i64, dd: i64, rounding: Round, ctxnull: ?*Context) D128 {
+    const sign = d.d128_signFlag(x);
+    const c0: u64 = @bitCast(x.ubdLo64);
+    const c1: u64 = @bitCast(d.d128_hi49(x));
+    var q0: u64 = undefined;
+    var q1: u64 = undefined;
+    var r0: u64 = undefined;
+    var r1: u64 = undefined;
+    var h0: u64 = undefined;
+    var h1: u64 = undefined;
+    if (c1 == 0 and dd <= 19) {
+        // One word: the hardware divide.
+        const p: u64 = @bitCast(primitive_tables.pow10_128_dw0(dd));
+        q0 = c0 / p;
+        q1 = 0;
+        r0 = c0 - q0 * p;
+        r1 = 0;
+        h0 = p >> 1;
+        h1 = 0;
+    } else {
+        const qr = divPow10Recip_128(c0, c1, dd);
+        q0 = qr.q0;
+        q1 = qr.q1;
+        r0 = qr.r0;
+        r1 = qr.r1;
+        const p0: u64 = @bitCast(primitive_tables.pow10_128_dw0(dd));
+        const p1: u64 = @bitCast(primitive_tables.pow10_128_dw1(dd));
+        h0 = p0 >> 1 | p1 << 63;
+        h1 = p1 >> 1;
+    }
+    const nonzero = (r0 | r1) != 0;
+    const above = r1 > h1 or (r1 == h1 and r0 > h0);
+    const half = r1 == h1 and r0 == h0;
+    const up = switch (rounding.code) {
+        0 => above or (half and (q0 & 1) != 0), // ROUND_TIES_TO_EVEN
+        1 => above or half, // ROUND_TIES_TO_AWAY
+        2 => false, // ROUND_TOWARD_ZERO
+        3 => nonzero and !sign, // ROUND_TOWARD_POSITIVE
+        4 => nonzero and sign, // ROUND_TOWARD_NEGATIVE
+        else => nonzero, // ROUND_AWAY_FROM_ZERO
+    };
+    const s = @addWithOverflow(q0, @as(u64, @intFromBool(up)));
+    q1 += s[1];
+    const z = D128.from_sign_qexp_coeff(sign, qTarget, arith.fromLoHi_128_64x64(@bitCast(s[0]), @bitCast(q1)));
+    if (nonzero) {
+        if (ctxnull) |ctx| return ctx_mod.ctxSignalInexact_ctxnull(ctx, z);
+    }
+    return z;
 }

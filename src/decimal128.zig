@@ -73,6 +73,7 @@ test {
     _ = @import("tests/hash_test.zig");
     _ = @import("tests/compare_family_test.zig");
     _ = @import("tests/quantize_rnd_test.zig");
+    _ = @import("tests/quantize_coarser_test.zig");
     _ = @import("tests/u256_add_sub_test.zig");
     _ = @import("tests/u256_mul_test.zig");
     _ = @import("tests/u256_shift_test.zig");
