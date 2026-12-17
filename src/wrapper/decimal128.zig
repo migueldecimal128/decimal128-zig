@@ -227,6 +227,36 @@ pub const Rounding = enum(i64) {
     pub fn hypot(self: Rounding, x: Decimal128, y: Decimal128) Decimal128 {
         return .{ .core = core.d128_hypot_rnd(x.core, y.core, self.coreRound()) };
     }
+    /// `sinh x`, the hyperbolic sine (IEEE 754 `sinh`), rounded in this direction. Correctly rounded in
+    /// every rounding direction.
+    pub fn sinh(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_sinh_rnd(x.core, self.coreRound()) };
+    }
+    /// `cosh x`, the hyperbolic cosine (IEEE 754 `cosh`), rounded in this direction. Correctly rounded in
+    /// every rounding direction.
+    pub fn cosh(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_cosh_rnd(x.core, self.coreRound()) };
+    }
+    /// `tanh x`, the hyperbolic tangent (IEEE 754 `tanh`), rounded in this direction. Correctly rounded in
+    /// every rounding direction.
+    pub fn tanh(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_tanh_rnd(x.core, self.coreRound()) };
+    }
+    /// `asinh x`, the inverse hyperbolic sine (IEEE 754 `asinh`), rounded in this direction. Correctly rounded in
+    /// every rounding direction.
+    pub fn asinh(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_asinh_rnd(x.core, self.coreRound()) };
+    }
+    /// `acosh x`, the inverse hyperbolic cosine (IEEE 754 `acosh`), rounded in this direction. Correctly rounded in
+    /// every rounding direction.
+    pub fn acosh(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_acosh_rnd(x.core, self.coreRound()) };
+    }
+    /// `atanh x`, the inverse hyperbolic tangent (IEEE 754 `atanh`), rounded in this direction. Correctly rounded in
+    /// every rounding direction.
+    pub fn atanh(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_atanh_rnd(x.core, self.coreRound()) };
+    }
     /// `x^n` for an integer power `n` (IEEE 754 `pown`), rounded in this direction. Correctly
     /// rounded in every rounding direction.
     pub fn pown(self: Rounding, x: Decimal128, n: i64) Decimal128 {
@@ -480,6 +510,36 @@ pub const Decimal128 = struct {
     /// ties-to-even (IEEE 754 `hypot`). Correctly rounded in every rounding direction.
     pub fn hypot(self: Decimal128, other: Decimal128) Decimal128 {
         return .{ .core = core.d128_hypot_tte(self.core, other.core) };
+    }
+    /// The hyperbolic sine of this value (`sinh x`), rounded ties-to-even (IEEE 754
+    /// `sinh`). Correctly rounded in every rounding direction.
+    pub fn sinh(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_sinh_tte(self.core) };
+    }
+    /// The hyperbolic cosine of this value (`cosh x`), rounded ties-to-even (IEEE 754
+    /// `cosh`). Correctly rounded in every rounding direction.
+    pub fn cosh(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_cosh_tte(self.core) };
+    }
+    /// The hyperbolic tangent of this value (`tanh x`), rounded ties-to-even (IEEE 754
+    /// `tanh`). Correctly rounded in every rounding direction.
+    pub fn tanh(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_tanh_tte(self.core) };
+    }
+    /// The inverse hyperbolic sine of this value (`asinh x`), rounded ties-to-even (IEEE 754
+    /// `asinh`). Correctly rounded in every rounding direction.
+    pub fn asinh(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_asinh_tte(self.core) };
+    }
+    /// The inverse hyperbolic cosine of this value (`acosh x`), rounded ties-to-even (IEEE 754
+    /// `acosh`). Correctly rounded in every rounding direction.
+    pub fn acosh(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_acosh_tte(self.core) };
+    }
+    /// The inverse hyperbolic tangent of this value (`atanh x`), rounded ties-to-even (IEEE 754
+    /// `atanh`). Correctly rounded in every rounding direction.
+    pub fn atanh(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_atanh_tte(self.core) };
     }
     /// This value raised to the integer power `n` (`self^n`), rounded ties-to-even (IEEE 754
     /// `pown`). Correctly rounded in every rounding direction.
@@ -969,6 +1029,36 @@ pub const DecimalContext = struct {
     /// rounded in every rounding direction.
     pub fn hypot(self: *DecimalContext, x: Decimal128, y: Decimal128) Decimal128 {
         return self.run2(core.d128_hypot_ctx, x, y);
+    }
+    /// `sinh x`, the hyperbolic sine (IEEE 754 `sinh`), flag-tracked through this context. Correctly
+    /// rounded in every rounding direction.
+    pub fn sinh(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_sinh_ctx, x);
+    }
+    /// `cosh x`, the hyperbolic cosine (IEEE 754 `cosh`), flag-tracked through this context. Correctly
+    /// rounded in every rounding direction.
+    pub fn cosh(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_cosh_ctx, x);
+    }
+    /// `tanh x`, the hyperbolic tangent (IEEE 754 `tanh`), flag-tracked through this context. Correctly
+    /// rounded in every rounding direction.
+    pub fn tanh(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_tanh_ctx, x);
+    }
+    /// `asinh x`, the inverse hyperbolic sine (IEEE 754 `asinh`), flag-tracked through this context. Correctly
+    /// rounded in every rounding direction.
+    pub fn asinh(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_asinh_ctx, x);
+    }
+    /// `acosh x`, the inverse hyperbolic cosine (IEEE 754 `acosh`), flag-tracked through this context. Correctly
+    /// rounded in every rounding direction.
+    pub fn acosh(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_acosh_ctx, x);
+    }
+    /// `atanh x`, the inverse hyperbolic tangent (IEEE 754 `atanh`), flag-tracked through this context. Correctly
+    /// rounded in every rounding direction.
+    pub fn atanh(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_atanh_ctx, x);
     }
     /// `x^2` (`x * x`), rounded and flag-tracked through this context.
     pub fn square(self: *DecimalContext, x: Decimal128) Decimal128 {

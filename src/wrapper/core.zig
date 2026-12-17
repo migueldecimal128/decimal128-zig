@@ -133,6 +133,26 @@ pub const d128_hypot_tte = hypotmod.d128_hypot_tte;
 pub const d128_hypot_rnd = hypotmod.d128_hypot_rnd;
 pub const d128_hypot_ctx = hypotmod.d128_hypot_ctx;
 
+const hyperbolicmod = @import("../core/d128_hyperbolic.zig");
+pub const d128_sinh_tte = hyperbolicmod.d128_sinh_tte;
+pub const d128_sinh_rnd = hyperbolicmod.d128_sinh_rnd;
+pub const d128_sinh_ctx = hyperbolicmod.d128_sinh_ctx;
+pub const d128_cosh_tte = hyperbolicmod.d128_cosh_tte;
+pub const d128_cosh_rnd = hyperbolicmod.d128_cosh_rnd;
+pub const d128_cosh_ctx = hyperbolicmod.d128_cosh_ctx;
+pub const d128_tanh_tte = hyperbolicmod.d128_tanh_tte;
+pub const d128_tanh_rnd = hyperbolicmod.d128_tanh_rnd;
+pub const d128_tanh_ctx = hyperbolicmod.d128_tanh_ctx;
+pub const d128_asinh_tte = hyperbolicmod.d128_asinh_tte;
+pub const d128_asinh_rnd = hyperbolicmod.d128_asinh_rnd;
+pub const d128_asinh_ctx = hyperbolicmod.d128_asinh_ctx;
+pub const d128_acosh_tte = hyperbolicmod.d128_acosh_tte;
+pub const d128_acosh_rnd = hyperbolicmod.d128_acosh_rnd;
+pub const d128_acosh_ctx = hyperbolicmod.d128_acosh_ctx;
+pub const d128_atanh_tte = hyperbolicmod.d128_atanh_tte;
+pub const d128_atanh_rnd = hyperbolicmod.d128_atanh_rnd;
+pub const d128_atanh_ctx = hyperbolicmod.d128_atanh_ctx;
+
 const expmod = @import("../core/d128_exp.zig");
 pub const d128_exp_tte = expmod.d128_exp_tte;
 pub const d128_exp10_tte = expmod.d128_exp10_tte;

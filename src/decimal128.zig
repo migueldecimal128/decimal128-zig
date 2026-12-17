@@ -178,6 +178,7 @@ test {
     _ = @import("core/d128_powr.zig");
     _ = @import("core/d128_hypot.zig");
     _ = @import("core/d128_rsqrt.zig");
+    _ = @import("core/d128_hyperbolic.zig");
     _ = @import("core/d128_rootn.zig");
     _ = @import("core/d128_compound.zig");
     _ = @import("core/d128_logp1_expm1.zig");
@@ -185,6 +186,10 @@ test {
     _ = @import("core/fixed_point_exp_log.zig");
     _ = @import("core/fixed_point_elementary.zig");
     _ = @import("core/d128_pow_fixed_point.zig");
+    _ = @import("core/fixed_point_hyperbolic.zig");
+    _ = @import("core/wide_precision_arithmetic.zig");
+    _ = @import("core/wide_precision_kernel.zig");
+    _ = @import("core/wide_precision_tables.zig");
     _ = @import("primitive/elementary_tables.zig");
     // Rosetta core conformance gate
     _ = @import("core/rosetta/dispatch.zig");

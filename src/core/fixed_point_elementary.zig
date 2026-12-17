@@ -51,14 +51,14 @@ pub const FIXED_POINT_BASE_10: i64 = 10;
 
 // MARK: - Rounding
 
-const FixedDecimal = struct { z: u128, aboveHalf: bool };
+pub const FixedDecimal = struct { z: u128, aboveHalf: bool };
 
 /// m / 2^sh (m has n words, at most 9, sh at least 192) as its 34 digits
 /// z * 10^(guess - 33), guess being the power of ten of the first digit, tried and
 /// corrected up to three times, and whether the fraction after z is above a half. null
-/// when the fraction is within 2^-window of 0 or of a half, so that the error might change
-/// the rounding (C's fixedDecimal).
-inline fn fixedDecimal(m: [*]const u64, n: usize, sh: i64, guess: *i64, window: i64) ?FixedDecimal {
+/// when the fraction is within 2^-window (window at most 256) of 0 or of a half, so that an
+/// error below that might change the rounding (C's fixedDecimal).
+pub inline fn fixedDecimal(m: [*]const u64, n: usize, sh: i64, guess: *i64, window: i64) ?FixedDecimal {
     var dg = guess.*;
     var p = [_]u64{0} ** 14;
     var o: [7]u64 = undefined; // 256 fraction bits, then 192 integer bits
@@ -101,14 +101,15 @@ inline fn fixedDecimal(m: [*]const u64, n: usize, sh: i64, guess: *i64, window: 
 
 /// z * 10^e10 and a fraction after it that is neither 0 nor a half, rounded (C's
 /// roundFixed).
-inline fn roundFixed(neg: bool, z: u128, aboveHalf: bool, e10: i64, rounding: Round, ctxnull: ?*Context) D128 {
+pub inline fn roundFixed(neg: bool, z: u128, aboveHalf: bool, e10: i64, rounding: Round, ctxnull: ?*Context) D128 {
     return finalize.finalize_128_ctxnull(neg, e10, U128{ .v = z }, if (aboveHalf) residue.RESIDUE_GT_HALF else residue.RESIDUE_LT_HALF, rounding, ctxnull);
 }
 
-/// A result very slightly above (or, when !above, below) c * 10^q in magnitude, by less
-/// than a tenth of a unit in the 34th digit: d128bid_nudge (decimal128-c-libbid
+/// A result very slightly above (or, when !above, below) c * 10^q in magnitude, c nonzero,
+/// by less than a tenth of a unit in the 34th digit, rounded (inexact): for an f(x) that
+/// differs from x, or from 1, by far less than that. d128bid_nudge (decimal128-c-libbid
 /// src/bid_wide.c) (C's fixedNudge).
-inline fn fixedNudge(neg: bool, c_in: u128, q_in: i64, above: bool, rounding: Round, ctxnull: ?*Context) D128 {
+pub inline fn fixedNudge(neg: bool, c_in: u128, q_in: i64, above: bool, rounding: Round, ctxnull: ?*Context) D128 {
     var c = c_in;
     const pad = 34 - ft.digitLen_u128(low64(c), high64(c));
     var k = pad;
