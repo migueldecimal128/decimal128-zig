@@ -487,8 +487,8 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
     if (eq(op, "pown")) return decIntArg(pownm.d128_pown_ctx, case, ctx);
     if (eq(op, "rootn")) return decIntArg(rootnm.d128_rootn_ctx, case, ctx);
     if (eq(op, "compound")) return decIntArg(compoundm.d128_compound_ctx, case, ctx);
-    if (eq(op, "hypot")) return binDecCtxPlain(hypotm.d128_hypot_ctx, case, ctx);
-    if (eq(op, "powr")) return binDecCtxPlain(powrm.d128_powr_ctx, case, ctx);
+    if (eq(op, "hypot")) return binDec(hypotm.d128_hypot_ctx, case, ctx, true); // first-NaN-wins rewrite for Intel, as C's decBinary
+    if (eq(op, "powr")) return binDec(powrm.d128_powr_ctx, case, ctx, true);
 
     // Intel-only conversions (RosettaCoveragePartitionWorkOrder.md Phase 1).
     if (eq(op, "from_int64")) {
