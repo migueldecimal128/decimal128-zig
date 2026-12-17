@@ -56,7 +56,7 @@ fn WideKernel(comptime BN: usize) type {
             var s = Wf.of(1);
             var n: i64 = @divTrunc(64 * Wf.words, 12);
             while (n >= 1) : (n -= 1) s = Wf.add(Wf.of(1), Wf.divw(Wf.mul(s, r), @intCast(n)));
-            for (0..12) |_| s = Wf.mul(s, s);
+            for (0..12) |_| s = Wf.sqr(s);
             return Wf.scale(s, k);
         }
 
@@ -155,7 +155,7 @@ fn WideKernel(comptime BN: usize) type {
                 if (fun == .ATANH) {
                     v = Wf.scale(ln(Wf.div(Wf.add(one, x), less)), -1);
                 } else {
-                    const sq = if (fun == .ACOSH) Wf.mul(less, Wf.add(x, one)) else Wf.add(Wf.mul(x, x), one);
+                    const sq = if (fun == .ACOSH) Wf.mul(less, Wf.add(x, one)) else Wf.add(Wf.sqr(x), one);
                     v = ln(Wf.add(x, Wf.sqrt(sq)));
                 }
                 if (v.e < 0) safe += v.e - 1; // the logarithm of a value near 1
@@ -166,7 +166,7 @@ fn WideKernel(comptime BN: usize) type {
 
         /// sin a, for 0 <= a <= pi/2
         fn sin(a: Wf) Wf {
-            const q = Wf.mul(a, a);
+            const q = Wf.sqr(a);
             var s = Wf.of(1);
             var n: i64 = 12 * Wf.words + 12;
             while (n >= 1) : (n -= 1) s = Wf.sub(Wf.of(1), Wf.divw(Wf.mul(q, s), @intCast(2 * n * (2 * n + 1))));
@@ -257,7 +257,7 @@ fn WideKernel(comptime BN: usize) type {
                 t = Wf.div(Wf.sub(Wf.mul(t, cs), sn), Wf.add(cs, Wf.mul(t, sn)));
             }
             if (t.isZero()) return y;
-            const q = Wf.mul(t, t); // t is below 2^-45
+            const q = Wf.sqr(t); // t is below 2^-45
             var s = Wf.of(0);
             var n: i64 = @divTrunc(64 * Wf.words, -2 * t.e) + 2;
             while (n >= 0) : (n -= 1) s = Wf.sub(Wf.divw(Wf.of(1), @intCast(2 * n + 1)), Wf.mul(q, s));

@@ -142,6 +142,36 @@ pub inline fn wordsMultiply(r: [*]u64, a: [*]const u64, na: usize, b: [*]const u
     }
 }
 
+/// r[0 .. 2n) = a * a, as wordsMultiply(r, a, n, a, n) gives it: the products of two
+/// different words once, doubled, then the squares of the words (C's words_sqr).
+pub inline fn wordsSquare(r: [*]u64, a: [*]const u64, n: usize) void {
+    for (0..2 * n) |i| r[i] = 0;
+    for (0..n) |i| {
+        var c: u64 = 0;
+        for (i + 1..n) |j| {
+            const t = product(a[i], a[j]) +% r[i + j] +% c;
+            r[i + j] = low64(t);
+            c = high64(t);
+        }
+        r[i + n] = c;
+    }
+    var top: u64 = 0;
+    for (0..2 * n) |i| {
+        const w = r[i];
+        r[i] = (w << 1) | top;
+        top = w >> 63;
+    }
+    var c: u64 = 0;
+    for (0..n) |i| {
+        const s = product(a[i], a[i]);
+        const lo = ft.add64(r[2 * i], low64(s), c);
+        r[2 * i] = lo.v;
+        const hi = ft.add64(r[2 * i + 1], high64(s), lo.c);
+        r[2 * i + 1] = hi.v;
+        c = hi.c;
+    }
+}
+
 /// r[0 .. n) = a[0 .. na) >> s, s >= 0 (C's words_shr).
 pub inline fn wordsShiftRight(r: [*]u64, n: usize, a: [*]const u64, na: usize, s: i64) void {
     const ws: usize = @intCast(s >> 6);
@@ -288,7 +318,7 @@ pub inline fn expCore(o: *[5]u64, neg: bool) ?ExpCoreResult {
     var none: u64 = 0;
     n = 8;
     while (n >= 2) : (n -= 1) p = fixedAdd(fixedLoad(&tables.FIXED_FACT[n]), fixedMultiply(p, s), &none);
-    const e = fixedAdd(s, fixedMultiply(fixedMultiply(s, s), p), &none);
+    const e = fixedAdd(s, fixedMultiply(fixedSquare(s), p), &none);
     // Last bits of error, all told: e below 2.7, m below 4.5 (2^-192); a below 1.9, and y
     // below 6 (2^-188). Times 10^33, that is below 2^-75 of a unit in the last place.
     var m = fixedLoad(&tables.EXP_T3[index3]);
@@ -400,7 +430,7 @@ pub inline fn lnCore(v: *[3]u64, s: *[4]u64) void {
     var p = fixedOf(h);
     n = 8;
     while (n >= 2) : (n -= 1) p = fixedSubtract(fixedLoad(&tables.FIXED_INV[n]), fixedMultiply(p, z));
-    const l = fixedSubtract(z, fixedMultiply(fixedMultiply(z, z), p));
+    const l = fixedSubtract(z, fixedMultiply(fixedSquare(z), p));
     addFraction(s, &l);
 }
 

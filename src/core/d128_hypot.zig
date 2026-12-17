@@ -25,7 +25,7 @@ const residue = @import("../primitive/residue.zig");
 const Residue = residue.Residue;
 const U128 = @import("../primitive/u128.zig").U128;
 const ft = @import("finalize_tte.zig"); // digitLen_u128, bitLen_u64, pow10_4, p10lo, add64, sub64
-const fx = @import("fixed_point_exp_log.zig"); // FixedThreeWords, fixed*, wordsMultiply, wordsShiftRight
+const fx = @import("fixed_point_exp_log.zig"); // FixedThreeWords, fixed*, wordsMultiply, wordsSquare, wordsShiftRight
 const Flags = @import("flags.zig").Flags;
 const round05Up = @import("round05_up.zig");
 
@@ -127,7 +127,7 @@ fn rootExact(r: *[3]u64, n: *const [6]u64) bool {
     const quarter: FixedThreeWords = .{ 0, 0, @as(u64, 1) << 62 };
     var none: u64 = 0;
     for (0..2) |_| {
-        const u = fx.fixedMultiply(fx.fixedMultiply(q, q), a); // near 1/4
+        const u = fx.fixedMultiply(fx.fixedSquare(q), a); // near 1/4
         const below = u[2] < quarter[2];
         var t = if (below) fx.fixedSubtract(quarter, u) else fx.fixedSubtract(u, quarter);
         t = fx.fixedMultiply(t, q);
@@ -138,7 +138,7 @@ fn rootExact(r: *[3]u64, n: *const [6]u64) bool {
     fx.wordsShiftRight(r, 3, &s, 3, @divTrunc(sh, 2) - 1);
     var p: [6]u64 = undefined;
     while (true) { // r is right, or off by one
-        fx.wordsMultiply(&p, r, 3, r, 3);
+        fx.wordsSquare(&p, r, 3);
         var b: u64 = 0;
         var e: [6]u64 = undefined;
         var any: u64 = 0;
@@ -202,8 +202,8 @@ fn hypotFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     var p: [6]u64 = undefined;
     var s: [6]u64 = undefined;
     var r: [3]u64 = undefined;
-    fx.wordsMultiply(&p, &u, 3, &u, 3);
-    fx.wordsMultiply(&s, &v, 3, &v, 3);
+    fx.wordsSquare(&p, &u, 3);
+    fx.wordsSquare(&s, &v, 3);
     var c: u64 = 0;
     for (0..6) |i| {
         const t = ft.add64(p[i], s[i], c);

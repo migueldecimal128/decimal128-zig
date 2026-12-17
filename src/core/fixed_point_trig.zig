@@ -367,7 +367,7 @@ pub fn fixedPointTrigNearZero(fun: WideTrig, xneg: bool, c: u128, q: i64, roundi
     // can be 130, as for the hyperbolic functions near 0. It must be that wide for a short x,
     // whose first terms can be exact in 34 digits: cos 1E-15 = 1 - 5E-31 + 4.2E-62.
     const x = Wf.pow10(Wf.of128(c), q);
-    const x2 = Wf.mul(x, x);
+    const x2 = Wf.sqr(x);
     const v = switch (fun) {
         .SIN => Wf.mul(x, sinOverT(x2)),
         .COS => cosSeries(x2),
@@ -586,7 +586,7 @@ pub fn fixedPointArcNearZero(asin: bool, neg: bool, yc: u128, xc: u128, q: i64, 
     // leave out below t^28 < 2^-279 of it; each 4-word step is within 2^-252, so R is above 244
     // and the window 130.
     const t = Wf.div(Wf.pow10(Wf.of128(yc), q), Wf.of128(xc));
-    const t2 = Wf.mul(t, t);
+    const t2 = Wf.sqr(t);
     const one = Wf.of(1);
     var s: Wf = undefined;
     if (asin) { // asin t = t (1 + t^2/6 (1 + 9 t^2/20 (1 + ...))), the ratios (2k - 1)^2 / (2k (2k + 1))

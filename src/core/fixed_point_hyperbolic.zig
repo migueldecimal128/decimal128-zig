@@ -138,7 +138,7 @@ fn atanhOverX(x2: Wf) Wf {
 /// that wide for a short x, whose first terms can be exact in 34 digits:
 /// cosh 4E-16 = 1 + 8E-32 + 6.7E-64.
 fn nearZero(fun: WideHyperbolic, neg: bool, x: Wf, rounding: Round, ctxnull: ?*Context) ?D128 {
-    const x2 = Wf.mul(x, x);
+    const x2 = Wf.sqr(x);
     const v = switch (fun) {
         .SINH => Wf.mul(x, sinhOverX(x2)),
         .COSH => coshSeries(x2),
@@ -209,7 +209,7 @@ fn lnBased(fun: WideHyperbolic, neg: bool, c: u128, q: i64, rounding: Round, ctx
     const one = Wf.of(1);
     if ((fun != .ACOSH) and (x.e <= -16)) return nearZero(fun, neg, x, rounding, ctxnull); // below 2^-16
     if (fun == .ASINH) {
-        lnOfValue(Wf.add(x, Wf.sqrt(Wf.add(Wf.mul(x, x), one))), &s); // ln(|x| + sqrt(x^2 + 1))
+        lnOfValue(Wf.add(x, Wf.sqrt(Wf.add(Wf.sqr(x), one))), &s); // ln(|x| + sqrt(x^2 + 1))
         return roundLog(&s, false, neg, rounding, ctxnull);
     }
     // |x - 1|, exactly when q is from -34 to 0

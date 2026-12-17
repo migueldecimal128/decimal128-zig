@@ -11,7 +11,7 @@
 
 const std = @import("std");
 const ft = @import("finalize_tte.zig"); // p10lo, bitLen_u64, add64, sub64
-const fx = @import("fixed_point_exp_log.zig"); // wordsMultiply, wordsShiftRight, wordsNegate, low64, high64
+const fx = @import("fixed_point_exp_log.zig"); // wordsMultiply, wordsSquare, wordsShiftRight, wordsNegate, low64, high64
 
 pub fn WidePrecisionArithmetic(comptime BN: usize) type {
     return struct {
@@ -69,6 +69,13 @@ pub fn WidePrecisionArithmetic(comptime BN: usize) type {
             var p: [2 * BN]u64 = undefined;
             fx.wordsMultiply(&p, &a.w, BN, &b.w, BN);
             return norm(&p, 2 * BN, a.e + b.e, a.neg != b.neg);
+        }
+
+        /// a^2, the same as mul(a, a): the exact square, normalized.
+        pub inline fn sqr(a: Wf) Wf {
+            var p: [2 * BN]u64 = undefined;
+            fx.wordsSquare(&p, &a.w, BN);
+            return norm(&p, 2 * BN, 2 * a.e, false);
         }
 
         pub inline fn mulw(a: Wf, m: u64) Wf {
@@ -186,7 +193,7 @@ pub fn WidePrecisionArithmetic(comptime BN: usize) type {
             var p = of(10);
             while (n > 0) : (n >>= 1) {
                 if ((n & 1) != 0) r = mul(r, p);
-                p = mul(p, p);
+                p = sqr(p);
             }
             return if (j < 0) div(a, r) else mul(a, r);
         }
@@ -200,7 +207,7 @@ pub fn WidePrecisionArithmetic(comptime BN: usize) type {
             var r = ofDouble(1 / @sqrt(toDouble(a)));
             var bits: i64 = 50;
             while (bits < 64 * words) : (bits *= 2) {
-                const t = sub(of(1), mul(a, mul(r, r)));
+                const t = sub(of(1), mul(a, sqr(r)));
                 r = add(r, scale(mul(r, t), -1));
             }
             return scale(mul(a, r), half);

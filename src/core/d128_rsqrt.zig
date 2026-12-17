@@ -21,7 +21,7 @@ const residue = @import("../primitive/residue.zig");
 const Residue = residue.Residue;
 const U256 = @import("../primitive/u256.zig").U256;
 const ft = @import("finalize_tte.zig"); // digitLen_u128, pow10_4, p10lo, sub64
-const fx = @import("fixed_point_exp_log.zig"); // wordsMultiply, wordsToUnsigned128
+const fx = @import("fixed_point_exp_log.zig"); // wordsMultiply, wordsSquare, wordsToUnsigned128
 const mpe = @import("multi_precision_elementary.zig"); // divideWordStrings
 const stripmod = @import("d128_strip_trailing_zeros.zig"); // d128_stripTrailingZeros
 const u256_sqrt = @import("u256_sqrt.zig"); // isqrtFloor
@@ -120,7 +120,7 @@ fn rSqrtFnz(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     var sq: [8]u64 = undefined;
     var rem: [4]u64 = undefined;
     var b: u64 = 0;
-    fx.wordsMultiply(&sq, &s, 4, &s, 4);
+    fx.wordsSquare(&sq, &s, 4);
     for (0..4) |i| {
         const t = ft.sub64(r[i], sq[i], b);
         rem[i] = t.v;
