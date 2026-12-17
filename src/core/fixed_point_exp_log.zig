@@ -92,6 +92,30 @@ pub inline fn fixedMultiply(a: FixedThreeWords, b: FixedThreeWords) FixedThreeWo
     return .{ r3, low64(t), high64(t) };
 }
 
+/// The high 192 bits of a * a (C's f3_sqr).
+pub inline fn fixedSquare(a: FixedThreeWords) FixedThreeWords {
+    // The products of two different words, doubled, and the squares of the words.
+    var t: u128 = product(a[0], a[1]);
+    const c1 = low64(t);
+    t = product(a[0], a[2]) +% high64(t);
+    const c2 = low64(t);
+    t = product(a[1], a[2]) +% high64(t);
+    const c3 = low64(t);
+    const c4 = high64(t);
+    const s0 = product(a[0], a[0]);
+    const s1 = product(a[1], a[1]);
+    const s2 = product(a[2], a[2]);
+    var r: FixedThreeWords = undefined;
+    var s = ft.add64(c1 << 1, high64(s0), 0);
+    s = ft.add64((c2 << 1) | (c1 >> 63), low64(s1), s.c);
+    s = ft.add64((c3 << 1) | (c2 >> 63), high64(s1), s.c);
+    r[0] = s.v;
+    s = ft.add64((c4 << 1) | (c3 >> 63), low64(s2), s.c);
+    r[1] = s.v;
+    r[2] = high64(s2) +% (c4 >> 63) +% s.c;
+    return r;
+}
+
 /// The high 128 bits of a * b (C's mulhi128).
 inline fn multiplyHigh128(a: u128, b: u128) u128 {
     const a0 = low64(a);

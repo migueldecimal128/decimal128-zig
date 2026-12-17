@@ -179,6 +179,9 @@ test {
     _ = @import("core/d128_hypot.zig");
     _ = @import("core/d128_rsqrt.zig");
     _ = @import("core/d128_hyperbolic.zig");
+    _ = @import("core/d128_trig.zig");
+    _ = @import("core/d128_trig_pi.zig");
+    _ = @import("core/d128_inverse_trig.zig");
     _ = @import("core/d128_rootn.zig");
     _ = @import("core/d128_compound.zig");
     _ = @import("core/d128_logp1_expm1.zig");
@@ -187,6 +190,8 @@ test {
     _ = @import("core/fixed_point_elementary.zig");
     _ = @import("core/d128_pow_fixed_point.zig");
     _ = @import("core/fixed_point_hyperbolic.zig");
+    _ = @import("core/fixed_point_trig.zig");
+    _ = @import("core/fixed_point_trig_tables.zig");
     _ = @import("core/wide_precision_arithmetic.zig");
     _ = @import("core/wide_precision_kernel.zig");
     _ = @import("core/wide_precision_tables.zig");

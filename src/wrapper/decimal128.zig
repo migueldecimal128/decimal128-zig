@@ -257,6 +257,76 @@ pub const Rounding = enum(i64) {
     pub fn atanh(self: Rounding, x: Decimal128) Decimal128 {
         return .{ .core = core.d128_atanh_rnd(x.core, self.coreRound()) };
     }
+    /// `sin x`, the sine of x (x in radians) (IEEE 754 `sin`), rounded in this direction. Correctly rounded in
+    /// every rounding direction.
+    pub fn sin(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_sin_rnd(x.core, self.coreRound()) };
+    }
+    /// `cos x`, the cosine of x (x in radians) (IEEE 754 `cos`), rounded in this direction. Correctly rounded in
+    /// every rounding direction.
+    pub fn cos(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_cos_rnd(x.core, self.coreRound()) };
+    }
+    /// `tan x`, the tangent of x (x in radians) (IEEE 754 `tan`), rounded in this direction. Correctly rounded in
+    /// every rounding direction.
+    pub fn tan(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_tan_rnd(x.core, self.coreRound()) };
+    }
+    /// `sinPi(x)` = `sin pi x`, the sine of pi times x (IEEE 754 `sinPi`), rounded in this direction. Correctly rounded in
+    /// every rounding direction.
+    pub fn sinPi(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_sinPi_rnd(x.core, self.coreRound()) };
+    }
+    /// `cosPi(x)` = `cos pi x`, the cosine of pi times x (IEEE 754 `cosPi`), rounded in this direction. Correctly rounded in
+    /// every rounding direction.
+    pub fn cosPi(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_cosPi_rnd(x.core, self.coreRound()) };
+    }
+    /// `tanPi(x)` = `tan pi x`, the tangent of pi times x (IEEE 754 `tanPi`), rounded in this direction. Correctly rounded in
+    /// every rounding direction.
+    pub fn tanPi(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_tanPi_rnd(x.core, self.coreRound()) };
+    }
+    /// `asin x`, the arcsine of x in radians (IEEE 754 `asin`), rounded in this direction. Correctly rounded in
+    /// every rounding direction.
+    pub fn asin(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_asin_rnd(x.core, self.coreRound()) };
+    }
+    /// `acos x`, the arccosine of x in radians (IEEE 754 `acos`), rounded in this direction. Correctly rounded in
+    /// every rounding direction.
+    pub fn acos(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_acos_rnd(x.core, self.coreRound()) };
+    }
+    /// `atan x`, the arctangent of x in radians (IEEE 754 `atan`), rounded in this direction. Correctly rounded in
+    /// every rounding direction.
+    pub fn atan(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_atan_rnd(x.core, self.coreRound()) };
+    }
+    /// `asinPi(x)` = `asin(x) / pi`, the arcsine of x in half-revolutions (IEEE 754 `asinPi`), rounded in this direction. Correctly rounded in
+    /// every rounding direction.
+    pub fn asinPi(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_asinPi_rnd(x.core, self.coreRound()) };
+    }
+    /// `acosPi(x)` = `acos(x) / pi`, the arccosine of x in half-revolutions (IEEE 754 `acosPi`), rounded in this direction. Correctly rounded in
+    /// every rounding direction.
+    pub fn acosPi(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_acosPi_rnd(x.core, self.coreRound()) };
+    }
+    /// `atanPi(x)` = `atan(x) / pi`, the arctangent of x in half-revolutions (IEEE 754 `atanPi`), rounded in this direction. Correctly rounded in
+    /// every rounding direction.
+    pub fn atanPi(self: Rounding, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_atanPi_rnd(x.core, self.coreRound()) };
+    }
+    /// `atan2(y, x)`, the angle of the point (x, y) in radians (IEEE 754 `atan2`), rounded in this
+    /// direction. y comes first. Correctly rounded in every rounding direction.
+    pub fn atan2(self: Rounding, y: Decimal128, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_atan2_rnd(y.core, x.core, self.coreRound()) };
+    }
+    /// `atan2Pi(y, x)`, the angle of the point (x, y) in half-revolutions (IEEE 754 `atan2Pi`), rounded in this
+    /// direction. y comes first. Correctly rounded in every rounding direction.
+    pub fn atan2Pi(self: Rounding, y: Decimal128, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_atan2Pi_rnd(y.core, x.core, self.coreRound()) };
+    }
     /// `x^n` for an integer power `n` (IEEE 754 `pown`), rounded in this direction. Correctly
     /// rounded in every rounding direction.
     pub fn pown(self: Rounding, x: Decimal128, n: i64) Decimal128 {
@@ -540,6 +610,76 @@ pub const Decimal128 = struct {
     /// `atanh`). Correctly rounded in every rounding direction.
     pub fn atanh(self: Decimal128) Decimal128 {
         return .{ .core = core.d128_atanh_tte(self.core) };
+    }
+    /// The sine of this value, in radians (`sin x`), rounded ties-to-even (IEEE 754
+    /// `sin`). Correctly rounded in every rounding direction.
+    pub fn sin(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_sin_tte(self.core) };
+    }
+    /// The cosine of this value, in radians (`cos x`), rounded ties-to-even (IEEE 754
+    /// `cos`). Correctly rounded in every rounding direction.
+    pub fn cos(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_cos_tte(self.core) };
+    }
+    /// The tangent of this value, in radians (`tan x`), rounded ties-to-even (IEEE 754
+    /// `tan`). Correctly rounded in every rounding direction.
+    pub fn tan(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_tan_tte(self.core) };
+    }
+    /// The sine of pi times this value (`sinPi(x)` = `sin pi x`), rounded ties-to-even (IEEE 754
+    /// `sinPi`). Correctly rounded in every rounding direction.
+    pub fn sinPi(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_sinPi_tte(self.core) };
+    }
+    /// The cosine of pi times this value (`cosPi(x)` = `cos pi x`), rounded ties-to-even (IEEE 754
+    /// `cosPi`). Correctly rounded in every rounding direction.
+    pub fn cosPi(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_cosPi_tte(self.core) };
+    }
+    /// The tangent of pi times this value (`tanPi(x)` = `tan pi x`), rounded ties-to-even (IEEE 754
+    /// `tanPi`). Correctly rounded in every rounding direction.
+    pub fn tanPi(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_tanPi_tte(self.core) };
+    }
+    /// The arcsine of this value, in radians (`asin x`), rounded ties-to-even (IEEE 754
+    /// `asin`). Correctly rounded in every rounding direction.
+    pub fn asin(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_asin_tte(self.core) };
+    }
+    /// The arccosine of this value, in radians (`acos x`), rounded ties-to-even (IEEE 754
+    /// `acos`). Correctly rounded in every rounding direction.
+    pub fn acos(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_acos_tte(self.core) };
+    }
+    /// The arctangent of this value, in radians (`atan x`), rounded ties-to-even (IEEE 754
+    /// `atan`). Correctly rounded in every rounding direction.
+    pub fn atan(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_atan_tte(self.core) };
+    }
+    /// The arcsine of this value in half-revolutions (`asinPi(x)` = `asin(x) / pi`), rounded ties-to-even (IEEE 754
+    /// `asinPi`). Correctly rounded in every rounding direction.
+    pub fn asinPi(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_asinPi_tte(self.core) };
+    }
+    /// The arccosine of this value in half-revolutions (`acosPi(x)` = `acos(x) / pi`), rounded ties-to-even (IEEE 754
+    /// `acosPi`). Correctly rounded in every rounding direction.
+    pub fn acosPi(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_acosPi_tte(self.core) };
+    }
+    /// The arctangent of this value in half-revolutions (`atanPi(x)` = `atan(x) / pi`), rounded ties-to-even (IEEE 754
+    /// `atanPi`). Correctly rounded in every rounding direction.
+    pub fn atanPi(self: Decimal128) Decimal128 {
+        return .{ .core = core.d128_atanPi_tte(self.core) };
+    }
+    /// The angle of the point (x, y) in radians, this value being y (`atan2(self, x)`), rounded
+    /// ties-to-even (IEEE 754 `atan2`). Correctly rounded in every rounding direction.
+    pub fn atan2(self: Decimal128, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_atan2_tte(self.core, x.core) };
+    }
+    /// The angle of the point (x, y) in half-revolutions, this value being y (`atan2Pi(self, x)`), rounded
+    /// ties-to-even (IEEE 754 `atan2Pi`). Correctly rounded in every rounding direction.
+    pub fn atan2Pi(self: Decimal128, x: Decimal128) Decimal128 {
+        return .{ .core = core.d128_atan2Pi_tte(self.core, x.core) };
     }
     /// This value raised to the integer power `n` (`self^n`), rounded ties-to-even (IEEE 754
     /// `pown`). Correctly rounded in every rounding direction.
@@ -1059,6 +1199,76 @@ pub const DecimalContext = struct {
     /// rounded in every rounding direction.
     pub fn atanh(self: *DecimalContext, x: Decimal128) Decimal128 {
         return self.run1(core.d128_atanh_ctx, x);
+    }
+    /// `sin x`, the sine of x (x in radians) (IEEE 754 `sin`), flag-tracked through this context. Correctly
+    /// rounded in every rounding direction.
+    pub fn sin(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_sin_ctx, x);
+    }
+    /// `cos x`, the cosine of x (x in radians) (IEEE 754 `cos`), flag-tracked through this context. Correctly
+    /// rounded in every rounding direction.
+    pub fn cos(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_cos_ctx, x);
+    }
+    /// `tan x`, the tangent of x (x in radians) (IEEE 754 `tan`), flag-tracked through this context. Correctly
+    /// rounded in every rounding direction.
+    pub fn tan(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_tan_ctx, x);
+    }
+    /// `sinPi(x)` = `sin pi x`, the sine of pi times x (IEEE 754 `sinPi`), flag-tracked through this context. Correctly
+    /// rounded in every rounding direction.
+    pub fn sinPi(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_sinPi_ctx, x);
+    }
+    /// `cosPi(x)` = `cos pi x`, the cosine of pi times x (IEEE 754 `cosPi`), flag-tracked through this context. Correctly
+    /// rounded in every rounding direction.
+    pub fn cosPi(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_cosPi_ctx, x);
+    }
+    /// `tanPi(x)` = `tan pi x`, the tangent of pi times x (IEEE 754 `tanPi`), flag-tracked through this context. Correctly
+    /// rounded in every rounding direction.
+    pub fn tanPi(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_tanPi_ctx, x);
+    }
+    /// `asin x`, the arcsine of x in radians (IEEE 754 `asin`), flag-tracked through this context. Correctly
+    /// rounded in every rounding direction.
+    pub fn asin(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_asin_ctx, x);
+    }
+    /// `acos x`, the arccosine of x in radians (IEEE 754 `acos`), flag-tracked through this context. Correctly
+    /// rounded in every rounding direction.
+    pub fn acos(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_acos_ctx, x);
+    }
+    /// `atan x`, the arctangent of x in radians (IEEE 754 `atan`), flag-tracked through this context. Correctly
+    /// rounded in every rounding direction.
+    pub fn atan(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_atan_ctx, x);
+    }
+    /// `asinPi(x)` = `asin(x) / pi`, the arcsine of x in half-revolutions (IEEE 754 `asinPi`), flag-tracked through this context. Correctly
+    /// rounded in every rounding direction.
+    pub fn asinPi(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_asinPi_ctx, x);
+    }
+    /// `acosPi(x)` = `acos(x) / pi`, the arccosine of x in half-revolutions (IEEE 754 `acosPi`), flag-tracked through this context. Correctly
+    /// rounded in every rounding direction.
+    pub fn acosPi(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_acosPi_ctx, x);
+    }
+    /// `atanPi(x)` = `atan(x) / pi`, the arctangent of x in half-revolutions (IEEE 754 `atanPi`), flag-tracked through this context. Correctly
+    /// rounded in every rounding direction.
+    pub fn atanPi(self: *DecimalContext, x: Decimal128) Decimal128 {
+        return self.run1(core.d128_atanPi_ctx, x);
+    }
+    /// `atan2(y, x)`, the angle of the point (x, y) in radians (IEEE 754 `atan2`), flag-tracked
+    /// through this context. y comes first. Correctly rounded in every rounding direction.
+    pub fn atan2(self: *DecimalContext, y: Decimal128, x: Decimal128) Decimal128 {
+        return self.run2(core.d128_atan2_ctx, y, x);
+    }
+    /// `atan2Pi(y, x)`, the angle of the point (x, y) in half-revolutions (IEEE 754 `atan2Pi`), flag-tracked
+    /// through this context. y comes first. Correctly rounded in every rounding direction.
+    pub fn atan2Pi(self: *DecimalContext, y: Decimal128, x: Decimal128) Decimal128 {
+        return self.run2(core.d128_atan2Pi_ctx, y, x);
     }
     /// `x^2` (`x * x`), rounded and flag-tracked through this context.
     pub fn square(self: *DecimalContext, x: Decimal128) Decimal128 {
