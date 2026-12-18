@@ -469,7 +469,7 @@ fn nativeOperation(name: []const u8) ?[]const u8 {
         .{ "d128_remainderNear_ctx", "remaindernear" },                         .{ "d128_exp2_ctx", "exp2" },
         .{ "d128_exp2m1_ctx", "exp2m1" },                                       .{ "d128_log2_ctx", "log2" },
         .{ "d128_rSqrt_ctx", "rSqrt" },                                         .{ "d128_hypot_ctx", "hypot" },
-        .{ "d128_powr_ctx", "powr" },
+        .{ "d128_powr_ctx", "powr" },                                           .{ "d128_toIntelLibbidString", "tointellibbid" },
     };
     inline for (map) |pair| {
         if (std.mem.eql(u8, name, pair[0])) return pair[1];

@@ -345,6 +345,7 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
     if (eq(op, "toeng")) return strFmt(printm.FORMAT_ENGINEERING, case, ctx);
     if (eq(op, "toexp")) return strFmt(printm.FORMAT_EXPONENTIAL, case, ctx);
     if (eq(op, "toraw")) return strFmt(printm.FORMAT_COEFFICIENT_QEXP, case, ctx);
+    if (eq(op, "tointellibbid")) return strFmt(printm.FORMAT_INTEL_LIBBID, case, ctx);
 
     // Unary D128 ctx, value-only
     if (eq(op, "logb")) {
@@ -588,6 +589,7 @@ pub fn arity(op: []const u8) ?usize {
         "from_bid64",          "from_dpd64",              "parse",                       "from_int64",
         "from_uint64",         "parse_ctx",               "round_integral_mode",         "to_int64_xmode",
         "exp2",                "exp2m1",                  "log2",                        "rSqrt",
+        "tointellibbid",
     };
     if (std.mem.eql(u8, op, "fma") or std.mem.eql(u8, op, "fms")) return 3;
     for (two) |t| {

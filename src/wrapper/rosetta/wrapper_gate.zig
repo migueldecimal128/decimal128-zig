@@ -412,6 +412,7 @@ fn plan(case: *const Case, ctx: *DecimalContext) Plan {
     if (eq(op, "toeng")) return un1bareStyle(case, pc, .engineering, true);
     if (eq(op, "toexp")) return un1bareStyle(case, pc, .exponential, true);
     if (eq(op, "toraw")) return un1bareStyle(case, pc, .coefficientExponent, true);
+    if (eq(op, "tointellibbid")) return un1bareStyle(case, pc, .intelLibbid, true);
 
     // Intel-only conversions (RosettaCoveragePartitionWorkOrder.md Phase 1).
     if (eq(op, "from_int64")) {
@@ -548,7 +549,7 @@ fn isSignalingPredicate(op: []const u8) bool {
 }
 
 fn isFormatOp(op: []const u8) bool {
-    return eq(op, "tosci") or eq(op, "toeng") or eq(op, "toexp") or eq(op, "toraw");
+    return eq(op, "tosci") or eq(op, "toeng") or eq(op, "toexp") or eq(op, "toraw") or eq(op, "tointellibbid");
 }
 // MARK: - Comparison
 

@@ -111,6 +111,11 @@ test "formatStyles" {
     try t.expectEqualStrings("1500", v.string(.automatic, &buf));
     try t.expectEqualStrings("1.500E+3", v.string(.exponential, &buf));
     try t.expectEqualStrings("1500E+0", v.string(.coefficientExponent, &buf));
+    try t.expectEqualStrings("+1500E+0", v.string(.intelLibbid, &buf));
+    try t.expectEqualStrings("-50E-3", p("-0.050").string(.intelLibbid, &buf));
+    try t.expectEqualStrings("-Inf", p("-Infinity").string(.intelLibbid, &buf));
+    try t.expectEqualStrings("+NaN", p("NaN12").string(.intelLibbid, &buf));
+    try t.expectEqualStrings("-SNaN", p("-sNaN").string(.intelLibbid, &buf));
     // Engineering keeps a value within plain range as-is (it only forces an
     // exponent — a multiple of 3 — once out of plain range).
     try t.expectEqualStrings("1500", v.string(.engineering, &buf));
