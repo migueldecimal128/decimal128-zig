@@ -10,6 +10,7 @@
 //! In Zig: n is i64 and every value of it is valid: |n| is taken as u64 (@abs), so n =
 //! minInt(i64) needs no special case.
 
+const dpw = @import("../primitive/div_pow10_word_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
 const d = @import("d128.zig");
 const D128 = d.D128;
 const ctx_mod = @import("context.zig");
@@ -142,13 +143,12 @@ fn pownByExactPower(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) ?D128 
     // Without trailing zeros, the power has none either, so a power longer than the kept
     // digits is never exact.
     while (true) {
-        const high = coefficient[1] / 10;
-        const low: u64 = @intCast(((@as(u128, coefficient[1] % 10) << 64) | coefficient[0]) / 10);
-        if (coefficient[0] -% (low *% 10) != 0) {
+        const qr = dpw.udiv128by64_pow10(coefficient[1], coefficient[0], 1);
+        if (qr.r != 0) {
             break;
         }
-        coefficient[0] = low;
-        coefficient[1] = high;
+        coefficient[0] = qr.lo;
+        coefficient[1] = qr.hi;
         exponent += 1;
     }
     const coefficientWords: usize = if (coefficient[1] != 0) 2 else 1;

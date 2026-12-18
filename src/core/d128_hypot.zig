@@ -14,6 +14,7 @@
 //! arithmetic expressions are parenthesized as C groups them, and rootExact starts from the
 //! same double expressions as C.
 
+const dpw = @import("../primitive/div_pow10_word_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
 const std = @import("std");
 const d = @import("d128.zig");
 const D128 = d.D128;
@@ -216,9 +217,9 @@ fn hypotFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
         // Back to the exponent 10^low, or as near as 34 digits allow
         var z = fx.wordsToUnsigned128(r[1], r[0]);
         while (e < low) {
-            const q10 = fx.divideUnsigned128By64(z, 10);
-            if ((z -% ((q10 << 3) +% (q10 << 1))) != 0) break;
-            z = q10;
+            const q10 = fx.divideUnsigned128ByPow10(z, 1);
+            if (q10.r != 0) break;
+            z = q10.q;
             e += 1;
         }
         return hypotResult(z, e, residue.RESIDUE_EXACT, rounding, ctxnull);
@@ -226,12 +227,11 @@ fn hypotFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     var sticky: u64 = @intFromBool(!exact);
     while (drop > 0) : (drop -= 18) {
         const step = @min(drop, 18);
-        const t = ft.p10lo(step);
         var rem: u64 = 0;
         var i: usize = 3;
         while (i > 0) {
             i -= 1;
-            const qr = divide128By64(rem, r[i], t);
+            const qr = dpw.udiv128_pow10(rem, r[i], step);
             r[i] = qr.q;
             rem = qr.r;
         }

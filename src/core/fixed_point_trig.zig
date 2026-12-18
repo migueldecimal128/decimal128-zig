@@ -18,6 +18,7 @@
 //! fixedMultiply and fixedSquare, and the double-precision seeds and estimates (floor, sqrt) are
 //! C's.
 
+const dpw = @import("../primitive/div_pow10_word_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
 const d = @import("d128.zig");
 const D128 = d.D128;
 const Context = @import("context.zig").Context;
@@ -162,7 +163,7 @@ pub fn fixedPointTrigPi(fun: WideTrigPi, neg: bool, n: u128, k: i64, a: i64, rou
         if ((fun != .SIN_PI) and (fun != .TAN_PI)) return null; // not taken: see the caller
         // pi n / 2^a / 100, times 10^(2 - k), below 10^33 for fixedDecimal: sin a little below,
         // tan a little above
-        const v = Wf.divw(Wf.scale(Wf.mul(Wf.load(&WIDE_PI, 2), Wf.of128(n)), -a), 100);
+        const v = Wf.divPow10w(Wf.scale(Wf.mul(Wf.load(&WIDE_PI, 2), Wf.of128(n)), -a), 2);
         return roundValue(v, 2 - k, 130, neg, rounding, ctxnull);
     }
     var o: [7]u64 = undefined;
@@ -241,16 +242,16 @@ fn trigPiOfWords(fun: WideTrigPi, neg: bool, o: [*]const u64, no: usize, sh: i64
 /// c mod 10^k, and whether c / 10^k, rounded down, is odd: k from 1 to 34, c below 10^34.
 pub fn fixedFractionOfTen(c: u128, k: i64, odd: *bool) u128 {
     const t = ft.p10lo(if (k < 19) k else 19);
-    const q = fx.divideUnsigned128By64(c, t);
-    const r = low64(c) -% low64(q) *% t; // below t, so its low word is all of it
+    const qr = fx.divideUnsigned128ByPow10(c, if (k < 19) k else 19);
+    const q = qr.q;
+    const r = qr.r;
     if (k <= 19) {
         odd.* = (low64(q) & 1) != 0;
         return r;
     }
-    const u = ft.p10lo(k - 19);
-    const q2 = low64(q) / u; // q is below 10^15
-    odd.* = (q2 & 1) != 0;
-    return fx.product(low64(q) -% q2 *% u, t) +% r;
+    const qr2 = dpw.udiv128_pow10(0, low64(q), k - 19); // q is below 10^15
+    odd.* = (qr2.q & 1) != 0;
+    return fx.product(qr2.r, t) +% r;
 }
 
 // Ten-word numbers, least significant word first.

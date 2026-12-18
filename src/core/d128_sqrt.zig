@@ -4,6 +4,7 @@
 //! result for every input. An exact (perfect-square) result is then reduced toward the
 //! GDAS ideal exponent floor(Q/2).
 
+const dpw = @import("../primitive/div_pow10_word_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
 const std = @import("std");
 const d = @import("d128.zig");
 const D128 = d.D128;
@@ -86,6 +87,12 @@ fn sqrtMagnitudeFnz_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
 // True iff `s` is divisible by 10^4. Since `s` is always exactly 38 digits,
 // this holds exactly when its root reduces to <=34 significant digits.
 fn isMultipleOfPow10_4(s: U256) bool {
-    const qr = u256DivRem128(s, U128{ .v = 10000 });
-    return arith.isZero_bool_128(qr.remDw0, qr.remDw1);
+    const w = [4]u64{ @bitCast(s.dw0()), @bitCast(s.dw1()), @bitCast(s.dw2()), @bitCast(s.dw3()) };
+    var rem: u64 = 0;
+    var i: usize = 4;
+    while (i > 0) {
+        i -= 1;
+        rem = dpw.udiv128_pow10(rem, w[i], 4).r;
+    }
+    return rem == 0;
 }

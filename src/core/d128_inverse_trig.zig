@@ -27,7 +27,7 @@ const finalize = @import("finalize.zig"); // finalize_128_ctxnull
 const residue = @import("../primitive/residue.zig");
 const U128 = @import("../primitive/u128.zig").U128;
 const ft = @import("finalize_tte.zig"); // digitLen_u128, p10lo
-const fx = @import("fixed_point_exp_log.zig"); // fixedTen, low64, high64, product, divideUnsigned128By64
+const fx = @import("fixed_point_exp_log.zig"); // fixedTen, low64, high64, product, divideUnsigned128ByPow10
 const fpe = @import("fixed_point_elementary.zig"); // fixedNudge
 const fpt = @import("fixed_point_trig.zig"); // fixedPointAngle, fixedPointArcSinCos, fixedPointArcNearZero
 const tt = @import("fixed_point_trig_tables.zig"); // TRIG_DEC_*
@@ -65,9 +65,9 @@ fn quotient(yc: u128, yq: i64, xc: u128, xq: i64) Quotient {
     var ny: usize = 0;
     var t = yc;
     while (t != 0) : (ny += 1) {
-        const qq = fx.divideUnsigned128By64(t, 10);
-        digits[ny] = @intCast(fx.low64(t) -% fx.low64(qq) *% 10);
-        t = qq;
+        const qq = fx.divideUnsigned128ByPow10(t, 1);
+        digits[ny] = @intCast(qq.r);
+        t = qq.q;
     }
     var z: u128 = 0;
     var r: u128 = 0;

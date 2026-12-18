@@ -20,6 +20,8 @@
 //! evaluation come from a store as in C, but the store starts small, on the stack
 //! (SMALL_STORE_WORDS), and moves to the heap when a pass needs more (see WordArena).
 
+const dpw = @import("../primitive/div_pow10_word_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
+const mgr = @import("../primitive/reciprocal_div_mg.zig"); // vReciprocal_64_64_mgNewton
 const std = @import("std");
 const ft = @import("finalize_tte.zig"); // mul64, add64, sub64, p10lo, p10hi, pow10_64
 const tables = @import("../primitive/elementary_tables.zig");
@@ -538,6 +540,33 @@ inline fn divideBySmallWord(hi: u64, lo: u64, dv: u64, rem: *u64) u64 {
 }
 
 /// divideFloatByWord is Go's mpDivWord.
+fn divideFloatByPowerOfTen(a: *WordArena, n: i64, x: MultiWordFloat, k: i64) MultiWordFloat {
+    if (x.wordCount == 0) {
+        return ZERO_FLOAT;
+    }
+    const r = arenaTakeWords(a, n);
+    const m = arenaCurrentMark(a);
+    const kw = @max(n - x.wordCount, 0) + 1;
+    const lq = x.wordCount + kw;
+    const q = arenaTakeWords(a, lq);
+    var rem: u64 = 0;
+    var i = x.wordCount - 1;
+    while (i >= 0) : (i -= 1) {
+        const qr = dpw.udiv128_pow10(rem, x.words[idx(i)], k);
+        q[idx(i + kw)] = qr.q;
+        rem = qr.r;
+    }
+    i = kw - 1;
+    while (i >= 0) : (i -= 1) {
+        const qr = dpw.udiv128_pow10(rem, 0, k);
+        q[idx(i)] = qr.q;
+        rem = qr.r;
+    }
+    const z = normalizeIntoWords(r, n, q, lq, x.binaryExponent - 64 * kw, x.negative);
+    arenaReleaseToMark(a, m);
+    return z;
+}
+
 fn divideFloatByWord(a: *WordArena, n: i64, x: MultiWordFloat, w: u64) MultiWordFloat {
     if (x.wordCount == 0) {
         return ZERO_FLOAT;
@@ -705,7 +734,8 @@ inline fn subtractFloats(a: *WordArena, n: i64, x: MultiWordFloat, y: MultiWordF
 /// wordReciprocal (Go's reciprocal) returns floor((2^128-1)/dv) - 2^64 for dv with its top
 /// bit set.
 inline fn wordReciprocal(dv: u64) u64 {
-    return divide128By64(~dv, ~@as(u64, 0), dv).q;
+    // As C: without the 128/64 divide, by Moller and Granlund's table seed and Newton steps.
+    return mgr.vReciprocal_64_64_mgNewton(dv);
 }
 
 /// divideByReciprocal (Go's divRecip) returns the quotient and remainder of hi*2^64 + lo
@@ -1143,7 +1173,7 @@ fn powerOfTenFloat(a: *WordArena, n: i64, e: i64) MultiWordFloat {
     const m0 = arenaCurrentMark(a);
     if (u < 20) {
         if (e < 0) {
-            return arenaReleaseKeeping(a, m0, divideFloatByWord(a, n, floatFromWord(a, n, 1), pow10_64(@intCast(u))));
+            return arenaReleaseKeeping(a, m0, divideFloatByPowerOfTen(a, n, floatFromWord(a, n, 1), @intCast(u)));
         }
         return floatFromWord(a, n, pow10_64(@intCast(u)));
     }
@@ -1219,7 +1249,7 @@ fn floatFromDecimal(a: *WordArena, n: i64, neg: bool, c: u128, e: i64) MultiWord
     if (e > 0 and e < 20) {
         v = multiplyFloatByWord(a, n, v, pow10_64(e));
     } else if (e < 0 and -e < 20) {
-        v = divideFloatByWord(a, n, v, pow10_64(-e));
+        v = divideFloatByPowerOfTen(a, n, v, -e);
     } else if (e > 0 and e <= MAX_EXACT_POWER_OF_TEN) {
         v = multiplyFloats(a, n, v, exactPowerOfTenFloat(a, e));
     } else if (e < 0 and -e <= MAX_EXACT_POWER_OF_TEN) {
@@ -1972,8 +2002,8 @@ fn divideUnsigned128ByPowerOfTen(aIn: u128, kIn: i64) struct { v: u128, exact: b
     var exact = true;
     while (k > 0) {
         const j = @min(k, 19);
-        const qr = divideUnsigned128ByWord(a, pow10_64(j));
-        a = qr.q;
+        const qr = dpw.udiv128by64_pow10(highWord(a), lowWord(a), j);
+        a = (@as(u128, qr.hi) << 64) | qr.lo;
         exact = exact and qr.r == 0;
         k -= j;
     }

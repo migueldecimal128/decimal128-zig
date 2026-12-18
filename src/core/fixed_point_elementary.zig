@@ -160,12 +160,9 @@ inline fn wholeNumber(c_in: u128, q: i64) ?u64 {
     var k = -q;
     while (k > 0) { // c / 10^-q, 19 digits at a time, while nothing is left over
         const step = if (k < 19) k else 19;
-        const dv = ft.p10lo(step);
-        const hi = high64(c) / dv;
-        const rest = (@as(u128, high64(c) % dv) << 64) | low64(c);
-        const lo: u64 = @intCast(rest / dv);
-        if (rest % dv != 0) return null;
-        c = wordsToUnsigned128(hi, lo);
+        const qr = fx.divideUnsigned128ByPow10(c, step);
+        if (qr.r != 0) return null;
+        c = qr.q;
         k -= step;
     }
     return low64(c);

@@ -5,6 +5,7 @@
 //!
 //! In Zig: left-shift packing goes through the u64 bit pattern.
 
+const dpw = @import("../primitive/div_pow10_word_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
 const std = @import("std");
 const d = @import("d128.zig");
 const D128 = d.D128;
@@ -131,10 +132,11 @@ pub fn dpd128Encode(dd: D128) U128 {
     var binLo: i64 = undefined;
 
     if (dlen > 18) {
-        const qr = divRem_q128r64_128x64(coeff.dw0(), coeff.dw1(), TEN_POW_18_U64);
-        binLo = qr.remDw0;
-        verify(qr.quotDw1 == 0, "");
-        var binHi = qr.quotDw0;
+        // The coefficient is below 10^34, so its high word is below 10^18 and the quotient
+        // fits one word.
+        const qr = dpw.udiv128_pow10(@bitCast(coeff.dw1()), @bitCast(coeff.dw0()), 18);
+        binLo = @bitCast(qr.r);
+        var binHi: i64 = @bitCast(qr.q);
         if (tier0.ucmp_int_64x64(binHi, TEN_POW_15_U64) >= 0) {
             const tq = tier0.udiv_64_64x64(binHi, TEN_POW_15_U64);
             binHi = binHi - (tq * TEN_POW_15_U64);

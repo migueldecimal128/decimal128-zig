@@ -11,6 +11,7 @@
 //! -floor(Q(x)/2) (IEEE 754-2019 9.2.2), or as near to it as 34 digits allow. 1/sqrt(x) is
 //! between 10^-3073 and 10^3089, so it neither overflows nor underflows.
 
+const dpw = @import("../primitive/div_pow10_word_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
 const d = @import("d128.zig");
 const D128 = d.D128;
 const ctx_mod = @import("context.zig");
@@ -76,13 +77,11 @@ inline fn wordCount(w: [*]const u64, nIn: usize) usize {
 
 /// Whether w (n words) is a multiple of 10^k, k at most 19.
 inline fn multipleOfPow10(w: [*]const u64, n: usize, k: i64) bool {
-    const dv = ft.p10lo(k);
     var rem: u64 = 0;
     var i: usize = n;
     while (i > 0) {
         i -= 1;
-        const q: u64 = @intCast(((@as(u128, rem) << 64) | w[i]) / dv);
-        rem = w[i] -% (q *% dv);
+        rem = dpw.udiv128_pow10(rem, w[i], k).r;
     }
     return rem == 0;
 }

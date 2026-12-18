@@ -12,6 +12,7 @@
 //! In Zig: C's unsigned arithmetic wraps (+%, -%) wherever C's does, and the double-precision
 //! seeds and estimates (floor, log, atan) are C's.
 
+const dpw = @import("../primitive/div_pow10_word_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
 const std = @import("std");
 const d = @import("d128.zig");
 const D128 = d.D128;
@@ -200,14 +201,14 @@ fn WideKernel(comptime BN: usize) type {
             const n: usize = @intCast(Wf.words + 7 + (if (q > 0) @divTrunc(q * 10, 192) + 1 else 0)); // log2(10) / 64 is below 10 / 192
             fx.wordsMultiply(&w, @as([*]const u64, &WIDE_INV_PI) + (WIDE_INV_PI_WORDS - n), n, &cw, 2);
             while (q < 0) : (q += 19) {
-                const t = ft.p10lo(if (q > -19) -q else 19);
+                const t = if (q > -19) -q else 19;
                 var r: u64 = 0;
                 var i: usize = n + 2;
                 while (i > 0) {
                     i -= 1;
-                    const num = (@as(u128, r) << 64) | w[i];
-                    w[i] = @intCast(num / t);
-                    r = @intCast(num % t);
+                    const qr = dpw.udiv128_pow10(r, w[i], t);
+                    w[i] = qr.q;
+                    r = qr.r;
                 }
                 if (q > -19) break;
             }

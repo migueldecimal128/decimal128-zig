@@ -9,6 +9,7 @@
 //! In Zig: C's unsigned arithmetic wraps (+%, -%) wherever C's does, and the double-precision
 //! seeds (toDouble, ofDouble, inv and sqrt's) are C's frexp, ldexp, division and sqrt.
 
+const dpw = @import("../primitive/div_pow10_word_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
 const std = @import("std");
 const ft = @import("finalize_tte.zig"); // p10lo, bitLen_u64, add64, sub64
 const fx = @import("fixed_point_exp_log.zig"); // wordsMultiply, wordsSquare, wordsShiftRight, wordsNegate, low64, high64
@@ -179,13 +180,27 @@ pub fn WidePrecisionArithmetic(comptime BN: usize) type {
         }
 
         /// a * 10^j
+        /// a / 10^k, k from 0 to 19: divw by 10^k with reciprocal multiplies, no divide
+        pub inline fn divPow10w(a: Wf, k: i64) Wf {
+            var q: [BN + 2]u64 = undefined;
+            var r: u64 = 0;
+            var i: usize = BN + 2;
+            while (i > 0) {
+                i -= 1;
+                const qr = dpw.udiv128_pow10(r, if (i >= 2) a.w[i - 2] else 0, k);
+                q[i] = qr.q;
+                r = qr.r;
+            }
+            return norm(&q, BN + 2, a.e, a.neg);
+        }
+
         pub fn pow10(a_in: Wf, j: i64) Wf {
             var a = a_in;
             var n: i64 = if (j < 0) -j else j;
             if (n <= 76) {
                 while (n > 0) : (n -= 19) {
-                    const t = ft.p10lo(if (n < 19) n else 19);
-                    a = if (j < 0) divw(a, t) else mulw(a, t);
+                    const t = if (n < 19) n else 19;
+                    a = if (j < 0) divPow10w(a, t) else mulw(a, ft.p10lo(t));
                 }
                 return a;
             }

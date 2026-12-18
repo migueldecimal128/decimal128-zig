@@ -13,6 +13,7 @@
 //! wherever C's does. Mixed shift, bitwise and arithmetic expressions are parenthesized as
 //! C groups them (Zig puts &, ^ and | at one level, above the comparisons).
 
+const dpw = @import("../primitive/div_pow10_word_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
 const ft = @import("finalize_tte.zig"); // p10lo, p10hi, bitLen_u64, add64, sub64
 const tables = @import("../primitive/elementary_tables.zig");
 
@@ -225,12 +226,13 @@ pub inline fn toFixed(o: *[5]u64, c: u128, q: i64) void {
     }
 }
 
-/// floor(a / dv), dv nonzero (C's u128_div64): the high word, then the remainder and the
-/// low word, as two divisions of 128 by 64 bits whose quotients fit a word.
-pub inline fn divideUnsigned128By64(a: u128, dv: u64) u128 {
-    const hi = high64(a) / dv;
-    const lo: u64 = @intCast(((@as(u128, high64(a) % dv) << 64) | low64(a)) / dv);
-    return wordsToUnsigned128(hi, lo);
+pub const Unsigned128QuotRem = struct { q: u128, r: u64 };
+
+/// floor(a / 10^k) and a mod 10^k, k from 0 to 19 (C's u128_divPow10): reciprocal
+/// multiplies, no divide.
+pub inline fn divideUnsigned128ByPow10(a: u128, k: i64) Unsigned128QuotRem {
+    const qr = dpw.udiv128by64_pow10(high64(a), low64(a), k);
+    return .{ .q = wordsToUnsigned128(qr.hi, qr.lo), .r = qr.r };
 }
 
 /// floor((2^128 - 1) / 10^m), m from 1 to 38: 10^-m in 128 fraction bits, low by less
@@ -239,10 +241,10 @@ pub inline fn fixedUnitOverTen(m_in: i64) u128 {
     var m = m_in;
     var a: u128 = ~@as(u128, 0);
     if (m > 19) {
-        a = divideUnsigned128By64(a, ft.p10lo(19));
+        a = divideUnsigned128ByPow10(a, 19).q;
         m -= 19;
     }
-    return divideUnsigned128By64(a, ft.p10lo(m));
+    return divideUnsigned128ByPow10(a, m).q;
 }
 
 pub const ExpCoreResult = struct { y: FixedThreeWords, k: i64 };
