@@ -109,44 +109,15 @@ inline fn sameHighWordOneWord(x: D128, y: D128) bool {
     return ((xh ^ @as(u64, @bitCast(y.ubdHi64))) | (xh << 15)) == 0;
 }
 
-/// For one-word x and y, the order when a zero or the signs decide it: a zero against
-/// a zero is equal, a zero against a nonzero or a negative against a positive goes by
-/// the signs. Null when both are nonzero with one sign.
-inline fn compareOneWordBySign(x: D128, y: D128) ?i64 {
-    const xCoefficient = x.ubdLo64;
-    const yCoefficient = y.ubdLo64;
-    const xNegative = (x.ubdHi64 >> 49) & 1;
-    const yNegative = (y.ubdHi64 >> 49) & 1;
-    if (xCoefficient != 0 and yCoefficient != 0 and xNegative == yNegative) {
-        return null;
-    }
-    // x's signed sense: -1, 0 or 1; the same for y; their difference's sign orders them.
-    const xSense: i64 = if (xCoefficient == 0) 0 else 1 - 2 * xNegative;
-    const ySense: i64 = if (yCoefficient == 0) 0 else 1 - 2 * yNegative;
-    return @as(i64, @intFromBool(xSense > ySense)) - @as(i64, @intFromBool(xSense < ySense));
-}
-
-/// The quiet compare past the inline test: one-word operands by the branch-free path,
-/// everything else by the general core. Out of line, like d128_add_slow_tte.
+/// The quiet compare past the inline tests: the pairs that are not both one-word, by
+/// the general core. Out of line, like d128_add_slow_tte.
 noinline fn comparePartialQuiet754Slow(x: D128, y: D128) Comparison754 {
-    if (bothOneWord(x, y)) {
-        if (compareOneWordBySign(x, y)) |order| {
-            return order + 1; // LT, EQ or GT
-        }
-        return compareOneWord(x, y) + 1;
-    }
     return comparePartialQuiet754(x, y);
 }
 
-/// The signaling compare past the inline test (a finite one-word pair signals
-/// nothing).
+/// The signaling compare past the inline tests: the pairs that are not both one-word,
+/// by the general core.
 noinline fn comparePartialSignaling754Slow(x: D128, y: D128) Comparison754 {
-    if (bothOneWord(x, y)) {
-        if (compareOneWordBySign(x, y)) |order| {
-            return order + 1; // LT, EQ or GT
-        }
-        return compareOneWord(x, y) + 1;
-    }
     return comparePartialSignaling754(x, y);
 }
 
