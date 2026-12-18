@@ -150,11 +150,17 @@ noinline fn comparePartialSignaling754Slow(x: D128, y: D128) Comparison754 {
     return comparePartialSignaling754(x, y);
 }
 
-/// The quiet core for the entries without a context: inline, only the same sign and
-/// exponent with one-word coefficients; the rest out of line.
+/// The quiet core for the entries without a context: inline, the same sign and exponent
+/// with one-word coefficients, then any other pair of one-word coefficients
+/// (compareOneWord); every other pair goes to comparePartialQuiet754Slow. Taking the
+/// second one-word case inline keeps a call off it (in decimal128-c it cost POWER9
+/// taxi_trips and tax_preparation time).
 inline fn comparePartialQuiet754WithWordPath(x: D128, y: D128) Comparison754 {
     if (sameHighWordOneWord(x, y)) {
         return compareSameHighWord(x, y) + 1; // LT, EQ or GT
+    }
+    if (bothOneWord(x, y)) {
+        return compareOneWord(x, y) + 1; // LT, EQ or GT
     }
     return comparePartialQuiet754Slow(x, y);
 }
@@ -163,6 +169,9 @@ inline fn comparePartialQuiet754WithWordPath(x: D128, y: D128) Comparison754 {
 inline fn comparePartialSignaling754WithWordPath(x: D128, y: D128) Comparison754 {
     if (sameHighWordOneWord(x, y)) {
         return compareSameHighWord(x, y) + 1; // LT, EQ or GT
+    }
+    if (bothOneWord(x, y)) {
+        return compareOneWord(x, y) + 1; // LT, EQ or GT
     }
     return comparePartialSignaling754Slow(x, y);
 }
