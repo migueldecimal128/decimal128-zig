@@ -67,18 +67,19 @@ pub const Rounding = enum(i64) {
     // Arithmetic on the rounding direction (modifier-as-receiver): the direction
     // is the receiver, the operands are parameters. Each rounds in `self`'s
     // direction and raises no flags — the no-flag counterpart of the
-    // `DecimalContext` arithmetic. WrapperLayer.md §11.
+    // `DecimalContext` arithmetic. WrapperLayer.md §11. add, subtract, multiply and
+    // quantized are inline, so the core's one-word entry lands in the caller, as C's does.
 
     /// `a + b`, rounded in this direction.
-    pub fn add(self: Rounding, a: Decimal128, b: Decimal128) Decimal128 {
+    pub inline fn add(self: Rounding, a: Decimal128, b: Decimal128) Decimal128 {
         return .{ .core = core.d128_add_rnd(a.core, b.core, self.coreRound()) };
     }
     /// `a - b`, rounded in this direction.
-    pub fn subtract(self: Rounding, a: Decimal128, b: Decimal128) Decimal128 {
+    pub inline fn subtract(self: Rounding, a: Decimal128, b: Decimal128) Decimal128 {
         return .{ .core = core.d128_subtract_rnd(a.core, b.core, self.coreRound()) };
     }
     /// `a * b`, rounded in this direction.
-    pub fn multiply(self: Rounding, a: Decimal128, b: Decimal128) Decimal128 {
+    pub inline fn multiply(self: Rounding, a: Decimal128, b: Decimal128) Decimal128 {
         return .{ .core = core.d128_multiply_rnd(a.core, b.core, self.coreRound()) };
     }
     /// `a / b`, rounded in this direction.
@@ -94,7 +95,7 @@ pub const Rounding = enum(i64) {
 
     /// `x` re-expressed to share `other`'s quantum (IEEE `quantize`), rounding the coefficient in
     /// this direction. Quiet -- raises no flags.
-    pub fn quantized(self: Rounding, x: Decimal128, other: Decimal128) Decimal128 {
+    pub inline fn quantized(self: Rounding, x: Decimal128, other: Decimal128) Decimal128 {
         return .{ .core = core.d128_quantize_rnd(x.core, other.core, self.coreRound()) };
     }
 
@@ -468,17 +469,19 @@ pub const Decimal128 = struct {
     }
 
     // MARK: - Bare arithmetic (ties-to-even, quiet — no flags)
+    // add, subtract, multiply and quantized are inline, so the core's one-word entry lands
+    // in the caller, as C's does.
 
     /// The sum of the operands, rounded ties-to-even, with no flag tracking.
-    pub fn add(self: Decimal128, other: Decimal128) Decimal128 {
+    pub inline fn add(self: Decimal128, other: Decimal128) Decimal128 {
         return .{ .core = core.d128_add_tte(self.core, other.core) };
     }
     /// The difference of the operands, rounded ties-to-even, with no flag tracking.
-    pub fn subtract(self: Decimal128, other: Decimal128) Decimal128 {
+    pub inline fn subtract(self: Decimal128, other: Decimal128) Decimal128 {
         return .{ .core = core.d128_subtract_tte(self.core, other.core) };
     }
     /// The product of the operands, rounded ties-to-even, with no flag tracking.
-    pub fn multiply(self: Decimal128, other: Decimal128) Decimal128 {
+    pub inline fn multiply(self: Decimal128, other: Decimal128) Decimal128 {
         return .{ .core = core.d128_multiply_tte(self.core, other.core) };
     }
     /// The quotient of the operands, rounded ties-to-even, with no flag tracking.
@@ -755,7 +758,7 @@ pub const Decimal128 = struct {
     }
     /// This value re-expressed to have the same quantum (exponent) as `other`, rounding the
     /// coefficient as needed (IEEE `quantize`).
-    pub fn quantized(self: Decimal128, other: Decimal128) Decimal128 {
+    pub inline fn quantized(self: Decimal128, other: Decimal128) Decimal128 {
         return .{ .core = core.d128_quantize_tte(self.core, other.core) };
     }
     /// `true` if this value and `other` already share the same quantum (exponent).
