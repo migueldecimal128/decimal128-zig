@@ -58,7 +58,7 @@ inline fn imin(a: i64, b: i64) i64 {
 ///     below 2^32, and otherwise by the Moller-Granlund reciprocal
 ///     (vReciprocal_64_64_mgNewton, no divide): a 128/64 divide is a software routine
 ///     on arm64.
-pub fn d128_divide_tte(x: D128, y: D128) D128 {
+pub noinline fn d128_divide_tte(x: D128, y: D128) callconv(.c) D128 {
     const a: u64 = @bitCast(x.ubdLo64);
     const xhi: u64 = @bitCast(d.d128_hi49(x));
     const b: u64 = @bitCast(y.ubdLo64);
@@ -232,7 +232,7 @@ pub fn d128_divide_tte(x: D128, y: D128) D128 {
 /// d128_divide_rnd_ctxnull. It is a function of its own, reached from the one-word
 /// path's fallback, as in every port (in Go the other placements slowed the one-word
 /// bands).
-noinline fn divideSlow_tte(x: D128, y: D128) D128 {
+noinline fn divideSlow_tte(x: D128, y: D128) callconv(.c) D128 {
     const a: u64 = @bitCast(x.ubdLo64);
     const xhi: u64 = @bitCast(d.d128_hi49(x));
     const b: u64 = @bitCast(y.ubdLo64);
@@ -412,10 +412,13 @@ inline fn divExactPow10_128(lo_in: u64, hi_in: u64, s: i64) LoHi {
 /// A caller whose rounding direction is a variable: ties to even takes
 /// d128_divide_tte's word paths, every other direction the general body.
 pub inline fn d128_divide_rnd(x: D128, y: D128, rnd: Round) D128 {
+    var z: D128 = undefined; // one result variable, one return (see D128)
     if (rnd.code == Round.ROUND_TIES_TO_EVEN.code) {
-        return d128_divide_tte(x, y);
+        z = d128_divide_tte(x, y);
+    } else {
+        z = d128_divide_rnd_ctxnull(x, y, rnd, null);
     }
-    return d128_divide_rnd_ctxnull(x, y, rnd, null);
+    return z;
 }
 pub fn d128_divide_ctx(x: D128, y: D128, ctx: *Context) D128 {
     return d128_divide_rnd_ctxnull(x, y, ctx.round, ctx);
@@ -433,7 +436,7 @@ pub fn d128_divideInteger_ctx(x: D128, y: D128, ctx: *Context) D128 {
     return d128_divideInteger_ctxnull(x, y, ctx);
 }
 
-pub fn d128_divide_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+pub fn d128_divide_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) callconv(.c) D128 {
     if (rounding.code == Round.ROUND_05_UP.code) {
         // Cold route: toward zero, then fix the last digit (round05_up.zig).
         var local = Flags.new();

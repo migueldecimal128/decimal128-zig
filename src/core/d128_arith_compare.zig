@@ -111,13 +111,13 @@ inline fn sameHighWordOneWord(x: D128, y: D128) bool {
 
 /// The quiet compare past the inline tests: the pairs that are not both one-word, by
 /// the general core. Out of line, like d128_add_slow_tte.
-noinline fn comparePartialQuiet754Slow(x: D128, y: D128) Comparison754 {
+noinline fn comparePartialQuiet754Slow(x: D128, y: D128) callconv(.c) Comparison754 {
     return comparePartialQuiet754(x, y);
 }
 
 /// The signaling compare past the inline tests: the pairs that are not both one-word,
 /// by the general core.
-noinline fn comparePartialSignaling754Slow(x: D128, y: D128) Comparison754 {
+noinline fn comparePartialSignaling754Slow(x: D128, y: D128) callconv(.c) Comparison754 {
     return comparePartialSignaling754(x, y);
 }
 

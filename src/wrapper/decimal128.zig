@@ -83,7 +83,7 @@ pub const Rounding = enum(i64) {
         return .{ .core = core.d128_multiply_rnd(a.core, b.core, self.coreRound()) };
     }
     /// `a / b`, rounded in this direction.
-    pub fn divide(self: Rounding, a: Decimal128, b: Decimal128) Decimal128 {
+    pub inline fn divide(self: Rounding, a: Decimal128, b: Decimal128) Decimal128 {
         return .{ .core = core.d128_divide_rnd(a.core, b.core, self.coreRound()) };
     }
 
@@ -485,7 +485,7 @@ pub const Decimal128 = struct {
         return .{ .core = core.d128_multiply_tte(self.core, other.core) };
     }
     /// The quotient of the operands, rounded ties-to-even, with no flag tracking.
-    pub fn divide(self: Decimal128, other: Decimal128) Decimal128 {
+    pub inline fn divide(self: Decimal128, other: Decimal128) Decimal128 {
         return .{ .core = core.d128_divide_tte(self.core, other.core) };
     }
 
@@ -820,7 +820,7 @@ pub const Decimal128 = struct {
         return DecimalComparison.fromCode(core.d128_comparePartial(self.core, other.core));
     }
     /// `true` if `self == other` under IEEE rules (`+0 == -0`, NaN compares unequal).
-    pub fn isEqual(self: Decimal128, other: Decimal128) bool {
+    pub inline fn isEqual(self: Decimal128, other: Decimal128) bool {
         return core.d128_isEqual(self.core, other.core);
     }
     /// Key equality (WrapperLayer.md Section 4.2): `true` if the values are equal
@@ -852,47 +852,47 @@ pub const Decimal128 = struct {
         }
     };
     /// `true` if `self < other` under IEEE rules (false if either is NaN).
-    pub fn isLess(self: Decimal128, other: Decimal128) bool {
+    pub inline fn isLess(self: Decimal128, other: Decimal128) bool {
         return core.d128_isLess(self.core, other.core);
     }
     /// `true` if `self <= other` under IEEE rules (false if either is NaN).
-    pub fn isLessThanOrEqual(self: Decimal128, other: Decimal128) bool {
+    pub inline fn isLessThanOrEqual(self: Decimal128, other: Decimal128) bool {
         return core.d128_isLessEqual(self.core, other.core);
     }
     /// `true` if either operand is NaN (so the two are not ordered).
-    pub fn isUnordered(self: Decimal128, other: Decimal128) bool {
+    pub inline fn isUnordered(self: Decimal128, other: Decimal128) bool {
         return core.d128_isUnordered(self.core, other.core);
     }
     /// `true` if `self != other` under IEEE rules (`true` if either operand is NaN).
-    pub fn isNotEqual(self: Decimal128, other: Decimal128) bool {
+    pub inline fn isNotEqual(self: Decimal128, other: Decimal128) bool {
         return core.d128_isNotEqual(self.core, other.core);
     }
     /// `true` if `self > other` under IEEE rules (false if either is NaN).
-    pub fn isGreater(self: Decimal128, other: Decimal128) bool {
+    pub inline fn isGreater(self: Decimal128, other: Decimal128) bool {
         return core.d128_isGreater(self.core, other.core);
     }
     /// `true` if `self >= other` under IEEE rules (false if either is NaN).
-    pub fn isGreaterThanOrEqual(self: Decimal128, other: Decimal128) bool {
+    pub inline fn isGreaterThanOrEqual(self: Decimal128, other: Decimal128) bool {
         return core.d128_isGreaterEqual(self.core, other.core);
     }
     /// `true` if neither operand is NaN (the two are ordered).
-    pub fn isOrdered(self: Decimal128, other: Decimal128) bool {
+    pub inline fn isOrdered(self: Decimal128, other: Decimal128) bool {
         return core.d128_isOrdered(self.core, other.core);
     }
     /// `true` if `NOT(self > other)`: `self <= other` or the two are unordered.
-    pub fn isNotGreater(self: Decimal128, other: Decimal128) bool {
+    pub inline fn isNotGreater(self: Decimal128, other: Decimal128) bool {
         return core.d128_isNotGreater(self.core, other.core);
     }
     /// `true` if `NOT(self < other)`: `self >= other` or the two are unordered.
-    pub fn isNotLess(self: Decimal128, other: Decimal128) bool {
+    pub inline fn isNotLess(self: Decimal128, other: Decimal128) bool {
         return core.d128_isNotLess(self.core, other.core);
     }
     /// `true` if `self > other` or the two are unordered.
-    pub fn isGreaterUnordered(self: Decimal128, other: Decimal128) bool {
+    pub inline fn isGreaterUnordered(self: Decimal128, other: Decimal128) bool {
         return core.d128_isGreaterUnordered(self.core, other.core);
     }
     /// `true` if `self < other` or the two are unordered.
-    pub fn isLessUnordered(self: Decimal128, other: Decimal128) bool {
+    pub inline fn isLessUnordered(self: Decimal128, other: Decimal128) bool {
         return core.d128_isLessUnordered(self.core, other.core);
     }
 
