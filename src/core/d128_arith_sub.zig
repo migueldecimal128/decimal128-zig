@@ -47,10 +47,17 @@ pub inline fn d128_subtract_tte(x: D128, y: D128) D128 {
     return d128_subtract_slow_tte(x, y);
 }
 
-/// The ties-to-even subtract past its first path, in one frame: add's shared body
-/// addSub_slow_tte with y's sign flipped.
+/// The ties-to-even subtract past its first path: the word paths, in a frameless leaf
+/// (add's body addSub_slow_tte with y's sign flipped). Everything else goes on to
+/// d128_subtract_rest_tte.
 pub noinline fn d128_subtract_slow_tte(x: D128, y: D128) callconv(.c) D128 {
     return add.addSub_slow_tte(x, y, true);
+}
+
+/// The ties-to-even subtract past its word paths, in one frame (add's body
+/// addSub_rest_tte).
+pub noinline fn d128_subtract_rest_tte(x: D128, y: D128) callconv(.c) D128 {
+    return add.addSub_rest_tte(x, y, true);
 }
 pub inline fn d128_subtract_rnd(x: D128, y: D128, rnd: Round) D128 {
     return d128_subtract_rnd_ctxnull(x, y, rnd, null);
