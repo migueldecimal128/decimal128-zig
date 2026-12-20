@@ -232,7 +232,7 @@ pub noinline fn d128_quantize_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round
 
 /// The general body of quantize, with no coarser-quantum path: what
 /// d128_quantize_slow_rnd_ctxnull falls back on, and what tests compare it with.
-pub fn d128_quantize_general_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+pub fn d128_quantize_general_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) callconv(.c) D128 {
     if (rounding.code == Round.ROUND_05_UP.code) {
         // Cold route: toward zero, then fix the last digit (round05_up.zig).
         var local = Flags.new();
@@ -341,19 +341,18 @@ pub inline fn divPow10Recip_128(c0: u64, c1: u64, k: i64) QR128 {
     if (m1 == 0) {
         const h0: u64 = @truncate(mul64x64(c0, m0) >> 64);
         const p1 = mul64x64(c1, m0);
-        const l1 = @addWithOverflow(@as(u64, @truncate(p1)), h0);
-        var q: u64 = @as(u64, @truncate(p1 >> 64)) +% l1[1];
+        const l1 = @as(u64, @truncate(p1)) +% h0;
+        var q: u64 = @as(u64, @truncate(p1 >> 64)) +% @intFromBool(l1 < h0);
         const pq = mul64x64(q, d0);
         const pl: u64 = @truncate(pq);
         const ph: u64 = @as(u64, @truncate(pq >> 64)) +% q *% d1;
-        const rs = @subWithOverflow(c0, pl);
-        var rl = rs[0];
-        var rh = c1 -% ph -% rs[1];
+        var rl = c0 -% pl;
+        var rh = c1 -% ph -% @intFromBool(c0 < pl);
         if (rh > d1 or (rh == d1 and rl >= d0)) {
             q += 1;
-            const b = @subWithOverflow(rl, d0);
-            rl = b[0];
-            rh = rh -% d1 -% b[1];
+            const b: u64 = @intFromBool(rl < d0);
+            rl -%= d0;
+            rh = rh -% d1 -% b;
         }
         return .{ .q0 = q, .q1 = 0, .r0 = rl, .r1 = rh };
     }
@@ -370,9 +369,8 @@ pub inline fn divPow10Recip_128(c0: u64, c1: u64, k: i64) QR128 {
     const pq = mul64x64(q0, d0);
     const pl: u64 = @truncate(pq);
     const ph: u64 = @as(u64, @truncate(pq >> 64)) +% q1 *% d0;
-    const rs = @subWithOverflow(c0, pl);
-    var rl = rs[0];
-    const rh = c1 -% ph -% rs[1];
+    var rl = c0 -% pl;
+    const rh = c1 -% ph -% @intFromBool(c0 < pl);
     if (rh != 0 or rl >= d0) {
         q += 1;
         rl -%= d0;
@@ -439,9 +437,9 @@ fn quantizeCoarser_ctxnull(x: D128, qTarget: i64, dd: i64, rounding: Round, ctxn
         4 => nonzero and sign, // ROUND_TOWARD_NEGATIVE
         else => nonzero, // ROUND_AWAY_FROM_ZERO
     };
-    const s = @addWithOverflow(q0, @as(u64, @intFromBool(up)));
-    q1 += s[1];
-    const z = D128.from_sign_qexp_coeff(sign, qTarget, arith.fromLoHi_128_64x64(@bitCast(s[0]), @bitCast(q1)));
+    q0 +%= @intFromBool(up);
+    q1 += @intFromBool(q0 < @intFromBool(up));
+    const z = D128.from_sign_qexp_coeff(sign, qTarget, arith.fromLoHi_128_64x64(@bitCast(q0), @bitCast(q1)));
     if (nonzero) {
         if (ctxnull) |ctx| return ctx_mod.ctxSignalInexact_ctxnull(ctx, z);
     }
