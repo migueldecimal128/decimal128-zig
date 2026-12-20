@@ -55,7 +55,7 @@ pub inline fn d128_add_tte(x: D128, y: D128) D128 {
 
 /// The ties-to-even add past its first path, in one frame: the shared body
 /// addSub_slow_tte.
-pub noinline fn d128_add_slow_tte(x: D128, y: D128) D128 {
+pub noinline fn d128_add_slow_tte(x: D128, y: D128) callconv(.c) D128 {
     return addSub_slow_tte(x, y, false);
 }
 
@@ -391,7 +391,7 @@ pub inline fn d128_add_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?
 
 // Slow entry: the non-finite, zero, and general finite-nonzero cases. Kept out
 // of line so the fast entry stays small.
-pub noinline fn d128_add_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+pub noinline fn d128_add_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) callconv(.c) D128 {
     // Aligned operands whose coefficients sum below 2^112, ahead of the cold
     // ladder. hi49Sum fitting in 48 bits proves BOTH operands finite (nonfinite
     // coefficients are >= 10^34, whose bit 48 is set). The same sign adds the
@@ -581,7 +581,7 @@ pub fn preferMinimumQExp_exact(x: D128, otherExp: i64) D128 {
 
 /// The round-05up route for add (round05_up.zig): toward zero, then fix the last
 /// digit.
-pub noinline fn d128_add05Up_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
+pub noinline fn d128_add05Up_ctxnull(x: D128, y: D128, ctxnull: ?*Context) callconv(.c) D128 {
     var local = Flags.new();
     var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
     const t = d128_add_slow_rnd_ctxnull(x, y, Round.ROUND_TOWARD_ZERO, &tz);

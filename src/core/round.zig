@@ -15,7 +15,7 @@ const std = @import("std");
 const Residue = @import("../primitive/residue.zig").Residue;
 const verify = @import("../verify.zig").verify;
 
-pub const Round = struct {
+pub const Round = extern struct { // extern: a parameter of the callconv(.c) entries
     code: i64,
 
     pub const ROUND_TIES_TO_EVEN = Round{ .code = 0 };

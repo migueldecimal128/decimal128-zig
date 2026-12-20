@@ -49,7 +49,7 @@ pub inline fn d128_subtract_tte(x: D128, y: D128) D128 {
 
 /// The ties-to-even subtract past its first path, in one frame: add's shared body
 /// addSub_slow_tte with y's sign flipped.
-pub noinline fn d128_subtract_slow_tte(x: D128, y: D128) D128 {
+pub noinline fn d128_subtract_slow_tte(x: D128, y: D128) callconv(.c) D128 {
     return add.addSub_slow_tte(x, y, true);
 }
 pub inline fn d128_subtract_rnd(x: D128, y: D128, rnd: Round) D128 {
@@ -94,7 +94,7 @@ pub inline fn d128_subtract_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnu
 // Slow entry: NaN operands, then everything else the fast entry did not
 // resolve, through add's non-finite, zero and finite-nonzero paths with y
 // negated (subtract(x, y) = add(x, negate(y))).
-pub noinline fn d128_subtract_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+pub noinline fn d128_subtract_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) callconv(.c) D128 {
     // Aligned operands whose coefficients sum below 2^112, ahead of the cold
     // ladder. hi49Sum < 2^48 proves both operands finite (non-finite
     // coefficients are >= 10^34, whose bit 48 is set). Opposite signs add the
@@ -217,7 +217,7 @@ pub fn subMagUnalignedFnzFnz_rnd_ctxnull(zSign: bool, m: D128, s: D128, rounding
 
 /// The round-05up route for subtract (round05_up.zig): toward zero, then fix the last
 /// digit.
-pub noinline fn d128_subtract05Up_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
+pub noinline fn d128_subtract05Up_ctxnull(x: D128, y: D128, ctxnull: ?*Context) callconv(.c) D128 {
     var local = Flags.new();
     var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
     const t = d128_subtract_slow_rnd_ctxnull(x, y, Round.ROUND_TOWARD_ZERO, &tz);

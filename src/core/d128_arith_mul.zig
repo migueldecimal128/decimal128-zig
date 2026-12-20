@@ -59,7 +59,7 @@ pub inline fn d128_multiply_tte(x: D128, y: D128) D128 {
 /// that overflows or reaches the subnormal range) goes to
 /// d128_multiply_slow_rnd_ctxnull, which gives the same value there and handles those.
 /// GoUbdKernelGapWorkOrder.md L1.
-pub noinline fn d128_multiply_slow_tte(x: D128, y: D128) D128 {
+pub noinline fn d128_multiply_slow_tte(x: D128, y: D128) callconv(.c) D128 {
     if (!d.bothFinite(x, y)) {
         return d128_multiply_slow_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
     }
@@ -211,7 +211,7 @@ pub inline fn d128_multiply_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnu
 // early-out before finalize), plus the zero and non-finite cases. Kept out of
 // line so the fast entry stays small; square's fast entry also tail-calls
 // it.
-pub noinline fn d128_multiply_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+pub noinline fn d128_multiply_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) callconv(.c) D128 {
     const xHi49 = d.d128_hi49(x);
     const yHi49 = d.d128_hi49(y);
     const prod = mul_256_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
@@ -273,7 +273,7 @@ pub inline fn d128_square_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Conte
 
 /// The round-05up route for multiply (round05_up.zig): toward zero, then fix the last
 /// digit.
-pub noinline fn d128_multiply05Up_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
+pub noinline fn d128_multiply05Up_ctxnull(x: D128, y: D128, ctxnull: ?*Context) callconv(.c) D128 {
     var local = Flags.new();
     var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
     const t = d128_multiply_slow_rnd_ctxnull(x, y, Round.ROUND_TOWARD_ZERO, &tz);

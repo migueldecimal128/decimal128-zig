@@ -209,7 +209,7 @@ pub inline fn d128_quantize_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnu
 /// operands finite and y's exponent 1 to 34 places above x's -- a computed value
 /// rounded to its unit -- is decided by an exact division by 10^d
 /// (quantizeCoarser_ctxnull); the rest is the general body's.
-pub noinline fn d128_quantize_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
+pub noinline fn d128_quantize_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) callconv(.c) D128 {
     if (rounding.code != Round.ROUND_05_UP.code and d.d128_isFinite(x) and d.d128_isFinite(y)) {
         const qTarget = d.d128_qExp(y);
         const dd = qTarget - d.d128_qExp(x);

@@ -49,8 +49,11 @@ const fromLoHi_128_64x64 = arith.fromLoHi_128_64x64;
 const isLt_pow10_34_bool_128 = tables.isLt_pow10_34_bool_128;
 
 /// Logical left shift on the bit pattern (C's `(int64_t)((uint64_t)v << n)`).
-pub const D128 = struct {
+pub const D128 = extern struct {
     // lo first (D23/D24); the uniform cross-platform field surface.
+    // extern, so the out-of-line entries declared callconv(.c) take and return it in
+    // two registers each, as C passes its D128. Zig's own convention passes a struct
+    // by reference and returns it through memory, which cost the slow entries a frame.
     ubdLo64: i64,
     ubdHi64: i64,
 
