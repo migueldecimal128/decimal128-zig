@@ -5,7 +5,8 @@
 //! FORMAT_ENGINEERING; FORMAT_COEFFICIENT_QEXP, the raw coefficient and qExp; and
 //! FORMAT_INTEL_LIBBID, the text of Intel libbid's bid128_to_string.
 //!
-//! In Zig: renders into a 64-byte scratch buffer, then copies to the caller's
+//! In Zig: the short path and the 64-bit plain paths write straight into `out`; the
+//! rest renders into a 64-byte scratch buffer, then copies to the caller's
 //! NUL-terminated output.
 
 const std = @import("std");
@@ -19,6 +20,7 @@ const U128 = @import("../primitive/u128.zig").U128;
 const verify = @import("../verify.zig").verify;
 const umulHi_64_64x64 = @import("../primitive/tier0.zig").umulHi_64_64x64;
 const quadTab = @import("quad_tab.zig").quadTab;
+const pow10_128_dw0 = @import("../primitive/primitive_tables.zig").pow10_128_dw0;
 
 pub const FORMAT_AUTO: i64 = 0;
 pub const FORMAT_EXPONENTIAL: i64 = 1;
@@ -90,7 +92,7 @@ inline fn mulHiLane(a: u64, b: u64) u64 {
 }
 
 /// Writes the 8 bytes of `lane` to out[at..at+8], low byte first, on any host byte order.
-inline fn storeLane(out: []u8, at: i64, lane: u64) void {
+inline fn storeLane(out: [*]u8, at: i64, lane: u64) void {
     const i: usize = @intCast(at);
     std.mem.writeInt(u64, out[i..][0..8], lane, .little);
 }
@@ -131,7 +133,7 @@ inline fn laneWindow(lanes: Lanes64, p: i64) u64 {
 }
 
 /// Integer output of coefficient u (sign length s): writes out and the NUL, returns the length.
-fn toIntegerString64(s: i64, u: u64, out: []u8) i64 {
+fn toIntegerString64(s: i64, u: u64, out: [*]u8) i64 {
     var n = calc.digitLen_int_128(@bitCast(u), 0);
     if (n == 0) {
         n = 1;
@@ -148,7 +150,7 @@ fn toIntegerString64(s: i64, u: u64, out: []u8) i64 {
 
 /// Decimal-point output of an n-digit coefficient u with f digits after the point
 /// (f - n <= 5; f <= 6 when n is 0): writes out and the NUL, returns the length.
-fn toDecimalPointString64(s: i64, u: u64, n: i64, f: i64, out: []u8) i64 {
+fn toDecimalPointString64(s: i64, u: u64, n: i64, f: i64, out: [*]u8) i64 {
     const lanes = u64ToLanes(u);
     const p = 24 - n;
     if (n > f) {
@@ -177,16 +179,105 @@ fn toDecimalPointString64(s: i64, u: u64, n: i64, f: i64, out: []u8) i64 {
     return s + 2 + f;
 }
 
+// MARK: - Short path: coefficient below 10^8, qExp from -6 to 0
+//
+// Every style d128_format takes it for writes these values in plain notation: the
+// digits, with a point inside them or after "0." and zeros. No branch depends on the
+// value. render8Lane gives all eight digits, zeros on the left, the last in the top
+// byte. The tail of the output, its last eight bytes right-aligned, is that lane with
+// the digits before the point moved down a byte to open its place; the head, its first
+// bytes left-aligned, is the lane shifted down past the digits not shown, with the
+// digits after the point moved up a byte. The stores write exactly the bytes of the
+// result: three single bytes at the start, the middle and the end cover every length up
+// to three, and three 4-byte words at the same places every length from four to ten. A
+// result shorter than four sends the words to a scratch buffer instead. The masks on
+// the offsets change no value.
+
+const SHORT_COEFF: u64 = 100000000; // 10^8
+
+/// Writes the 4 bytes of `w` to p[0..3], low byte first, on any host byte order.
+inline fn storeFour(p: [*]u8, w: u32) void {
+    std.mem.writeInt(u32, p[0..4], w, .little);
+}
+
+/// Plain output of c < 10^8 with f = -qExp (0..6) digits after the point, after a sign
+/// of length s (0 or 1): writes out and the NUL, returns the length.
+inline fn toShortString(s: u64, f: u64, c: u64, out: [*]u8) i64 {
+    const w = render8Lane(c);
+    const c1 = c | 1;
+    const t: u64 = (64 - @as(u64, @clz(c1))) * 1233 >> 12;
+    const n: u64 = t + @intFromBool(c1 >= @as(u64, @bitCast(pow10_128_dw0(@intCast(t))))); // digits, 1 for zero
+    // Digits shown: the significant ones, and zeros up to the units place when the point
+    // is to the left of them (0.05, 0.00).
+    const shown: u64 = if (n > f + 1) n else f + 1;
+    const dot: u64 = (f + 7) >> 3; // points in the output: 1 if f is not zero
+    const total = shown + dot;
+    const pt: u64 = @as(u64, ac.ascii_dot) * dot;
+
+    // Tail: the fraction digits stay in the top bytes, the point goes below them, the
+    // digits before it move down.
+    const m = ~@as(u64, 0) >> sh(8 * f); // the bytes of the digits before the point
+    const tail = (w & ~m) | ((w & m) >> sh(8 * dot)) | (pt << sh(8 *% (7 -% f)));
+
+    // Head: the shown digits from the bottom byte, the point after the first shown - f
+    // of them, the rest moved up.
+    const hw = w >> sh(8 *% (8 -% shown));
+    const before = shown - f;
+    const lm = ~@as(u64, 0) >> sh(64 -% 8 * before);
+    const head = (hw & lm) | ((hw & ~lm) << 8) | (pt << sh(8 * before));
+
+    out[0] = ac.ascii_minus; // overwritten by the first digit unless the sign is set
+    const half = total / 2;
+    out[s] = @truncate(head);
+    out[(s + half) & 7] = @truncate(head >> sh(8 * half));
+    out[(s + total - 1) & 15] = @truncate(tail >> 56);
+    var scratch: [16]u8 = undefined;
+    const q: [*]u8 = if (total < 4) &scratch else out;
+    const u = (total -% 4) & 7;
+    storeFour(q + (s & 7), @truncate(head));
+    storeFour(q + ((s + u / 2) & 7), @truncate(head >> sh(8 * (u / 2))));
+    storeFour(q + ((s + u) & 7), @truncate(tail >> 32));
+    out[s + total] = 0;
+    return @intCast(s + total);
+}
+
+/// A shift count masked to 0..63.
+inline fn sh(v: u64) u6 {
+    return @truncate(v);
+}
+
 /// Renders `x` as text in `formatStyle`, one of the `FORMAT_*` styles. Writes into
 /// `out` (NUL-terminated; `out` must hold >= 64 bytes) and returns the string
 /// length.
-pub fn d128_format(x: D128, formatStyle: i64, out: []u8) i64 {
+pub inline fn d128_format(x: D128, formatStyle: i64, out: []u8) i64 {
+    verify(out.len >= 64, "d128_format: out must hold 64 bytes");
+    return formatShortPath(x, formatStyle, out.ptr);
+}
+
+// d128_format's entry: D128 in two registers (callconv(.c) and an extern struct), the
+// short path inline, the rest in formatPastShortPath, reached by a tail call, so the
+// short path does not set up the frame (and save the registers) that the others need.
+noinline fn formatShortPath(x: D128, formatStyle: i64, out: [*]u8) callconv(.c) i64 {
+    if (((formatStyle == FORMAT_AUTO) or (formatStyle == FORMAT_ENGINEERING)) and d.d128_isFIN(x)) {
+        const c = d.d128_u128(x);
+        const qExp = d.d128_qExp(x);
+        if ((c.dw1() == 0) and (@as(u64, @bitCast(c.dw0())) < SHORT_COEFF) and
+            (@as(u64, @bitCast(qExp - MIN_PLAIN_EXPONENT)) <= @as(u64, @bitCast(-MIN_PLAIN_EXPONENT))))
+        {
+            const s: u64 = if (d.d128_signFlag(x)) 1 else 0;
+            return toShortString(s, @bitCast(-qExp), @bitCast(c.dw0()), out);
+        }
+    }
+    return @call(.always_tail, formatPastShortPath, .{ x, formatStyle, out });
+}
+
+noinline fn formatPastShortPath(x: D128, formatStyle: i64, out: [*]u8) callconv(.c) i64 {
     if (((formatStyle == FORMAT_AUTO) or (formatStyle == FORMAT_ENGINEERING)) and d.d128_isFIN(x)) {
         const c = d.d128_u128(x);
         if (c.dw1() == 0) {
             const s: i64 = if (d.d128_signFlag(x)) 1 else 0;
-            out[0] = ac.ascii_minus;
             const qExp = d.d128_qExp(x);
+            out[0] = ac.ascii_minus;
             if (qExp == 0) {
                 return toIntegerString64(s, @bitCast(c.dw0()), out);
             }
@@ -200,7 +291,7 @@ pub fn d128_format(x: D128, formatStyle: i64, out: []u8) i64 {
     return d128ToString(x, formatStyle, out);
 }
 
-noinline fn d128ToString(x: D128, formatStyle: i64, out: []u8) i64 {
+noinline fn d128ToString(x: D128, formatStyle: i64, out: [*]u8) i64 {
     var ascii: [64]u8 = undefined;
     ascii[0] = ac.ascii_minus;
     var len: i64 = undefined;
@@ -457,3 +548,73 @@ fn toIntelLibbidNonFinite(x: D128, ascii: []u8) i64 {
 // MARK: - Tests
 
 const parse = @import("d128_parse.zig");
+
+fn expectSameAsGeneralWriter(x: D128, style: i64, got: []const u8, gotLen: i64) !void {
+    var want: [64]u8 = undefined;
+    const wantLen = d128ToString(x, style, &want);
+    try std.testing.expectEqual(wantLen, gotLen);
+    try std.testing.expectEqualStrings(want[0..@intCast(wantLen)], got[0..@intCast(gotLen)]);
+    try std.testing.expectEqual(@as(u8, 0), got[@intCast(gotLen)]);
+}
+
+test "shortPathMatchesGeneralWriter" {
+    // Every coefficient below 200000 at every qExp from -6 to 0, both signs, auto and
+    // engineering: d128_format's text and length equal d128ToString's, and the short
+    // path writes nothing past out[15].
+    var out: [64]u8 = undefined;
+    const styles = [_]i64{ FORMAT_AUTO, FORMAT_ENGINEERING };
+    var c: i64 = 0;
+    while (c < 200000) : (c += 1) {
+        var qExp: i64 = -6;
+        while (qExp <= 0) : (qExp += 1) {
+            for ([_]bool{ false, true }) |sign| {
+                const x = D128.from_sign_qexp_coeff(sign, qExp, .{ .v = @intCast(c) });
+                for (styles) |style| {
+                    @memset(out[16..], 0xAA);
+                    const n = d128_format(x, style, &out);
+                    try expectSameAsGeneralWriter(x, style, &out, n);
+                    for (out[16..]) |b| try std.testing.expectEqual(@as(u8, 0xAA), b);
+                }
+            }
+        }
+    }
+}
+
+test "plainPaths64MatchGeneralWriter" {
+    // The 64-bit plain paths past the short one: coefficients at the edges of every
+    // power of ten below 2^64 and pseudo-random ones, qExp from -8 to 1, both signs.
+    var out: [64]u8 = undefined;
+    var coeffs: [256]u64 = undefined;
+    var k: usize = 0;
+    var p: u64 = 1;
+    var i: usize = 0;
+    while (i < 20) : (i += 1) {
+        coeffs[k] = p -% 1;
+        coeffs[k + 1] = p;
+        coeffs[k + 2] = p +% 1;
+        coeffs[k + 3] = p *% 5;
+        k += 4;
+        p *%= 10;
+    }
+    coeffs[k] = std.math.maxInt(u64);
+    k += 1;
+    var r: u64 = 0x9E3779B97F4A7C15;
+    while (k < coeffs.len) : (k += 1) {
+        r = r *% 6364136223846793005 +% 1442695040888963407;
+        coeffs[k] = r >> @intCast(r % 61);
+    }
+    for (coeffs) |cv| {
+        var qExp: i64 = -8;
+        while (qExp <= 1) : (qExp += 1) {
+            for ([_]bool{ false, true }) |sign| {
+                const x = D128.from_sign_qexp_coeff(sign, qExp, .{ .v = cv });
+                for ([_]i64{ FORMAT_AUTO, FORMAT_ENGINEERING }) |style| {
+                    var n = d128_format(x, style, &out);
+                    try expectSameAsGeneralWriter(x, style, &out, n);
+                    n = formatPastShortPath(x, style, &out);
+                    try expectSameAsGeneralWriter(x, style, &out, n);
+                }
+            }
+        }
+    }
+}
