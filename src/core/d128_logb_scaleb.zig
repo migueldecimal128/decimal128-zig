@@ -172,37 +172,47 @@ pub inline fn d128_quantize_ctx(x: D128, y: D128, ctx: *Context) D128 {
 pub inline fn d128_quantize_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const qTarget = d.d128_qExp(y);
     const delta = d.d128_qExp(x) - qTarget;
-    if (d.d128_hi49(x) == 0 and qTarget >= -6143 and @as(u64, @bitCast(delta +% 19)) <= 38) {
-        const sign = d.d128_signFlag(x);
-        const c: u64 = @bitCast(x.ubdLo64);
-        if (delta < 0) {
-            const k = -delta;
-            const dk: u64 = @bitCast(primitive_tables.pow10_128_dw0(k));
-            const m = mul64x64(c >> @intCast(k), primitive_tables.recip5_64_m(k));
-            var q: u64 = @as(u64, @truncate(m >> 64)) >> @intCast(primitive_tables.recip5_64_s(k));
-            const r = c -% q *% dk;
-            const half = dk >> 1;
-            const up = switch (rounding.code) {
-                0 => r > half or (r == half and (q & 1) != 0), // ROUND_TIES_TO_EVEN
-                1 => r >= half and r != 0, // ROUND_TIES_TO_AWAY
-                2 => false, // ROUND_TOWARD_ZERO
-                3 => r != 0 and !sign, // ROUND_TOWARD_POSITIVE
-                4 => r != 0 and sign, // ROUND_TOWARD_NEGATIVE
-                5 => r != 0, // ROUND_AWAY_FROM_ZERO
-                else => return d128_quantize_slow_rnd_ctxnull(x, y, rounding, ctxnull),
-            };
-            q += @intFromBool(up); // q <= (2^64 - 1) / 10 + 1: no carry out of the word
-            if (r != 0) {
-                if (ctxnull) |ctx| ctx.flags.set(.INEXACT);
+    // One result variable, one return (see D128).
+    var z: D128 = undefined;
+    out: {
+        if (d.d128_hi49(x) == 0 and qTarget >= -6143 and @as(u64, @bitCast(delta +% 19)) <= 38) {
+            const sign = d.d128_signFlag(x);
+            const c: u64 = @bitCast(x.ubdLo64);
+            if (delta < 0) {
+                const k = -delta;
+                const dk: u64 = @bitCast(primitive_tables.pow10_128_dw0(k));
+                const m = mul64x64(c >> @intCast(k), primitive_tables.recip5_64_m(k));
+                var q: u64 = @as(u64, @truncate(m >> 64)) >> @intCast(primitive_tables.recip5_64_s(k));
+                const r = c -% q *% dk;
+                const half = dk >> 1;
+                const up = switch (rounding.code) {
+                    0 => r > half or (r == half and (q & 1) != 0), // ROUND_TIES_TO_EVEN
+                    1 => r >= half and r != 0, // ROUND_TIES_TO_AWAY
+                    2 => false, // ROUND_TOWARD_ZERO
+                    3 => r != 0 and !sign, // ROUND_TOWARD_POSITIVE
+                    4 => r != 0 and sign, // ROUND_TOWARD_NEGATIVE
+                    5 => r != 0, // ROUND_AWAY_FROM_ZERO
+                    else => {
+                        z = d128_quantize_slow_rnd_ctxnull(x, y, rounding, ctxnull);
+                        break :out;
+                    },
+                };
+                q += @intFromBool(up); // q <= (2^64 - 1) / 10 + 1: no carry out of the word
+                if (r != 0) {
+                    if (ctxnull) |ctx| ctx.flags.set(.INEXACT);
+                }
+                z = D128.from_sign_qexp_coeff(sign, qTarget, arith.fromLoHi_128_64x64(@bitCast(q), 0));
+                break :out;
             }
-            return D128.from_sign_qexp_coeff(sign, qTarget, arith.fromLoHi_128_64x64(@bitCast(q), 0));
+            const pw = mul64x64(c, @bitCast(primitive_tables.pow10_128_dw0(delta)));
+            if ((pw >> 112) == 0) {
+                z = D128.from_sign_qexp_coeff(sign, qTarget, U128{ .v = pw });
+                break :out;
+            }
         }
-        const pw = mul64x64(c, @bitCast(primitive_tables.pow10_128_dw0(delta)));
-        if ((pw >> 112) == 0) {
-            return D128.from_sign_qexp_coeff(sign, qTarget, U128{ .v = pw });
-        }
+        z = d128_quantize_slow_rnd_ctxnull(x, y, rounding, ctxnull);
     }
-    return d128_quantize_slow_rnd_ctxnull(x, y, rounding, ctxnull);
+    return z;
 }
 
 /// quantize(x, y), out of line: every case the one-word entry does not take. Both

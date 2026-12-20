@@ -44,13 +44,17 @@ inline fn imax(a: i64, b: i64) i64 {
 /// The ties-to-even add without a context. One exponent and one sign, coefficients of
 /// one word: the sum and its carry into x's high word, inline in the caller as Zig's
 /// other fast entries are. Everything else goes to d128_add_slow_tte. Go writes both
-/// into one frame (GoUbdKernelGapWorkOrder.md L4, L5).
+/// into one frame (GoUbdKernelGapWorkOrder.md L4, L5). One result variable, one return
+/// (see D128).
 pub inline fn d128_add_tte(x: D128, y: D128) D128 {
+    var z: D128 = undefined;
     if (((x.ubdHi64 ^ y.ubdHi64) | (x.ubdHi64 << 15)) == 0) {
         const r = add64(@bitCast(x.ubdLo64), @bitCast(y.ubdLo64), 0);
-        return D128.new(@bitCast(r.v), x.ubdHi64 + @as(i64, @intCast(r.c)));
+        z = D128.new(@bitCast(r.v), x.ubdHi64 + @as(i64, @intCast(r.c)));
+    } else {
+        z = d128_add_slow_tte(x, y);
     }
-    return d128_add_slow_tte(x, y);
+    return z;
 }
 
 /// The ties-to-even add past its first path: the word paths, in a frameless leaf (the
@@ -398,22 +402,24 @@ pub inline fn d128_add_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?
     // One test: (xHi ^ yHi) | xHi << 15 == 0 holds exactly when the high words
     // are equal (same qExp and sign) and hold no coefficient bits, which also
     // excludes the non-finite values (their coefficient bits are set).
+    // One result variable, one return (see D128).
+    var z: D128 = undefined;
     if (((x.ubdHi64 ^ y.ubdHi64) | (x.ubdHi64 << 15)) == 0) {
         // The sum is below 2^65, so canonical; its carry goes into x's high
         // word, whose qExp and sign carry through unchanged.
         const sum = arith.add_128_128x128(x.ubdLo64, x.ubdHi64, y.ubdLo64, 0);
-        return D128.new(sum.dw0(), sum.dw1());
-    }
-    if (rounding.code == Round.ROUND_TIES_TO_EVEN.code and ctxnull == null) {
+        z = D128.new(sum.dw0(), sum.dw1());
+    } else if (rounding.code == Round.ROUND_TIES_TO_EVEN.code and ctxnull == null) {
         // A caller whose rounding direction is a variable: ties to even without a
         // context takes d128_add_tte's word paths (its inline test is the one above).
-        return d128_add_slow_tte(x, y);
-    }
-    if (rounding.code == Round.ROUND_05_UP.code) {
+        z = d128_add_slow_tte(x, y);
+    } else if (rounding.code == Round.ROUND_05_UP.code) {
         // Checked here, not in the slow entry, so that entry stays as it was.
-        return d128_add05Up_ctxnull(x, y, ctxnull);
+        z = d128_add05Up_ctxnull(x, y, ctxnull);
+    } else {
+        z = d128_add_slow_rnd_ctxnull(x, y, rounding, ctxnull);
     }
-    return d128_add_slow_rnd_ctxnull(x, y, rounding, ctxnull);
+    return z;
 }
 
 // Slow entry: the non-finite, zero, and general finite-nonzero cases. Kept out

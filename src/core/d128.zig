@@ -54,6 +54,12 @@ pub const D128 = extern struct {
     // extern, so the out-of-line entries declared callconv(.c) take and return it in
     // two registers each, as C passes its D128. Zig's own convention passes a struct
     // by reference and returns it through memory, which cost the slow entries a frame.
+    //
+    // An inline fast entry that returns a D128 from several places gives the caller a
+    // pointer to one of several temporaries, and the caller copies the result out of
+    // it in one 16-byte load just after the two 8-byte stores that wrote it, which
+    // misses store forwarding. The fast entries assign one result variable on every
+    // path and return it once, so the value stays in two registers, as in C.
     ubdLo64: i64,
     ubdHi64: i64,
 

@@ -36,16 +36,20 @@ const sub64 = tte.sub64;
 /// tests folded into one, without a branch, with the sign XORed in place; everything
 /// else goes to d128_multiply_slow_tte. Go writes both into one frame; Zig keeps the
 /// compact product inline in the caller, as its other fast entries do
-/// (GoUbdKernelGapWorkOrder.md L1, C's measurement).
+/// (GoUbdKernelGapWorkOrder.md L1, C's measurement). One result variable, one return
+/// (see D128).
 pub inline fn d128_multiply_tte(x: D128, y: D128) D128 {
     const prod = mul_128_64x64(x.ubdLo64, y.ubdLo64);
     const prodQExp = d.d128_qExp(x) + d.d128_qExp(y);
     const hiBits = @as(u64, @bitCast(x.ubdHi64 | y.ubdHi64)) << 15;
+    var z: D128 = undefined;
     if ((hiBits | (@as(u64, @bitCast(prod.dw1())) >> 48) | (@as(u64, @bitCast(prodQExp +% 4096)) >> 13)) == 0) {
         // The sign is the XOR of the operands' sign bits (bit 49), taken in place.
-        return D128.new(prod.dw0(), (prodQExp << 50) | ((x.ubdHi64 ^ y.ubdHi64) & (1 << 49)) | prod.dw1());
+        z = D128.new(prod.dw0(), (prodQExp << 50) | ((x.ubdHi64 ^ y.ubdHi64) & (1 << 49)) | prod.dw1());
+    } else {
+        z = d128_multiply_slow_tte(x, y);
     }
-    return d128_multiply_slow_tte(x, y);
+    return z;
 }
 
 /// d128_multiply_slow_tte is the ties-to-even multiply without a context past the
@@ -187,24 +191,30 @@ pub inline fn d128_multiply_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnu
     // coefficients fit in 64 bits). Shift as unsigned via @bitCast (no mask).
     const allHiBits = @as(u64, @bitCast(x.ubdHi64 | y.ubdHi64)) << 15;
     const prodQExp = d.d128_qExp(x) + d.d128_qExp(y);
-    if ((allHiBits == 0) and (prodQExp >= -6176) and (prodQExp <= 6111)) {
-        const prodSignFlag = d.d128_signFlag(x) != d.d128_signFlag(y);
-        const prod = mul_128_64x64(x.ubdLo64, y.ubdLo64);
-        if (ushr_64_64(prod.dw1(), 48) == 0) {
-            return D128.from_sign_qexp_coeff(prodSignFlag, prodQExp, prod);
+    // One result variable, one return (see D128).
+    var z: D128 = undefined;
+    out: {
+        if ((allHiBits == 0) and (prodQExp >= -6176) and (prodQExp <= 6111)) {
+            const prodSignFlag = d.d128_signFlag(x) != d.d128_signFlag(y);
+            const prod = mul_128_64x64(x.ubdLo64, y.ubdLo64);
+            if (ushr_64_64(prod.dw1(), 48) == 0) {
+                z = D128.from_sign_qexp_coeff(prodSignFlag, prodQExp, prod);
+                break :out;
+            }
+        }
+        if (rounding.code == Round.ROUND_TIES_TO_EVEN.code and ctxnull == null) {
+            // A caller whose rounding direction is a variable: ties to even without a
+            // context takes d128_multiply_tte's wide product. The test above takes every
+            // product d128_multiply_tte's own test does, so it need not be repeated.
+            z = d128_multiply_slow_tte(x, y);
+        } else if (rounding.code == Round.ROUND_05_UP.code) {
+            // Checked here, not in the slow entry, so that entry stays as it was.
+            z = d128_multiply05Up_ctxnull(x, y, ctxnull);
+        } else {
+            z = d128_multiply_slow_rnd_ctxnull(x, y, rounding, ctxnull);
         }
     }
-    if (rounding.code == Round.ROUND_TIES_TO_EVEN.code and ctxnull == null) {
-        // A caller whose rounding direction is a variable: ties to even without a
-        // context takes d128_multiply_tte's wide product. The test above takes every
-        // product d128_multiply_tte's own test does, so it need not be repeated.
-        return d128_multiply_slow_tte(x, y);
-    }
-    if (rounding.code == Round.ROUND_05_UP.code) {
-        // Checked here, not in the slow entry, so that entry stays as it was.
-        return d128_multiply05Up_ctxnull(x, y, ctxnull);
-    }
-    return d128_multiply_slow_rnd_ctxnull(x, y, rounding, ctxnull);
+    return z;
 }
 
 // Slow entry: the wide 128*128->256 product (with its own fits-in-112
@@ -258,17 +268,24 @@ pub inline fn d128_square_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Conte
     const allHiBits = @as(u64, @bitCast(x.ubdHi64)) << 15;
     const xQ = d.d128_qExp(x);
     const prodQExp = xQ + xQ;
-    if ((allHiBits == 0) and (prodQExp >= -6176) and (prodQExp <= 6111)) {
-        const prod = mul_128_64x64(x.ubdLo64, x.ubdLo64);
-        if (ushr_64_64(prod.dw1(), 48) == 0) {
-            return D128.from_sign_qexp_coeff(false, prodQExp, prod); // a square is non-negative
+    // One result variable, one return (see D128).
+    var z: D128 = undefined;
+    out: {
+        if ((allHiBits == 0) and (prodQExp >= -6176) and (prodQExp <= 6111)) {
+            const prod = mul_128_64x64(x.ubdLo64, x.ubdLo64);
+            if (ushr_64_64(prod.dw1(), 48) == 0) {
+                z = D128.from_sign_qexp_coeff(false, prodQExp, prod); // a square is non-negative
+                break :out;
+            }
+        }
+        if (rounding.code == Round.ROUND_05_UP.code) {
+            // Checked here, not in the slow entry, so that entry stays as it was.
+            z = d128_multiply05Up_ctxnull(x, x, ctxnull);
+        } else {
+            z = d128_multiply_slow_rnd_ctxnull(x, x, rounding, ctxnull);
         }
     }
-    if (rounding.code == Round.ROUND_05_UP.code) {
-        // Checked here, not in the slow entry, so that entry stays as it was.
-        return d128_multiply05Up_ctxnull(x, x, ctxnull);
-    }
-    return d128_multiply_slow_rnd_ctxnull(x, x, rounding, ctxnull);
+    return z;
 }
 
 /// The round-05up route for multiply (round05_up.zig): toward zero, then fix the last

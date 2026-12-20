@@ -37,14 +37,18 @@ inline fn imin(a: i64, b: i64) i64 {
 /// The ties-to-even subtract without a context: d128_add_tte with y's sign flipped
 /// (x - y = x + (-y)). One exponent, opposite signs, coefficients of one word: the sum of
 /// the magnitudes and its carry into x's high word, inline in the caller. Everything
-/// else goes to d128_subtract_slow_tte (GoUbdKernelGapWorkOrder.md L4, L5).
+/// else goes to d128_subtract_slow_tte (GoUbdKernelGapWorkOrder.md L4, L5). One result
+/// variable, one return (see D128).
 pub inline fn d128_subtract_tte(x: D128, y: D128) D128 {
+    var z: D128 = undefined;
     if (((x.ubdHi64 ^ y.ubdHi64 ^ (@as(i64, 1) << 49)) | (x.ubdHi64 << 15)) == 0) {
         const lo = @as(u64, @bitCast(x.ubdLo64)) +% @as(u64, @bitCast(y.ubdLo64));
         const c: i64 = @intFromBool(lo < @as(u64, @bitCast(x.ubdLo64)));
-        return D128.new(@bitCast(lo), x.ubdHi64 + c);
+        z = D128.new(@bitCast(lo), x.ubdHi64 + c);
+    } else {
+        z = d128_subtract_slow_tte(x, y);
     }
-    return d128_subtract_slow_tte(x, y);
+    return z;
 }
 
 /// The ties-to-even subtract past its first path: the word paths, in a frameless leaf
@@ -74,28 +78,34 @@ pub inline fn d128_subtract_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnu
     // The slow entry is noinline; this body is an inline fn, so it inlines via
     // _tte/_rnd/_ctx into the operator. Add's one-test guard: same qExp, same
     // sign, no coefficient bits in either high word.
-    if (((x.ubdHi64 ^ y.ubdHi64) | (x.ubdHi64 << 15)) == 0) {
-        // The two-word difference's high dword is all ones exactly when the
-        // low words borrow (|y| > |x|): it is the mask that negates the
-        // difference and flips the sign. A zero difference goes to the slow
-        // entry, since its sign depends on the rounding direction.
-        const diff = arith.sub_128_128x128(x.ubdLo64, 0, y.ubdLo64, 0);
-        if (diff.dw0() != 0) {
-            const borrowMask = diff.dw1();
-            return D128.new((diff.dw0() ^ borrowMask) -% borrowMask, x.ubdHi64 ^ (borrowMask & (@as(i64, 1) << 49)));
+    // One result variable, one return (see D128).
+    var z: D128 = undefined;
+    out: {
+        if (((x.ubdHi64 ^ y.ubdHi64) | (x.ubdHi64 << 15)) == 0) {
+            // The two-word difference's high dword is all ones exactly when the
+            // low words borrow (|y| > |x|): it is the mask that negates the
+            // difference and flips the sign. A zero difference goes to the slow
+            // entry, since its sign depends on the rounding direction.
+            const diff = arith.sub_128_128x128(x.ubdLo64, 0, y.ubdLo64, 0);
+            if (diff.dw0() != 0) {
+                const borrowMask = diff.dw1();
+                z = D128.new((diff.dw0() ^ borrowMask) -% borrowMask, x.ubdHi64 ^ (borrowMask & (@as(i64, 1) << 49)));
+                break :out;
+            }
+        }
+        if (rounding.code == Round.ROUND_TIES_TO_EVEN.code and ctxnull == null) {
+            // A caller whose rounding direction is a variable: ties to even without a
+            // context takes d128_subtract_tte. Its inline test (one exponent, opposite
+            // signs) is not the one above, and its word paths assume that test missed.
+            z = d128_subtract_tte(x, y);
+        } else if (rounding.code == Round.ROUND_05_UP.code) {
+            // Checked here, not in the slow entry, so that entry stays as it was.
+            z = d128_subtract05Up_ctxnull(x, y, ctxnull);
+        } else {
+            z = d128_subtract_slow_rnd_ctxnull(x, y, rounding, ctxnull);
         }
     }
-    if (rounding.code == Round.ROUND_TIES_TO_EVEN.code and ctxnull == null) {
-        // A caller whose rounding direction is a variable: ties to even without a
-        // context takes d128_subtract_tte. Its inline test (one exponent, opposite
-        // signs) is not the one above, and its word paths assume that test missed.
-        return d128_subtract_tte(x, y);
-    }
-    if (rounding.code == Round.ROUND_05_UP.code) {
-        // Checked here, not in the slow entry, so that entry stays as it was.
-        return d128_subtract05Up_ctxnull(x, y, ctxnull);
-    }
-    return d128_subtract_slow_rnd_ctxnull(x, y, rounding, ctxnull);
+    return z;
 }
 
 // Slow entry: NaN operands, then everything else the fast entry did not
