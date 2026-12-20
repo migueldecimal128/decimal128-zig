@@ -1,6 +1,9 @@
 //! QUAD_TAB[n] is the four ASCII characters of n < 10^4 with leading zeros, the
-//! thousands in the low byte, 40 KB, built at compile time. Two entries make the
-//! eight-digit lane of d128_print.zig.
+//! thousands in the low byte, 40 KB, built at compile time. Every digit the library
+//! prints comes from it, four at a time: two entries make the eight-digit lane of
+//! d128_print.zig, and storeQuad writes four digits in one store.
+
+const std = @import("std");
 
 pub const QUAD_TAB: [10000]u32 = blk: {
     @setEvalBranchQuota(100000);
@@ -18,4 +21,10 @@ pub const QUAD_TAB: [10000]u32 = blk: {
 /// The four ASCII digits of n < 10^4, the first in the low byte.
 pub inline fn quadTab(n: u64) u32 {
     return QUAD_TAB[@intCast(n)];
+}
+
+/// Writes the four digits of n < 10^4 to p[0..3], the first at p[0], in one store on
+/// any host byte order.
+pub inline fn storeQuad(p: *[4]u8, n: u64) void {
+    std.mem.writeInt(u32, p, QUAD_TAB[@intCast(n)], .little);
 }

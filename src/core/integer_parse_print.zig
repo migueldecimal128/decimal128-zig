@@ -11,14 +11,11 @@ const std = @import("std");
 const ac = @import("d128_constants.zig");
 const tier0 = @import("../primitive/tier0.zig");
 const U128 = @import("../primitive/u128.zig").U128;
+const storeQuad = @import("quad_tab.zig").storeQuad;
 
 const ushr_64_64 = tier0.ushr_64_64;
 const hi32_64 = tier0.hi32_64;
 
-const M_U32_DIV_1E1: i64 = 0xCCCCCCCD;
-const S_U32_DIV_1E1: i64 = 35;
-const M_U32_DIV_1E2: i64 = 0x51EB851F;
-const S_U32_DIV_1E2: i64 = 37;
 const M_U64_DIV_1E4: i64 = 0x346DC5D63886594B;
 const S_U64_DIV_1E4_HI: i64 = 11;
 const M_U64_DIV_1E8: i64 = @bitCast(@as(u64, 0xABCC77118461CEFD));
@@ -89,32 +86,12 @@ pub fn u128ToASCII(digitPrintCount: i64, value: U128, ascii: []u8, off: i64) voi
     }
 }
 
+/// Writes the 8 digits of dw < 1e8 to ascii[offMaxx - 8 .. offMaxx - 1]: two QUAD_TAB stores.
 fn render8DigitsBeforeIndex(dw: i64, ascii: []u8, offMaxx: i64) void {
     const abcd = ushr_64_64(tier0.umulHi_64_64x64(dw, M_U64_DIV_1E4), S_U64_DIV_1E4_HI);
     const efgh = dw -% abcd *% 10000;
-
-    const ab = ushr_64_64(abcd *% M_U32_DIV_1E2, S_U32_DIV_1E2);
-    const cd = abcd -% ab *% 100;
-    const ef = ushr_64_64(efgh *% M_U32_DIV_1E2, S_U32_DIV_1E2);
-    const gh = efgh -% ef *% 100;
-
-    const a = ushr_64_64(ab *% M_U32_DIV_1E1, S_U32_DIV_1E1);
-    const b = ab -% a *% 10;
-    const c = ushr_64_64(cd *% M_U32_DIV_1E1, S_U32_DIV_1E1);
-    const d = cd -% c *% 10;
-    const e = ushr_64_64(ef *% M_U32_DIV_1E1, S_U32_DIV_1E1);
-    const f = ef -% e *% 10;
-    const g = ushr_64_64(gh *% M_U32_DIV_1E1, S_U32_DIV_1E1);
-    const h = gh -% g *% 10;
-
-    ascii[@intCast(offMaxx - 8)] = @as(u8, @intCast(a)) + ac.ascii_0;
-    ascii[@intCast(offMaxx - 7)] = @as(u8, @intCast(b)) + ac.ascii_0;
-    ascii[@intCast(offMaxx - 6)] = @as(u8, @intCast(c)) + ac.ascii_0;
-    ascii[@intCast(offMaxx - 5)] = @as(u8, @intCast(d)) + ac.ascii_0;
-    ascii[@intCast(offMaxx - 4)] = @as(u8, @intCast(e)) + ac.ascii_0;
-    ascii[@intCast(offMaxx - 3)] = @as(u8, @intCast(f)) + ac.ascii_0;
-    ascii[@intCast(offMaxx - 2)] = @as(u8, @intCast(g)) + ac.ascii_0;
-    ascii[@intCast(offMaxx - 1)] = @as(u8, @intCast(h)) + ac.ascii_0;
+    storeQuad(ascii[@intCast(offMaxx - 8)..][0..4], @bitCast(abcd));
+    storeQuad(ascii[@intCast(offMaxx - 4)..][0..4], @bitCast(efgh));
 }
 
 pub fn renderTailDigitsBeforeIndex(renderDigitCount: i64, value: i64, ascii: []u8, offMaxx: i64) void {
@@ -126,16 +103,7 @@ pub fn renderTailDigitsBeforeIndex(renderDigitCount: i64, value: i64, ascii: []u
         const t0 = ushr_64_64(tier0.umulHi_64_64x64(t, M_U64_DIV_1E4), S_U64_DIV_1E4_HI);
         const abcd = t -% t0 *% 10000;
         t = t0;
-        const ab = ushr_64_64(abcd *% M_U32_DIV_1E2, S_U32_DIV_1E2);
-        const cd = abcd -% ab *% 100;
-        const a = ushr_64_64(ab *% M_U32_DIV_1E1, S_U32_DIV_1E1);
-        const b = ab -% a *% 10;
-        const c = ushr_64_64(cd *% M_U32_DIV_1E1, S_U32_DIV_1E1);
-        const d = cd -% c *% 10;
-        ascii[@intCast(ib - 4)] = @as(u8, @intCast(a)) + ac.ascii_0;
-        ascii[@intCast(ib - 3)] = @as(u8, @intCast(b)) + ac.ascii_0;
-        ascii[@intCast(ib - 2)] = @as(u8, @intCast(c)) + ac.ascii_0;
-        ascii[@intCast(ib - 1)] = @as(u8, @intCast(d)) + ac.ascii_0;
+        storeQuad(ascii[@intCast(ib - 4)..][0..4], @bitCast(abcd));
         ib -= 4;
         remainingDigitCount -= 4;
     }

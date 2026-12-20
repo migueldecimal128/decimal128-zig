@@ -415,6 +415,17 @@ fn toDecimalPointString(sign: bool, qExp: i64, u128v: U128, digitLen: i64, ascii
     return totalLen;
 }
 
+/// Writes the n digits (1 to 4) of an exponent magnitude e < 10^4 to ascii[at..at+n]:
+/// one QUAD_TAB entry, its leading zeros shifted out, in one 4-byte store. The store's
+/// last 4 - n bytes land past the digits; every caller writes the exponent last, at the
+/// end of the string, into d128ToString's 64-byte buffer (the longest string is 42
+/// bytes), so they are inside it and never read.
+inline fn putExponentDigits(ascii: []u8, at: i64, e: i64, n: i64) void {
+    verify((e >= 0) and (e < 10000) and (n >= 1) and (n <= 4), "");
+    const i: usize = @intCast(at);
+    std.mem.writeInt(u32, ascii[i..][0..4], quadTab(@intCast(e)) >> @intCast(8 * (4 - n)), .little);
+}
+
 fn toExponentialString(sign: bool, eExp: i64, u128v: U128, digitLen: i64, ascii: []u8) i64 {
     const eExpMask = eExp >> 63;
     const eExpAbs = (eExp ^ eExpMask) - eExpMask;
@@ -435,7 +446,7 @@ fn toExponentialString(sign: bool, eExp: i64, u128v: U128, digitLen: i64, ascii:
     const iE = signLen + decimalPointLen + printedDigitLen;
     ascii[@intCast(iE)] = ac.ascii_E;
     ascii[@intCast(iE + 1)] = expSignByte;
-    ipp.renderTailDigitsBeforeIndex(expDigitLen, eExpAbs, ascii, totalLen);
+    putExponentDigits(ascii, totalLen - expDigitLen, eExpAbs, expDigitLen);
     return totalLen;
 }
 
@@ -502,7 +513,7 @@ fn toEngineeringString(sign: bool, eExp: i64, u128v: U128, digitLen: i64, ascii:
     if (adjustedExp != 0) {
         ascii[@intCast(i)] = ac.ascii_E;
         ascii[@intCast(i + 1)] = expSign;
-        ipp.uIntToASCII(expDigitLen, adjustedExpAbs, ascii, i + 2);
+        putExponentDigits(ascii, i + 2, adjustedExpAbs, expDigitLen);
     }
     return totalLen;
 }
@@ -524,7 +535,7 @@ fn toCoefficientQExpString(sign: bool, qExp: i64, u128v: U128, digitLen: i64, as
     i += 1;
     ascii[@intCast(i)] = expSignByte;
     i += 1;
-    ipp.u64ToASCII(expDigitLen, qExpAbs, ascii, i);
+    putExponentDigits(ascii, i, qExpAbs, expDigitLen);
     i += expDigitLen;
     verify(i == totalLen, "");
     return totalLen;
