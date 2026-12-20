@@ -18,6 +18,7 @@ const arith = @import("../primitive/u128_arith.zig");
 const U128 = @import("../primitive/u128.zig").U128;
 const verify = @import("../verify.zig").verify;
 const umulHi_64_64x64 = @import("../primitive/tier0.zig").umulHi_64_64x64;
+const quadTab = @import("quad_tab.zig").quadTab;
 
 pub const FORMAT_AUTO: i64 = 0;
 pub const FORMAT_EXPONENTIAL: i64 = 1;
@@ -94,15 +95,11 @@ inline fn storeLane(out: []u8, at: i64, lane: u64) void {
     std.mem.writeInt(u64, out[i..][0..8], lane, .little);
 }
 
-/// v < 1e8 -> its 8 decimal digits as one lane. Splits by 1e4 (multiply-high), then
-/// divides every packed group by 100 and by 10 at once (multiply-shift-mask).
+/// v < 1e8 -> its 8 decimal digits as one lane: v / 1e4 by multiply-high, then one
+/// QUAD_TAB entry for each half.
 inline fn render8Lane(v: u64) u64 {
     const hi = mulHiLane(v, M_U64_DIV_1E4_LANE) >> 11;
-    var x = hi | ((v - hi * 10000) << 32);
-    const y = ((x *% 10486) >> 20) & 0x0000007F0000007F;
-    x = y | ((x -% y *% 100) << 16);
-    const z = ((x *% 103) >> 10) & 0x000F000F000F000F;
-    return (z | ((x -% z *% 10) << 8)) | LANE_DIGIT_ZEROS;
+    return @as(u64, quadTab(hi)) | (@as(u64, quadTab(v - hi * 10000)) << 32);
 }
 
 /// Builds only the lanes `u` needs: one below 1e8, two below 1e16, else three.
