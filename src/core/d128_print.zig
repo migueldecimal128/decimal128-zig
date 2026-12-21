@@ -277,14 +277,16 @@ noinline fn formatShortPath(x: D128, formatStyle: i64, out: [*]u8) callconv(.c) 
         const c = d.d128_u128(x);
         const qExp = d.d128_qExp(x);
         const cu: u64 = @bitCast(c.dw0());
-        const finiteHiZero = @intFromBool(d.d128_isFIN(x)) & @intFromBool(c.dw1() == 0);
-        const short = finiteHiZero & @intFromBool(cu < SHORT_COEFF) &
+        // No finite test: a non-finite value has NON_FINITE_BIAS in its coefficient's
+        // high bits (and a qExp above the finite range), so both path tests reject it.
+        const hiZero = @intFromBool(c.dw1() == 0);
+        const short = hiZero & @intFromBool(cu < SHORT_COEFF) &
             @intFromBool(@as(u64, @bitCast(qExp - MIN_PLAIN_EXPONENT)) <= @as(u64, @bitCast(-MIN_PLAIN_EXPONENT)));
         if (pathCondition(short) != 0) {
             const s: u64 = if (d.d128_signFlag(x)) 1 else 0;
             return toShortString(s, @bitCast(-qExp), cu, out);
         }
-        const twoLane = finiteHiZero & @intFromBool(qExp == 0) & @intFromBool(cu < TWO_LANE_COEFF);
+        const twoLane = hiZero & @intFromBool(qExp == 0) & @intFromBool(cu < TWO_LANE_COEFF);
         if (pathCondition(twoLane) != 0) {
             const s: u64 = if (d.d128_signFlag(x)) 1 else 0;
             return toTwoLaneIntegerString(s, cu, out);
