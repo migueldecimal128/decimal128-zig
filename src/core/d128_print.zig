@@ -230,6 +230,33 @@ inline fn sh(v: u64) u6 {
     return @truncate(v);
 }
 
+// MARK: - Two-lane integer path: coefficient from 10^8 to below 10^16, qExp 0
+//
+// Every style d128_format takes it for writes these integers in plain notation. The
+// coefficient splits into hi = c / 10^8 (1 to 8 digits, by multiply-high) and lo, its
+// last eight digits; render8Lane gives each as one lane of eight ASCII digits. The hi
+// lane, shifted down past its leading zeros, is stored at out + s; the lo lane, always
+// eight digits, is stored right after hi's digits, over the zero bytes the first store
+// left past them. Two 8-byte stores and the NUL; no branch depends on the value. The
+// bytes written stay inside the 64 bytes out must hold: the NUL, the last, is at most
+// out[17].
+
+const TWO_LANE_COEFF: u64 = LANE_1E8 * LANE_1E8; // 10^16
+
+/// Integer output of 10^8 <= c < 10^16 after a sign of length s (0 or 1): writes out
+/// and the NUL, returns the length.
+inline fn toTwoLaneIntegerString(s: u64, c: u64, out: [*]u8) i64 {
+    const hi = mulHiLane(c, M_U64_DIV_1E8_LANE) >> 26;
+    const lo = c - hi * LANE_1E8;
+    const t: u64 = (64 - @as(u64, @clz(hi))) * 1233 >> 12;
+    const nh: u64 = t + @intFromBool(hi >= @as(u64, @bitCast(pow10_128_dw0(@intCast(t))))); // hi's digits, 1 to 8
+    out[0] = ac.ascii_minus; // overwritten by the first digit unless the sign is set
+    storeLane(out, @intCast(s), render8Lane(hi) >> sh(8 *% (8 -% nh)));
+    storeLane(out, @intCast(s + nh), render8Lane(lo));
+    out[s + nh + 8] = 0;
+    return @intCast(s + nh + 8);
+}
+
 /// Renders `x` as text in `formatStyle`, one of the `FORMAT_*` styles. Writes into
 /// `out` (NUL-terminated; `out` must hold >= 64 bytes) and returns the string
 /// length.
@@ -239,20 +266,39 @@ pub inline fn d128_format(x: D128, formatStyle: i64, out: []u8) i64 {
 }
 
 // d128_format's entry: D128 in two registers (callconv(.c) and an extern struct), the
-// short path inline, the rest in formatPastShortPath, reached by a tail call, so the
-// short path does not set up the frame (and save the registers) that the others need.
+// short path and the two-lane integer path inline, the rest in formatPastShortPath,
+// reached by a tail call, so these two do not set up the frame (and save the registers)
+// that the others need. Each path's tests are one branch-free chain and one branch
+// (pathCondition); left to LLVM, they become a branch per test, shared between the two
+// paths, and the short path then costs more through Decimal128.format.
 noinline fn formatShortPath(x: D128, formatStyle: i64, out: [*]u8) callconv(.c) i64 {
-    if (((formatStyle == FORMAT_AUTO) or (formatStyle == FORMAT_ENGINEERING)) and d.d128_isFIN(x)) {
+    if ((formatStyle == FORMAT_AUTO) or (formatStyle == FORMAT_ENGINEERING)) {
         const c = d.d128_u128(x);
         const qExp = d.d128_qExp(x);
-        if ((c.dw1() == 0) and (@as(u64, @bitCast(c.dw0())) < SHORT_COEFF) and
-            (@as(u64, @bitCast(qExp - MIN_PLAIN_EXPONENT)) <= @as(u64, @bitCast(-MIN_PLAIN_EXPONENT))))
-        {
+        const cu: u64 = @bitCast(c.dw0());
+        const finiteHiZero = @intFromBool(d.d128_isFIN(x)) & @intFromBool(c.dw1() == 0);
+        const short = finiteHiZero & @intFromBool(cu < SHORT_COEFF) &
+            @intFromBool(@as(u64, @bitCast(qExp - MIN_PLAIN_EXPONENT)) <= @as(u64, @bitCast(-MIN_PLAIN_EXPONENT)));
+        if (pathCondition(short) != 0) {
             const s: u64 = if (d.d128_signFlag(x)) 1 else 0;
-            return toShortString(s, @bitCast(-qExp), @bitCast(c.dw0()), out);
+            return toShortString(s, @bitCast(-qExp), cu, out);
+        }
+        const twoLane = finiteHiZero & @intFromBool(qExp == 0) & @intFromBool(cu < TWO_LANE_COEFF);
+        if (pathCondition(twoLane) != 0) {
+            const s: u64 = if (d.d128_signFlag(x)) 1 else 0;
+            return toTwoLaneIntegerString(s, cu, out);
         }
     }
     return @call(.always_tail, formatPastShortPath, .{ x, formatStyle, out });
+}
+
+/// A path condition (0 or 1), passed through an empty asm statement so that LLVM
+/// computes it whole and branches once on it. It changes no value.
+inline fn pathCondition(v: u1) u64 {
+    return asm (""
+        : [ret] "=r" (-> u64),
+        : [v] "0" (@as(u64, v)),
+    );
 }
 
 noinline fn formatPastShortPath(x: D128, formatStyle: i64, out: [*]u8) callconv(.c) i64 {
