@@ -183,17 +183,19 @@ fn toDecimalPointString64(s: i64, u: u64, n: i64, f: i64, out: [*]u8) i64 {
 //
 // Every style d128_format takes it for writes these values in plain notation: the
 // digits, with a point inside them or after "0." and zeros. No branch depends on the
-// value. render8Lane gives all eight digits, zeros on the left, the last in the top
-// byte. The head of the output, its first bytes left-aligned, is the lane shifted down
-// past the digits not shown, with the digits after the point moved up a byte. The head
-// word holds eight bytes: up to eight ASCII digits, or the point and up to seven. One
-// 8-byte store writes it at out + s; the sign, at out[0], only moves where it lands. The
-// point goes inside the digits, so with eight digits shown it pushes the last digit off
-// the top of the word, and one byte store writes the last digit again (the lane's top
-// byte). The head's bytes past the result are scratch inside the 64 bytes out must hold.
-// This replaced exact-length stores (three bytes and three 4-byte words of head and
-// tail, with a scratch buffer for results shorter than four): 3.9 -> 2.75 ns on the
-// short rows (M3 Pro). The masks on the shift counts change no value.
+// value. render8Lane gives all eight digits as ASCII digits, zeros on the left, the last
+// in the top byte. Two overlapping 8-byte stores write the result. The first, at
+// out + s, is the shown digits, contiguous: the lane shifted down past the digits not
+// shown. The second, at the point's place, is the point followed by the f digits after
+// it (the lane's top f bytes), and writes those digits again one byte to the right. With
+// f = 0 the point lands where the NUL then goes. The sign, at out[0], only moves where
+// the stores land. The bytes past the result are scratch inside the 64 bytes out must
+// hold (the furthest is out[16]). The masks on the shift counts change no value.
+//
+// This replaced building the result in one register (the digits after the point moved
+// up a byte by masks, the point ORed in, and a byte store for the last digit when the
+// point pushed it off the word), 2.7 -> 2.3 ns on the short rows; that had replaced
+// exact-length stores with a scratch buffer, 3.9 -> 2.75 ns (M3 Pro).
 
 const SHORT_COEFF: u64 = 100000000; // 10^8
 
@@ -209,18 +211,17 @@ inline fn toShortString(s: u64, f: u64, c: u64, out: [*]u8) i64 {
     const shown: u64 = if (n > f + 1) n else f + 1;
     const dot: u64 = (f + 7) >> 3; // points in the output: 1 if f is not zero
     const total = shown + dot;
-    const pt: u64 = @as(u64, ac.ascii_dot) * dot;
 
-    // Head: the shown digits from the bottom byte, the point after the first shown - f
-    // of them, the rest moved up.
-    const hw = w >> sh(8 *% (8 -% shown));
+    // Digits: the shown ones, contiguous, from the bottom byte. Point: the point, then
+    // the f digits after it (the lane's top f bytes), stored over the digits from the
+    // point's place on. With f = 0 the point lands where the NUL goes.
+    const digits = w >> sh(8 *% (8 -% shown));
+    const point = ((w >> sh(8 *% (8 -% f))) << 8) | @as(u64, ac.ascii_dot);
     const before = shown - f;
-    const lm = ~@as(u64, 0) >> sh(64 -% 8 * before);
-    const head = (hw & lm) | ((hw & ~lm) << 8) | (pt << sh(8 * before));
 
     out[0] = ac.ascii_minus; // overwritten by the first digit unless the sign is set
-    storeLane(out, @intCast(s), head);
-    out[s + total - 1] = @truncate(w >> 56);
+    storeLane(out, @intCast(s), digits);
+    storeLane(out, @intCast(s + before), point);
     out[s + total] = 0;
     return @intCast(s + total);
 }
