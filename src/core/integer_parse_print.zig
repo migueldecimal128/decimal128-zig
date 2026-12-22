@@ -11,7 +11,7 @@ const std = @import("std");
 const ac = @import("d128_constants.zig");
 const tier0 = @import("../primitive/tier0.zig");
 const U128 = @import("../primitive/u128.zig").U128;
-const storeQuad = @import("quad_tab.zig").storeQuad;
+const storeAscii4Digits = @import("ascii_4_digits.zig").storeAscii4Digits;
 
 const ushr_64_64 = tier0.ushr_64_64;
 const hi32_64 = tier0.hi32_64;
@@ -48,7 +48,7 @@ pub fn u64ToASCII(digitPrintCount: i64, value: i64, ascii: []u8, off: i64) void 
 
 /// Render the low `digitPrintCount` decimal digits of `value` into `ascii`
 /// starting at `off`. Returns `digitPrintCount`.
-pub fn u128ToASCII(digitPrintCount: i64, value: U128, ascii: []u8, off: i64) void {
+pub fn renderU128(digitPrintCount: i64, value: U128, ascii: []u8, off: i64) void {
     var hi = value.dw1();
     var lo = value.dw0();
     var ich = off + digitPrintCount;
@@ -86,12 +86,13 @@ pub fn u128ToASCII(digitPrintCount: i64, value: U128, ascii: []u8, off: i64) voi
     }
 }
 
-/// Writes the 8 digits of dw < 1e8 to ascii[offMaxx - 8 .. offMaxx - 1]: two QUAD_TAB stores.
+/// Writes the 8 digits of dw < 1e8 to ascii[offMaxx - 8 .. offMaxx - 1]: two
+/// ASCII_4_DIGIT_TABLE stores.
 fn render8DigitsBeforeIndex(dw: i64, ascii: []u8, offMaxx: i64) void {
     const abcd = ushr_64_64(tier0.umulHi_64_64x64(dw, M_U64_DIV_1E4), S_U64_DIV_1E4_HI);
     const efgh = dw -% abcd *% 10000;
-    storeQuad(ascii[@intCast(offMaxx - 8)..][0..4], @bitCast(abcd));
-    storeQuad(ascii[@intCast(offMaxx - 4)..][0..4], @bitCast(efgh));
+    storeAscii4Digits(ascii[@intCast(offMaxx - 8)..][0..4], @bitCast(abcd));
+    storeAscii4Digits(ascii[@intCast(offMaxx - 4)..][0..4], @bitCast(efgh));
 }
 
 pub fn renderTailDigitsBeforeIndex(renderDigitCount: i64, value: i64, ascii: []u8, offMaxx: i64) void {
@@ -103,7 +104,7 @@ pub fn renderTailDigitsBeforeIndex(renderDigitCount: i64, value: i64, ascii: []u
         const t0 = ushr_64_64(tier0.umulHi_64_64x64(t, M_U64_DIV_1E4), S_U64_DIV_1E4_HI);
         const abcd = t -% t0 *% 10000;
         t = t0;
-        storeQuad(ascii[@intCast(ib - 4)..][0..4], @bitCast(abcd));
+        storeAscii4Digits(ascii[@intCast(ib - 4)..][0..4], @bitCast(abcd));
         ib -= 4;
         remainingDigitCount -= 4;
     }
