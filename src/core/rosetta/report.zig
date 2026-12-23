@@ -110,8 +110,8 @@ pub const Report = struct {
         const dir = std.testing.environ.getAlloc(self.a, "ROSETTA_REPORT_DIR") catch "";
         if (dir.len != 0) {
             const path = std.fmt.allocPrint(self.a, "{s}/{s}-{s}-{s}.txt", .{ dir, shared.PORT, self.runner, self.source }) catch @panic("oom");
-            appendLine(path, line) catch {
-                std.debug.print("rosetta: cannot append to {s}\n", .{path});
+            appendLine(path, line) catch |err| {
+                std.debug.print("rosetta: cannot append to {s}: {s}\n", .{ path, @errorName(err) });
                 std.debug.print("{s}", .{line});
                 return;
             };
@@ -125,7 +125,8 @@ pub const Report = struct {
     /// the open, and the line written at its end, before it is closed.
     fn appendLine(path: []const u8, line: []const u8) !void {
         const io = std.testing.io;
-        const f = try std.Io.Dir.cwd().createFile(io, path, .{ .truncate = false, .lock = .exclusive });
+        // .read: on Windows the length query needs read access (FILE_READ_ATTRIBUTES).
+        const f = try std.Io.Dir.cwd().createFile(io, path, .{ .read = true, .truncate = false, .lock = .exclusive });
         defer f.close(io);
         try f.writePositionalAll(io, line, try f.length(io));
     }
