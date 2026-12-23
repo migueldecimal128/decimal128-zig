@@ -100,6 +100,36 @@ pub const Report = struct {
         return r;
     }
 
+    /// Print one report line. With ROSETTA_REPORT_DIR set (CI), the line is
+    /// appended to <dir>/<port>-<runner>-<source>.txt instead of going to
+    /// stderr: opened, written whole and closed, so that runners in parallel
+    /// never split a line. The CI step prints the totals and problems from
+    /// those files.
+    fn emit(self: *const Report, comptime fmt: []const u8, args: anytype) void {
+        const line = std.fmt.allocPrint(self.a, fmt, args) catch @panic("oom");
+        const dir = std.testing.environ.getAlloc(self.a, "ROSETTA_REPORT_DIR") catch "";
+        if (dir.len != 0) {
+            const path = std.fmt.allocPrint(self.a, "{s}/{s}-{s}-{s}.txt", .{ dir, shared.PORT, self.runner, self.source }) catch @panic("oom");
+            appendLine(path, line) catch {
+                std.debug.print("rosetta: cannot append to {s}\n", .{path});
+                std.debug.print("{s}", .{line});
+                return;
+            };
+            return;
+        }
+        std.debug.print("{s}", .{line});
+    }
+
+    /// Append `line` to the file at `path` in one write. std.Io has no
+    /// append-mode open, so the file is held under an exclusive lock from
+    /// the open, and the line written at its end, before it is closed.
+    fn appendLine(path: []const u8, line: []const u8) !void {
+        const io = std.testing.io;
+        const f = try std.Io.Dir.cwd().createFile(io, path, .{ .truncate = false, .lock = .exclusive });
+        defer f.close(io);
+        try f.writePositionalAll(io, line, try f.length(io));
+    }
+
     fn mismatch(self: *Report, comptime fmt: []const u8, args: anytype) void {
         self.mismatches.append(self.a, std.fmt.allocPrint(self.a, fmt, args) catch "oom") catch {};
     }
@@ -115,7 +145,7 @@ pub const Report = struct {
         failures: []const []const u8,
     ) void {
         const c = passed + skipped + failed;
-        std.debug.print("ROSETTA {s} {s} {s} {s} cases={d} passed={d} skipped={d} failed={d}\n", .{ shared.PORT, self.runner, self.source, name, c, passed, skipped, failed });
+        self.emit("ROSETTA {s} {s} {s} {s} cases={d} passed={d} skipped={d} failed={d}\n", .{ shared.PORT, self.runner, self.source, name, c, passed, skipped, failed });
         self.cases += c;
         self.passed += passed;
         self.skipped += skipped;
@@ -141,7 +171,7 @@ pub const Report = struct {
     /// Print the source total and its skip reasons; every expected row of this
     /// runner and source must have been reported.
     pub fn finish(self: *Report) void {
-        std.debug.print("ROSETTA {s} {s} {s} TOTAL cases={d} passed={d} skipped={d} failed={d}\n", .{ shared.PORT, self.runner, self.source, self.cases, self.passed, self.skipped, self.failed });
+        self.emit("ROSETTA {s} {s} {s} TOTAL cases={d} passed={d} skipped={d} failed={d}\n", .{ shared.PORT, self.runner, self.source, self.cases, self.passed, self.skipped, self.failed });
         const Ctx = struct {
             keys: [][]const u8,
             pub fn lessThan(ctx: @This(), x: usize, y: usize) bool {
@@ -151,7 +181,7 @@ pub const Report = struct {
         self.reasons.sort(Ctx{ .keys = self.reasons.keys() });
         var it = self.reasons.iterator();
         while (it.next()) |e| {
-            std.debug.print("ROSETTA-SKIP {s} {s} {s} {d} {s}\n", .{ shared.PORT, self.runner, self.source, e.value_ptr.*, e.key_ptr.* });
+            self.emit("ROSETTA-SKIP {s} {s} {s} {d} {s}\n", .{ shared.PORT, self.runner, self.source, e.value_ptr.*, e.key_ptr.* });
         }
         self.checkRows(self.reported.items);
     }
@@ -178,7 +208,7 @@ pub const Report = struct {
     /// The selection verdict: no file/row mismatches (no cases need have run).
     pub fn checkRowsOnly(self: *const Report) !void {
         for (self.mismatches.items) |m| {
-            std.debug.print("ROSETTA-MISMATCH {s} {s} {s} {s}\n", .{ shared.PORT, self.runner, self.source, m });
+            self.emit("ROSETTA-MISMATCH {s} {s} {s} {s}\n", .{ shared.PORT, self.runner, self.source, m });
         }
         if (self.mismatches.items.len != 0) return error.RosettaExpectedMismatch;
     }
@@ -186,7 +216,7 @@ pub const Report = struct {
     /// The test-side verdict: cases ran, no failures, no count mismatches.
     pub fn check(self: *const Report) !void {
         for (self.mismatches.items) |m| {
-            std.debug.print("ROSETTA-MISMATCH {s} {s} {s} {s}\n", .{ shared.PORT, self.runner, self.source, m });
+            self.emit("ROSETTA-MISMATCH {s} {s} {s} {s}\n", .{ shared.PORT, self.runner, self.source, m });
         }
         if (self.failed != 0) {
             for (self.failures.items) |f| std.debug.print("----\n{s}\n", .{f});

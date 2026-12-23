@@ -49,19 +49,61 @@ jobs:
       # below repeat it under other modes and skip the Cairo vectors (8.9M cases,
       # -Dcairo=false), whose verdict they would not change.
       - name: Test (Debug)
-        run: zig build test
+        env:
+          ROSETTA_REPORT_DIR: ${{ github.workspace }}/rosetta-report/test
+        shell: bash
+        run: |
+          mkdir -p "$ROSETTA_REPORT_DIR"
+          zig build test
 
       - name: Test (Debug, assertions armed)
-        run: zig build test -Dverify -Dcairo=false
+        env:
+          ROSETTA_REPORT_DIR: ${{ github.workspace }}/rosetta-report/verify
+        shell: bash
+        run: |
+          mkdir -p "$ROSETTA_REPORT_DIR"
+          zig build test -Dverify -Dcairo=false
 
       - name: Test (ReleaseSafe)
-        run: zig build test -Doptimize=ReleaseSafe -Dcairo=false
+        env:
+          ROSETTA_REPORT_DIR: ${{ github.workspace }}/rosetta-report/release-safe
+        shell: bash
+        run: |
+          mkdir -p "$ROSETTA_REPORT_DIR"
+          zig build test -Doptimize=ReleaseSafe -Dcairo=false
 
       - name: Test (ReleaseSafe, assertions armed)
-        run: zig build test -Doptimize=ReleaseSafe -Dverify -Dcairo=false
+        env:
+          ROSETTA_REPORT_DIR: ${{ github.workspace }}/rosetta-report/release-safe-verify
+        shell: bash
+        run: |
+          mkdir -p "$ROSETTA_REPORT_DIR"
+          zig build test -Doptimize=ReleaseSafe -Dverify -Dcairo=false
 
       - name: Test (ReleaseFast)
-        run: zig build test -Doptimize=ReleaseFast -Dcairo=false
+        env:
+          ROSETTA_REPORT_DIR: ${{ github.workspace }}/rosetta-report/release-fast
+        shell: bash
+        run: |
+          mkdir -p "$ROSETTA_REPORT_DIR"
+          zig build test -Doptimize=ReleaseFast -Dcairo=false
 
       - name: Test (ReleaseSmall)
-        run: zig build test -Doptimize=ReleaseSmall -Dcairo=false
+        env:
+          ROSETTA_REPORT_DIR: ${{ github.workspace }}/rosetta-report/release-small
+        shell: bash
+        run: |
+          mkdir -p "$ROSETTA_REPORT_DIR"
+          zig build test -Doptimize=ReleaseSmall -Dcairo=false
+
+      - name: Rosetta totals
+        if: always()
+        shell: bash
+        run: bash .github/rosetta-totals.sh
+      - name: Upload Rosetta reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rosetta-report-${{ matrix.os }}
+          path: rosetta-report/
+          if-no-files-found: ignore
