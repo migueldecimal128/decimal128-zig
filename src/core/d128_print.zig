@@ -294,9 +294,16 @@ noinline fn formatDigitPaths(x: D128, formatStyle: i64, out: [*]u8) callconv(.c)
     return @call(generalPathCall, renderDecimalGeneral, .{ x, formatStyle, out });
 }
 
-// The general path is a tail call where the compiler can make one: LLVM can, Zig's own
-// x86_64 backend (Debug builds on x86_64) cannot, and there it is an ordinary call.
-const generalPathCall: std.builtin.CallModifier = if (builtin.zig_backend == .stage2_llvm) .always_tail else .auto;
+// The general path is a tail call where the compiler can make one and the D128 arrives
+// in registers. Zig's own x86_64 backend (Debug builds on x86_64) cannot make one. On
+// Windows x64 the C calling convention passes a 16-byte struct by reference, a pointer
+// to a copy in the caller's frame, which a tail call would release before the callee
+// reads it. Elsewhere it is an ordinary call.
+const generalPathCall: std.builtin.CallModifier =
+    if (builtin.zig_backend == .stage2_llvm and !(builtin.os.tag == .windows and builtin.cpu.arch == .x86_64))
+        .always_tail
+    else
+        .auto;
 
 /// A path condition (0 or 1), passed through an empty asm statement so that LLVM
 /// computes it whole and branches once on it. It changes no value.
