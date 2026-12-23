@@ -10,6 +10,7 @@
 //! the caller's NUL-terminated output.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const d = @import("d128.zig");
 const D128 = d.D128;
 const ac = @import("d128_constants.zig");
@@ -290,8 +291,12 @@ noinline fn formatDigitPaths(x: D128, formatStyle: i64, out: [*]u8) callconv(.c)
             return renderInteger16Digits(s, cu, out);
         }
     }
-    return @call(.always_tail, renderDecimalGeneral, .{ x, formatStyle, out });
+    return @call(generalPathCall, renderDecimalGeneral, .{ x, formatStyle, out });
 }
+
+// The general path is a tail call where the compiler can make one: LLVM can, Zig's own
+// x86_64 backend (Debug builds on x86_64) cannot, and there it is an ordinary call.
+const generalPathCall: std.builtin.CallModifier = if (builtin.zig_backend == .stage2_llvm) .always_tail else .auto;
 
 /// A path condition (0 or 1), passed through an empty asm statement so that LLVM
 /// computes it whole and branches once on it. It changes no value.
