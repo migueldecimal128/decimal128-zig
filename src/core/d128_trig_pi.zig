@@ -25,7 +25,8 @@ const ctx_mod = @import("context.zig");
 const Context = ctx_mod.Context;
 const Round = @import("round.zig").Round;
 const ft = @import("finalize_tte.zig"); // digitLen_u128
-const fx = @import("fixed_point_exp_log.zig"); // fixedTen, low64, high64
+const fx = @import("fixed_point_exp_log.zig"); // low64, high64
+const mpe = @import("multi_precision_elementary.zig"); // powerOfTen128
 const fpe = @import("fixed_point_elementary.zig"); // fixedNudge
 const fpt = @import("fixed_point_trig.zig"); // fixedPointTrigPi, fixedFractionOfTen
 const base2_float_kernel = @import("base2_float_kernel.zig"); // TrigPiFunction, base2FloatTrigPi
@@ -71,7 +72,7 @@ fn trigPi(fun: TrigPiFunction, x: D128, rounding: Round, ctxnull: ?*Context) D12
     }
     // |x| = m + lo / 10^k, m odd or even
     var odd: bool = undefined;
-    const dd = fx.fixedTen(k);
+    const dd = mpe.powerOfTen128(k);
     var lo = fpt.fixedFractionOfTen(c, k, &odd);
     if (lo == 0) {
         if (fun == .TRIG_PI_FUNCTION_COS) return one(odd, ctxnull);

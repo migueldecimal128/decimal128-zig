@@ -39,12 +39,13 @@ const residue = @import("../primitive/residue.zig");
 const U128 = @import("../primitive/u128.zig").U128;
 const ft = @import("finalize_tte.zig"); // p10lo, p10hi, pow10_4, bitLen_u64, digitLen_u128, add64, sub64
 const fx = @import("fixed_point_exp_log.zig");
+const mpe = @import("multi_precision_elementary.zig"); // powerOfTen128
 const tables = @import("../primitive/elementary_tables.zig");
 
-const FixedThreeWords = fx.FixedThreeWords;
+const Fixed192 = fx.Fixed192;
 const low64 = fx.low64;
 const high64 = fx.high64;
-const wordsToUnsigned128 = fx.wordsToUnsigned128;
+const pack_128_64x64 = fx.pack_128_64x64;
 
 /// The bases of the logarithms. They are the values d128_logp1_expm1.zig's LOGP1_BASE_*
 /// use.
@@ -70,12 +71,12 @@ pub inline fn fixedDecimal(m: [*]const u64, n: usize, sh: i64, guess: *i64, wind
     while (true) : (tries += 1) {
         if ((tries == 4) or (dg > 33) or (dg < -42)) return null;
         const t = ft.pow10_4(33 - dg);
-        fx.wordsMultiply(@as([*]u64, &p) + 1, m, n, &t, 4); // and 64 more fraction bits, so that sh + 64 >= 256
-        fx.wordsShiftRight(&o, 7, &p, n + 5, sh - 192);
-        z = wordsToUnsigned128(o[5], o[4]);
-        if ((o[6] != 0) or (z >= fx.fixedTen(34))) {
+        fx.mul_u64Array(@as([*]u64, &p) + 1, m, n, &t, 4); // and 64 more fraction bits, so that sh + 64 >= 256
+        fx.shr_u64Array(&o, 7, &p, n + 5, sh - 192);
+        z = pack_128_64x64(o[5], o[4]);
+        if ((o[6] != 0) or (z >= mpe.powerOfTen128(34))) {
             dg += 1;
-        } else if (z < fx.fixedTen(33)) {
+        } else if (z < mpe.powerOfTen128(33)) {
             dg -= 1;
         } else {
             break;
@@ -122,8 +123,8 @@ pub inline fn fixedNudge(neg: bool, c_in: u128, q_in: i64, above: bool, rounding
     var q = q_in - pad;
     if (above) return roundFixed(neg, c, false, q, rounding, ctxnull);
     // 10^33 less a little is 10^34 - 1 tenths and a little
-    if (c == fx.fixedTen(33)) {
-        c = fx.fixedTen(34);
+    if (c == mpe.powerOfTen128(33)) {
+        c = mpe.powerOfTen128(34);
         q -= 1;
     }
     return roundFixed(neg, c - 1, true, q, rounding, ctxnull);
@@ -163,7 +164,7 @@ inline fn wholeNumber(c_in: u128, q: i64) ?u64 {
     var k = -q;
     while (k > 0) { // c / 10^-q, 19 digits at a time, while nothing is left over
         const step = if (k < 19) k else 19;
-        const qr = fx.unsignedDividePow10(c, step);
+        const qr = fx.divPow10_q128r64_128(c, step);
         if (qr.r != 0) return null;
         c = qr.q;
         k -= step;
@@ -176,7 +177,7 @@ pub fn fixedPointExp(x: D128, rounding: Round, ctxnull: ?*Context) ?D128 {
     const a = fixedOperand(x);
     if ((a.sci > 4) or (a.sci < -35)) return null;
     var o: [5]u64 = undefined;
-    fx.toFixed(&o, a.c, a.q);
+    fx.ofDecimal_fixed64_256(&o, a.c, a.q);
     if (o[4] > 14200) return null;
     const r = fx.expFixed(&o, a.neg, 0, false, 74) orelse return null;
     return roundFixed(false, r.z, r.aboveHalf, r.e10, rounding, ctxnull);
@@ -195,24 +196,24 @@ pub fn fixedPointExp10(x: D128, rounding: Round, ctxnull: ?*Context) ?D128 {
             // The preferred exponent is 0 (IEEE 754-2019 9.2.2); this is as near as 34 digits
             // allow.
             const zeros: i64 = if (n <= 0) 0 else (if (n < 33) n else 33);
-            return D128.from_sign_qexp_coeff(false, n - zeros, U128{ .v = fx.fixedTen(zeros) });
+            return D128.from_sign_qexp_coeff(false, n - zeros, U128{ .v = mpe.powerOfTen128(zeros) });
         }
     }
     var o: [5]u64 = undefined;
     var p: [9]u64 = undefined;
-    fx.toFixed(&o, a.c, a.q);
+    fx.ofDecimal_fixed64_256(&o, a.c, a.q);
     // x = n + the fraction, which is then at least 0
     var n: i64 = @intCast(o[4]);
     if (a.neg) {
         n = -n - @as(i64, @intFromBool((o[0] | o[1] | o[2] | o[3]) != 0));
-        fx.wordsNegate(&o, 4);
+        fx.neg_u64Array(&o, 4);
     }
     if ((n > 6144) or (n < -6144)) return null;
     // Times ln 10. The error is below 2^-240.
-    fx.wordsMultiply(&p, &o, 4, &tables.FIXED_LN10, 4);
+    fx.mul_u64Array(&p, &o, 4, &tables.FIXED_LN10, 4);
     var carry: u64 = 0;
     for (0..4) |i| { // FIXED_LN10 is ln 10 - 2
-        const t = wordsToUnsigned128(o[i] >> 63, o[i] << 1) +% p[i + 4] +% carry;
+        const t = pack_128_64x64(o[i] >> 63, o[i] << 1) +% p[i + 4] +% carry;
         p[i + 4] = low64(t);
         carry = high64(t);
     }
@@ -224,7 +225,7 @@ pub fn fixedPointExp10(x: D128, rounding: Round, ctxnull: ?*Context) ?D128 {
 /// o = o ln 2, o having 256 fraction bits and an integer word. It is low by less than 2^-240.
 inline fn timesLn2(o: *[5]u64) void {
     var p: [9]u64 = undefined;
-    fx.wordsMultiply(&p, o, 5, &tables.FIXED_LN2, 4);
+    fx.mul_u64Array(&p, o, 5, &tables.FIXED_LN2, 4);
     for (0..5) |i| o[i] = p[i + 4];
 }
 
@@ -234,7 +235,7 @@ pub fn fixedPointExp2(x: D128, rounding: Round, ctxnull: ?*Context) ?D128 {
     if ((a.sci > 4) or (a.sci < -35)) return null;
     // |x| ln 2. It is low by less than 2^-240.
     var o: [5]u64 = undefined;
-    fx.toFixed(&o, a.c, a.q);
+    fx.ofDecimal_fixed64_256(&o, a.c, a.q);
     timesLn2(&o);
     if (o[4] > 14200) return null;
     const r = fx.expFixed(&o, a.neg, 0, false, 74) orelse return null;
@@ -247,10 +248,10 @@ pub fn fixedPointExp2(x: D128, rounding: Round, ctxnull: ?*Context) ?D128 {
 /// 2^-240.
 inline fn timesLn10(o: *[5]u64) void {
     var p: [9]u64 = undefined;
-    fx.wordsMultiply(&p, o, 5, &tables.FIXED_LN10, 4);
+    fx.mul_u64Array(&p, o, 5, &tables.FIXED_LN10, 4);
     var carry: u64 = 0;
     for (0..5) |i| { // FIXED_LN10 is ln 10 - 2; the integer word stays below 2^15
-        const t = wordsToUnsigned128(o[i] >> 63, o[i] << 1) +% p[i + 4] +% carry;
+        const t = pack_128_64x64(o[i] >> 63, o[i] << 1) +% p[i + 4] +% carry;
         o[i] = low64(t);
         carry = high64(t);
     }
@@ -262,21 +263,21 @@ inline fn expMinusOneNear0(neg: bool, p: [*]const u64, n: usize, sh: i64, guess:
     var top: usize = n - 1;
     while (p[top] == 0) top -= 1;
     const cut = 64 * @as(i64, @intCast(top)) + ft.bitLen_u64(p[top]) - 192;
-    var z: FixedThreeWords = undefined; // |u| = z / 2^(192 + g), and the same as a fraction
-    var f: FixedThreeWords = undefined;
-    fx.wordsShiftRight(&z, 3, p, n, cut);
+    var z: Fixed192 = undefined; // |u| = z / 2^(192 + g), and the same as a fraction
+    var f: Fixed192 = undefined;
+    fx.shr_u64Array(&z, 3, p, n, cut);
     const g = sh - cut - 192;
-    fx.wordsShiftRight(&f, 3, &z, 3, g);
-    var h = fx.fixedLoad(&tables.FIXED_FACT[13]);
+    fx.shr_u64Array(&f, 3, &z, 3, g);
+    var h = fx.load_fixed192(&tables.FIXED_FACT[13]);
     var carry: u64 = 0;
     var k: usize = 12;
     while (k >= 2) : (k -= 1) {
-        const t = fx.fixedMultiply(h, f);
-        h = if (neg) fx.fixedSubtract(fx.fixedLoad(&tables.FIXED_FACT[k]), t) else fx.fixedAdd(fx.fixedLoad(&tables.FIXED_FACT[k]), t, &carry);
+        const t = fx.mul_fixed192(h, f);
+        h = if (neg) fx.sub_fixed192(fx.load_fixed192(&tables.FIXED_FACT[k]), t) else fx.add_fixed192(fx.load_fixed192(&tables.FIXED_FACT[k]), t, &carry);
     }
-    const t = fx.fixedMultiply(z, fx.fixedMultiply(f, h));
+    const t = fx.mul_fixed192(z, fx.mul_fixed192(f, h));
     carry = 0;
-    const y = if (neg) fx.fixedSubtract(z, t) else fx.fixedAdd(z, t, &carry);
+    const y = if (neg) fx.sub_fixed192(z, t) else fx.add_fixed192(z, t, &carry);
     const m = [4]u64{ y[0], y[1], y[2], carry };
     return fixedRound(&m, 4, 192 + g, guess, neg, 70, rounding, ctxnull);
 }
@@ -286,7 +287,7 @@ pub fn fixedPointExpMinusOne(x: D128, base: i64, rounding: Round, ctxnull: ?*Con
     const a = fixedOperand(x);
     if ((a.sci > @as(i64, if (base == FIXED_POINT_BASE_10) 3 else 4)) or (a.sci < -35)) return null;
     var o: [5]u64 = undefined;
-    fx.toFixed(&o, a.c, a.q);
+    fx.ofDecimal_fixed64_256(&o, a.c, a.q);
     if (base == FIXED_POINT_BASE_10) timesLn10(&o);
     if (base == FIXED_POINT_BASE_2) timesLn2(&o);
     if ((o[4] == 0) and ((o[3] >> 48) == 0)) {
@@ -294,7 +295,7 @@ pub fn fixedPointExpMinusOne(x: D128, base: i64, rounding: Round, ctxnull: ?*Con
         // 2^x - 1 and 10^x - 1, |u| = |x| ln base = p (ln base) / 2^(sh + 256), FIXED_LN2 being
         // ln 2 and FIXED_LN10 ln 10 - 2.
         var p: [7]u64 = undefined;
-        const sh = fx.wordsDecimal(&p, a.c, a.q);
+        const sh = fx.ofDecimal_u64Array(&p, a.c, a.q);
         if (base == FIXED_POINT_BASE_E) return expMinusOneNear0(a.neg, &p, 7, sh, a.sci, rounding, ctxnull);
         var ln = [5]u64{ tables.FIXED_LN2[0], tables.FIXED_LN2[1], tables.FIXED_LN2[2], tables.FIXED_LN2[3], 0 };
         if (base == FIXED_POINT_BASE_10) {
@@ -302,12 +303,12 @@ pub fn fixedPointExpMinusOne(x: D128, base: i64, rounding: Round, ctxnull: ?*Con
             ln[4] = 2;
         }
         var w: [12]u64 = undefined;
-        fx.wordsMultiply(&w, &p, 7, &ln, 5);
+        fx.mul_u64Array(&w, &p, 7, &ln, 5);
         return expMinusOneNear0(a.neg, &w, 12, sh + 256, a.sci, rounding, ctxnull);
     }
     if (if (a.neg) (o[4] >= 85) else (o[4] >= 77)) {
         if (a.neg) { // e^-85 < 10^-36: -1 and less than a half unit above it
-            return roundFixed(true, fx.fixedTen(34) - 1, true, -34, rounding, ctxnull);
+            return roundFixed(true, mpe.powerOfTen128(34) - 1, true, -34, rounding, ctxnull);
         }
         if (o[4] > 14200) return null;
         const r = fx.expFixed(&o, false, 0, true, 74) orelse return null;
@@ -323,9 +324,9 @@ pub fn fixedPointExpMinusOne(x: D128, base: i64, rounding: Round, ctxnull: ?*Con
     if (k >= 0) {
         const ten = [2]u64{ ft.p10lo(k), ft.p10hi(k) };
         var w: [5]u64 = undefined;
-        fx.wordsMultiply(&w, &y, 3, &ten, 2);
+        fx.mul_u64Array(&w, &y, 3, &ten, 2);
         for (0..6) |i| m[i] = (if (i < 5) (w[i] << 4) else 0) | (if (i > 0) (w[i - 1] >> 60) else 0);
-        const whole = wordsToUnsigned128(m[4], m[3]) -% 1;
+        const whole = pack_128_64x64(m[4], m[3]) -% 1;
         m[3] = low64(whole);
         m[4] = high64(whole);
         guess = if (k > 0) k else (if (a.sci < 0) a.sci else 0);
@@ -334,10 +335,10 @@ pub fn fixedPointExpMinusOne(x: D128, base: i64, rounding: Round, ctxnull: ?*Con
         const unit = [1]u64{ft.p10lo(16 * j + k)};
         var scaled: [4]u64 = undefined;
         var w: [8]u64 = undefined;
-        fx.wordsMultiply(&scaled, &y, 3, &unit, 1);
+        fx.mul_u64Array(&scaled, &y, 3, &unit, 1);
         const ju: usize = @intCast(j);
-        fx.wordsMultiply(&w, &scaled, 4, &tables.FIXED_P10[ju], 4);
-        fx.wordsShiftRight(&m, 3, &w, 8, 188 + @as(i64, tables.FIXED_P10_SHIFT[ju]) - 192);
+        fx.mul_u64Array(&w, &scaled, 4, &tables.FIXED_P10[ju], 4);
+        fx.shr_u64Array(&m, 3, &w, 8, 188 + @as(i64, tables.FIXED_P10_SHIFT[ju]) - 192);
         var b: u64 = 0;
         for (0..3) |i| {
             const s = ft.sub64(0, m[i], b);
@@ -354,14 +355,14 @@ pub fn fixedPointExpMinusOne(x: D128, base: i64, rounding: Round, ctxnull: ?*Con
 /// s = s / ln 2, half as large: 1 / ln 2 < 2, taken with 255 fraction bits
 inline fn divideByLn2(s: *[4]u64) void {
     var p: [8]u64 = undefined;
-    fx.wordsMultiply(&p, s, 4, tables.FIXED_INVLN2_511[4..8], 4);
+    fx.mul_u64Array(&p, s, 4, tables.FIXED_INVLN2_511[4..8], 4);
     for (0..4) |i| s[i] = p[i + 4];
 }
 
 /// s = s / ln 10
 inline fn divideByLn10(s: *[4]u64) void {
     var p: [8]u64 = undefined;
-    fx.wordsMultiply(&p, s, 4, tables.FIXED_INVLN10_512[4..8], 4);
+    fx.mul_u64Array(&p, s, 4, tables.FIXED_INVLN10_512[4..8], 4);
     for (0..4) |i| s[i] = p[i + 4];
 }
 
@@ -411,7 +412,7 @@ inline fn logNear1(base: i64, dd: u128, q: i64, neg: bool, rounding: Round, ctxn
 /// ln 10, but for the last bit lost by the division.
 inline fn roundLog(s: *[4]u64, base: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
     const neg = @as(i64, @bitCast(s[3])) < 0;
-    if (neg) fx.wordsNegate(s, 4);
+    if (neg) fx.neg_u64Array(s, 4);
     divideByLnBase(s, base);
     return fixedRound(s, 4, 192, firstDigit(s), neg, 58, rounding, ctxnull);
 }
@@ -420,7 +421,7 @@ inline fn roundLog(s: *[4]u64, base: i64, rounding: Round, ctxnull: ?*Context) ?
 pub fn fixedPointLog(x: D128, base: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
     const a = fixedOperand(x);
     if ((a.q <= 0) and (a.q >= -34)) {
-        const one = fx.fixedTen(-a.q);
+        const one = mpe.powerOfTen128(-a.q);
         const below = a.c < one;
         const dd = if (below) one - a.c else a.c - one;
         if (dd == 0) return null; // x = 1
@@ -450,7 +451,7 @@ pub fn fixedPointLogOnePlus(x: D128, base: i64, rounding: Round, ctxnull: ?*Cont
         return logNear1(base, a.c, q, a.neg, rounding, ctxnull);
     }
     if (q < 0) {
-        var one = fx.fixedTen(-q);
+        var one = mpe.powerOfTen128(-q);
         if (a.c < (one >> 16)) return logNear1(base, a.c, q, a.neg, rounding, ctxnull);
         if (a.neg and !(a.c < one)) return null; // x <= -1: the caller's
         one = if (a.neg) one -% a.c else one +% a.c;
@@ -461,7 +462,7 @@ pub fn fixedPointLogOnePlus(x: D128, base: i64, rounding: Round, ctxnull: ?*Cont
     } else if (a.sci < 57) { // and beyond that, 1 is too small to matter
         const t = ft.pow10_4(q);
         const cw = [2]u64{ low64(a.c), high64(a.c) };
-        fx.wordsMultiply(&w, &cw, 2, &t, 4);
+        fx.mul_u64Array(&w, &cw, 2, &t, 4);
         var b: u64 = 1;
         for (0..3) |i| {
             const s = ft.add64(w[i], 0, b);
@@ -477,7 +478,7 @@ pub fn fixedPointLogOnePlus(x: D128, base: i64, rounding: Round, ctxnull: ?*Cont
     var v: [3]u64 = undefined;
     const wide = [6]u64{ 0, 0, 0, w[0], w[1], w[2] };
     var s = [4]u64{ 0, 0, 0, 0 };
-    fx.wordsShiftRight(&v, 3, &wide, 6, e);
+    fx.shr_u64Array(&v, 3, &wide, 6, e);
     fx.addMultiple(&s, &tables.FIXED_LN10, 2, q);
     fx.addMultiple(&s, &tables.FIXED_LN2, 0, e);
     fx.lnCore(&v, &s);

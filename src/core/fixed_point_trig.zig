@@ -17,9 +17,9 @@
 //! tables are in fixed_point_trig_tables.zig.
 //!
 //! In Zig: C's unsigned arithmetic wraps (+%, -%, *%) wherever C's does, the 192-bit fractions
-//! (C's F3, f3_*) are fixed_point_exp_log.zig's FixedThreeWords and fixedAdd, fixedSubtract,
-//! fixedMultiply and fixedSquare, and the double-precision seeds and estimates (floor, sqrt) are
-//! C's.
+//! (C's Fixed192, *_fixed192) are fixed_point_exp_log.zig's Fixed192 and add_fixed192,
+//! sub_fixed192, mul_fixed192 and sqr_fixed192, and the double-precision seeds and estimates
+//! (floor, sqrt) are C's.
 
 const dpw = @import("../primitive/div_pow10_word_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
 const d = @import("d128.zig");
@@ -27,7 +27,8 @@ const D128 = d.D128;
 const Context = @import("context.zig").Context;
 const Round = @import("round.zig").Round;
 const ft = @import("finalize_tte.zig"); // bitLen_u64, digitLen_u128, p10lo, sub64
-const fx = @import("fixed_point_exp_log.zig"); // FixedThreeWords, fixed*, words*, fixedTen
+const fx = @import("fixed_point_exp_log.zig"); // Fixed192, *_fixed192, *_u64Array
+const mpe = @import("multi_precision_elementary.zig"); // powerOfTen128
 const fpe = @import("fixed_point_elementary.zig"); // fixedDecimal, roundFixed, fixedNudge
 const tables = @import("../primitive/elementary_tables.zig"); // FIXED_FACT, FIXED_P10, FIXED_P10_SHIFT
 const tt = @import("fixed_point_trig_tables.zig");
@@ -37,18 +38,18 @@ const TrigPiFunction = base2_float_kernel.TrigPiFunction;
 const TrigFunction = base2_float_kernel.TrigFunction;
 const Base2Float = @import("base2_float_arithmetic.zig").Base2FloatArithmetic(4);
 
-const FixedThreeWords = fx.FixedThreeWords;
-const fixedMultiply = fx.fixedMultiply;
-const fixedSquare = fx.fixedSquare;
-const fixedSubtract = fx.fixedSubtract;
+const Fixed192 = fx.Fixed192;
+const mul_fixed192 = fx.mul_fixed192;
+const sqr_fixed192 = fx.sqr_fixed192;
+const sub_fixed192 = fx.sub_fixed192;
 const low64 = fx.low64;
 const high64 = fx.high64;
-const ZERO: FixedThreeWords = .{ 0, 0, 0 };
-const ALL_ONES: FixedThreeWords = .{ ~@as(u64, 0), ~@as(u64, 0), ~@as(u64, 0) };
+const ZERO: Fixed192 = .{ 0, 0, 0 };
+const ALL_ONES: Fixed192 = .{ ~@as(u64, 0), ~@as(u64, 0), ~@as(u64, 0) };
 
-inline fn add(a: FixedThreeWords, b: FixedThreeWords) FixedThreeWords {
+inline fn add(a: Fixed192, b: Fixed192) Fixed192 {
     var none: u64 = 0;
-    return fx.fixedAdd(a, b, &none);
+    return fx.add_fixed192(a, b, &none);
 }
 
 /// v times 10^e10, v at least 10^-42 and below 2^128, rounded, its relative error being below
@@ -80,16 +81,16 @@ fn cosSeries(t2: Base2Float) Base2Float {
 }
 
 /// The 192-bit fraction a shifted left by 2, its top 2 bits being 0.
-inline fn fixedShiftLeft2(a: FixedThreeWords) FixedThreeWords {
+inline fn shl2_fixed192(a: Fixed192) Fixed192 {
     return .{ a[0] << 2, (a[1] << 2) | (a[0] >> 62), (a[2] << 2) | (a[1] >> 62) };
 }
 
-inline fn fixedShiftLeft1(a: FixedThreeWords) FixedThreeWords {
+inline fn shl1_fixed192(a: Fixed192) Fixed192 {
     return .{ a[0] << 1, (a[1] << 1) | (a[0] >> 63), (a[2] << 1) | (a[1] >> 63) };
 }
 
 /// a shifted left by z, 0 <= z < 64, its top z bits being 0.
-inline fn fixedShiftLeft(a: FixedThreeWords, z: i64) FixedThreeWords {
+inline fn shl_fixed192(a: Fixed192, z: i64) Fixed192 {
     if (z == 0) return a;
     const l: u6 = @intCast(z);
     const r: u6 = @intCast(64 - z);
@@ -97,25 +98,25 @@ inline fn fixedShiftLeft(a: FixedThreeWords, z: i64) FixedThreeWords {
 }
 
 /// s at least 0
-inline fn fixedShiftRight(a: FixedThreeWords, s: i64) FixedThreeWords {
-    var r: FixedThreeWords = undefined;
-    fx.wordsShiftRight(&r, 3, &a, 3, s);
+inline fn shr_fixed192(a: Fixed192, s: i64) Fixed192 {
+    var r: Fixed192 = undefined;
+    fx.shr_u64Array(&r, 3, &a, 3, s);
     return r;
 }
 
 /// 1/(2d) for d in [0.5, 1), in (0.5, 1): two Newton steps from a double, 53 -> 106 -> 212
 /// bits. Each step is at most the true value (1/d (1 - (1 - dY)^2)), and the products are low,
 /// so Y never passes 1. The result is low by below 4 last bits.
-fn halfReciprocal(dv: FixedThreeWords) FixedThreeWords {
+fn halfReciprocal(dv: Fixed192) Fixed192 {
     const y: f64 = 0.5 / (@as(f64, @floatFromInt(dv[2])) * 0x1p-64 + @as(f64, @floatFromInt(dv[1])) * 0x1p-128);
-    var r: FixedThreeWords = .{ 0, 0, if (y >= 1) ~@as(u64, 0) else @as(u64, @intFromFloat(y * 0x1p64)) };
-    const half: FixedThreeWords = .{ 0, 0, @as(u64, 1) << 63 };
+    var r: Fixed192 = .{ 0, 0, if (y >= 1) ~@as(u64, 0) else @as(u64, @intFromFloat(y * 0x1p64)) };
+    const half: Fixed192 = .{ 0, 0, @as(u64, 1) << 63 };
     for (0..2) |_| { // r += 2 r (1/2 - d r)
-        const p = fixedMultiply(dv, r);
+        const p = mul_fixed192(dv, r);
         if ((p[2] >> 63) != 0) {
-            r = fixedSubtract(r, fixedShiftLeft1(fixedMultiply(r, fixedSubtract(p, half))));
+            r = sub_fixed192(r, shl1_fixed192(mul_fixed192(r, sub_fixed192(p, half))));
         } else {
-            r = add(r, fixedShiftLeft1(fixedMultiply(r, fixedSubtract(half, p))));
+            r = add(r, shl1_fixed192(mul_fixed192(r, sub_fixed192(half, p))));
         }
     }
     return r;
@@ -124,23 +125,23 @@ fn halfReciprocal(dv: FixedThreeWords) FixedThreeWords {
 /// From s2 = s^2, below 2^-16.7: p = 1/3! - s^2/5! + ... + s^14/17! and q = 1/2! - s^2/4! + ...
 /// + s^14/16!, so that sin s = s - s s^2 p and vers s = 1 - cos s = s^2 q. They leave out
 /// s^19/19! and s^18/18!, below 2^-215 and 2^-202, and are low by below 4 last bits.
-inline fn sinVersSeries(s2: FixedThreeWords, p: *FixedThreeWords, q: *FixedThreeWords) void {
+inline fn sinVersSeries(s2: Fixed192, p: *Fixed192, q: *Fixed192) void {
     p.* = tables.FIXED_FACT[17];
     q.* = tables.FIXED_FACT[16];
     var i: usize = 15;
-    while (i >= 3) : (i -= 2) p.* = fixedSubtract(tables.FIXED_FACT[i], fixedMultiply(s2, p.*));
+    while (i >= 3) : (i -= 2) p.* = sub_fixed192(tables.FIXED_FACT[i], mul_fixed192(s2, p.*));
     i = 14;
-    while (i >= 2) : (i -= 2) q.* = fixedSubtract(tables.FIXED_FACT[i], fixedMultiply(s2, q.*));
+    while (i >= 2) : (i -= 2) q.* = sub_fixed192(tables.FIXED_FACT[i], mul_fixed192(s2, q.*));
 }
 
 /// The rotation by an angle A of the table: from sin s and vers s = 1 - cos s to sin(A + s) and
 /// vers(A + s), with sin A and vers A from the table.
 ///   sin(A + s) = sin A - sin A vers s + sin s - vers A sin s
 ///   vers(A + s) = vers A + vers s - vers A vers s + sin A sin s
-/// Every term is in [0, 1), and the sums are too; FixedThreeWords arithmetic wraps, so the order is free.
-inline fn rotate(sa: FixedThreeWords, va: FixedThreeWords, sn: *FixedThreeWords, vs: *FixedThreeWords) void {
-    const s = add(fixedSubtract(sa, fixedMultiply(sa, vs.*)), fixedSubtract(sn.*, fixedMultiply(va, sn.*)));
-    const v = add(fixedSubtract(add(va, vs.*), fixedMultiply(va, vs.*)), fixedMultiply(sa, sn.*));
+/// Every term is in [0, 1), and the sums are too; Fixed192 arithmetic wraps, so the order is free.
+inline fn rotate(sa: Fixed192, va: Fixed192, sn: *Fixed192, vs: *Fixed192) void {
+    const s = add(sub_fixed192(sa, mul_fixed192(sa, vs.*)), sub_fixed192(sn.*, mul_fixed192(va, sn.*)));
+    const v = add(sub_fixed192(add(va, vs.*), mul_fixed192(va, vs.*)), mul_fixed192(sa, sn.*));
     sn.* = s;
     vs.* = v;
 }
@@ -150,7 +151,7 @@ inline fn rotate(sa: FixedThreeWords, va: FixedThreeWords, sn: *FixedThreeWords,
 /// no fraction bits to round by: fixedDecimal, which cannot take that shift, would decline it,
 /// below 10^34 as within any window of 0 and above it as more than 34 digits. It is declined
 /// here.
-fn roundWords(m: FixedThreeWords, sh: i64, e10: i64, window: i64, neg: bool, rounding: Round, ctxnull: ?*Context) ?D128 {
+fn roundWords(m: Fixed192, sh: i64, e10: i64, window: i64, neg: bool, rounding: Round, ctxnull: ?*Context) ?D128 {
     if (sh < 0) return null;
     const w = [6]u64{ 0, 0, 0, m[0], m[1], m[2] };
     const top: i64 = if (m[2] != 0) 128 + ft.bitLen_u64(m[2]) else if (m[1] != 0) 64 + ft.bitLen_u64(m[1]) else ft.bitLen_u64(m[0]);
@@ -170,7 +171,7 @@ pub fn fixedPointTrigPi(fun: TrigPiFunction, neg: bool, n: u128, k: i64, a: i64,
         return roundValue(v, 2 - k, 130, neg, rounding, ctxnull);
     }
     var o: [7]u64 = undefined;
-    const sh = fx.wordsDecimal(&o, n, -k) + a; // g = o / 2^sh, o at least 2^255
+    const sh = fx.ofDecimal_u64Array(&o, n, -k) + a; // g = o / 2^sh, o at least 2^255
     return trigPiOfWords(fun, neg, &o, 7, sh, 250, rounding, ctxnull);
 }
 
@@ -178,10 +179,10 @@ pub fn fixedPointTrigPi(fun: TrigPiFunction, neg: bool, n: u128, k: i64, a: i64,
 /// relative error below 2^-rel.
 fn trigPiOfWords(fun: TrigPiFunction, neg: bool, o: [*]const u64, no: usize, sh: i64, rel: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
     // sin pi g = sn / 2^(192 + zs), vers pi g = vs / 2^192
-    var sn: FixedThreeWords = undefined;
-    var vs: FixedThreeWords = undefined;
-    var p: FixedThreeWords = undefined;
-    var q: FixedThreeWords = undefined;
+    var sn: Fixed192 = undefined;
+    var vs: Fixed192 = undefined;
+    var p: Fixed192 = undefined;
+    var q: Fixed192 = undefined;
     var zs: i64 = undefined;
     var top: usize = no - 1;
     while (o[top] == 0) top -= 1;
@@ -191,27 +192,27 @@ fn trigPiOfWords(fun: TrigPiFunction, neg: bool, o: [*]const u64, no: usize, sh:
         return fpe.fixedNudge(neg, 1, 0, false, rounding, ctxnull);
     }
     if (zg >= 13) { // g below 2^-12: t = pi g = T 2^(2 - zg), T = (pi/4) G in [0.39, 0.79)
-        var gw: FixedThreeWords = undefined;
-        fx.wordsShiftRight(&gw, 3, o, no, bits - 192); // G's 192 bits, low by below 1
-        const t = fixedMultiply(tt.TRIG_PI_OVER_4, gw);
-        var t2: FixedThreeWords = undefined;
-        const t_t = fixedSquare(t); // t^2 = t_t 2^(4 - 2 zg), 2 zg - 4 at least 22
-        fx.wordsShiftRight(&t2, 3, &t_t, 3, 2 * zg - 4);
+        var gw: Fixed192 = undefined;
+        fx.shr_u64Array(&gw, 3, o, no, bits - 192); // G's 192 bits, low by below 1
+        const t = mul_fixed192(tt.TRIG_PI_OVER_4, gw);
+        var t2: Fixed192 = undefined;
+        const t_t = sqr_fixed192(t); // t^2 = t_t 2^(4 - 2 zg), 2 zg - 4 at least 22
+        fx.shr_u64Array(&t2, 3, &t_t, 3, 2 * zg - 4);
         sinVersSeries(t2, &p, &q);
-        sn = fixedSubtract(t, fixedMultiply(t, fixedMultiply(t2, p)));
-        vs = fixedMultiply(t2, q);
+        sn = sub_fixed192(t, mul_fixed192(t, mul_fixed192(t2, p)));
+        vs = mul_fixed192(t2, q);
         zs = zg - 2;
     } else {
         // g = j/1024 + h, h below 2^-10, and s = pi h below 2^-8.3
         var f: [4]u64 = undefined;
-        fx.wordsShiftRight(&f, 4, o, no, sh - 256); // g's 256 fraction bits
+        fx.shr_u64Array(&f, 4, o, no, sh - 256); // g's 256 fraction bits
         const j: usize = @intCast(f[3] >> 54);
-        const h: FixedThreeWords = .{ f[1], f[2], f[3] & ((@as(u64, 1) << 54) - 1) };
-        const s = fixedMultiply(tt.TRIG_PI_OVER_4, fixedShiftLeft2(h));
-        const s2 = fixedSquare(s);
+        const h: Fixed192 = .{ f[1], f[2], f[3] & ((@as(u64, 1) << 54) - 1) };
+        const s = mul_fixed192(tt.TRIG_PI_OVER_4, shl2_fixed192(h));
+        const s2 = sqr_fixed192(s);
         sinVersSeries(s2, &p, &q);
-        sn = fixedSubtract(s, fixedMultiply(s, fixedMultiply(s2, p)));
-        vs = fixedMultiply(s2, q);
+        sn = sub_fixed192(s, mul_fixed192(s, mul_fixed192(s2, p)));
+        vs = mul_fixed192(s2, q);
         rotate(tt.TRIG_SIN[j], tt.TRIG_VERS[j], &sn, &vs);
         zs = 0;
     }
@@ -228,16 +229,16 @@ fn trigPiOfWords(fun: TrigPiFunction, neg: bool, o: [*]const u64, no: usize, sh:
     const cap = rel - 116;
     if (cap < 20) return null;
     // 1 - vers; for a g below about 2^-96 vers is 0 in 192 bits, and 1 - 2^-192 stands for 1
-    const c: FixedThreeWords = if ((vs[0] | vs[1] | vs[2]) == 0) ALL_ONES else fixedSubtract(ZERO, vs);
+    const c: Fixed192 = if ((vs[0] | vs[1] | vs[2]) == 0) ALL_ONES else sub_fixed192(ZERO, vs);
     switch (fun) {
         .TRIG_PI_FUNCTION_SIN => return roundWords(sn, 192 + zs, 0, if (cap < 62) cap else 62, neg, rounding, ctxnull),
         .TRIG_PI_FUNCTION_COS => return roundWords(c, 192, 0, if (cap < 72) cap else 72, neg, rounding, ctxnull),
         .TRIG_PI_FUNCTION_TAN => { // sin / cos = 2 sin (1/(2 cos))
-            return roundWords(fixedMultiply(sn, halfReciprocal(c)), 191 + zs, 0, if (cap < 62) cap else 62, neg, rounding, ctxnull);
+            return roundWords(mul_fixed192(sn, halfReciprocal(c)), 191 + zs, 0, if (cap < 62) cap else 62, neg, rounding, ctxnull);
         },
         .TRIG_PI_FUNCTION_COT => { // cos / sin, sin normalized to [1/2, 1) by z
             const z = 64 - ft.bitLen_u64(sn[2]);
-            return roundWords(fixedMultiply(c, halfReciprocal(fixedShiftLeft(sn, z))), 191 - z - zs, 0, if (cap < 62) cap else 62, neg, rounding, ctxnull);
+            return roundWords(mul_fixed192(c, halfReciprocal(shl_fixed192(sn, z))), 191 - z - zs, 0, if (cap < 62) cap else 62, neg, rounding, ctxnull);
         },
     }
 }
@@ -245,7 +246,7 @@ fn trigPiOfWords(fun: TrigPiFunction, neg: bool, o: [*]const u64, no: usize, sh:
 /// c mod 10^k, and whether c / 10^k, rounded down, is odd: k from 1 to 34, c below 10^34.
 pub fn fixedFractionOfTen(c: u128, k: i64, odd: *bool) u128 {
     const t = ft.p10lo(if (k < 19) k else 19);
-    const qr = fx.unsignedDividePow10(c, if (k < 19) k else 19);
+    const qr = fx.divPow10_q128r64_128(c, if (k < 19) k else 19);
     const q = qr.q;
     const r = qr.r;
     if (k <= 19) {
@@ -258,13 +259,13 @@ pub fn fixedFractionOfTen(c: u128, k: i64, odd: *bool) u128 {
 }
 
 // Ten-word numbers, least significant word first.
-inline fn tenWordsShiftLeft1(r: *[10]u64, a: *const [10]u64) void {
+inline fn shl1_640(r: *[10]u64, a: *const [10]u64) void {
     var i: usize = 9;
     while (i > 0) : (i -= 1) r[i] = (a[i] << 1) | (a[i - 1] >> 63);
     r[0] = a[0] << 1;
 }
 
-inline fn tenWordsLess(a: *const [10]u64, b: *const [10]u64) bool {
+inline fn lt_640(a: *const [10]u64, b: *const [10]u64) bool {
     var i: usize = 10;
     while (i > 0) {
         i -= 1;
@@ -273,7 +274,7 @@ inline fn tenWordsLess(a: *const [10]u64, b: *const [10]u64) bool {
     return false;
 }
 
-inline fn tenWordsSubtract(r: *[10]u64, a: *const [10]u64, b: *const [10]u64) void {
+inline fn sub_640(r: *[10]u64, a: *const [10]u64, b: *const [10]u64) void {
     var borrow: u64 = 0;
     for (0..10) |i| {
         const s = ft.sub64(a[i], b[i], borrow);
@@ -283,7 +284,7 @@ inline fn tenWordsSubtract(r: *[10]u64, a: *const [10]u64, b: *const [10]u64) vo
 }
 
 /// fn of pi g for g = G / (2^(512 + a) 10^k), G of ten words, whose error is below 2^(128 + a)
-/// of its last places: G scaled by 10^-k as wordsDecimal does (fixed_point_exp_log.zig), its
+/// of its last places: G scaled by 10^-k as ofDecimal_u64Array does (fixed_point_exp_log.zig), its
 /// relative error then 2^-250 more.
 fn trigPiOfFraction(fun: TrigPiFunction, neg: bool, g: *const [10]u64, a: i64, k: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
     var top: isize = 9;
@@ -295,13 +296,13 @@ fn trigPiOfFraction(fun: TrigPiFunction, neg: bool, g: *const [10]u64, a: i64, k
     if (rel > 250) rel = 250;
     var a4: [4]u64 = undefined;
     var o: [9]u64 = undefined;
-    fx.wordsShiftRight(&a4, 4, g, 10, bits - 256); // the top 256 bits, low by below 2^-255 of them
+    fx.shr_u64Array(&a4, 4, g, 10, bits - 256); // the top 256 bits, low by below 2^-255 of them
     if (k == 0) return trigPiOfWords(fun, neg, &a4, 4, 768 + a - bits, rel, rounding, ctxnull);
     const j: usize = @intCast((15 + k) >> 4);
     const m = [1]u64{ft.p10lo(16 * @as(i64, @intCast(j)) - k)};
     var t5: [5]u64 = undefined;
-    fx.wordsMultiply(&t5, &a4, 4, &m, 1);
-    fx.wordsMultiply(&o, &t5, 5, &tables.FIXED_P10[j], 4);
+    fx.mul_u64Array(&t5, &a4, 4, &m, 1);
+    fx.mul_u64Array(&o, &t5, 5, &tables.FIXED_P10[j], 4);
     return trigPiOfWords(fun, neg, &o, 9, @as(i64, tables.FIXED_P10_SHIFT[j]) + 768 + a - bits, rel, rounding, ctxnull);
 }
 
@@ -322,7 +323,7 @@ pub fn fixedPointTrig(fun: TrigFunction, xneg: bool, c: u128, q: i64, rounding: 
     const k: i64 = if (q < 0) -q else 0;
     var y: [10]u64 = undefined;
     const xw = [2]u64{ low64(x), high64(x) };
-    fx.wordsMultiply(&y, &tt.TRIG_INV_PI, 8, &xw, 2);
+    fx.mul_u64Array(&y, &tt.TRIG_INV_PI, 8, &xw, 2);
     if (k > 34) { // |x| below 1/10: g = |x| / pi
         const kn: TrigPiFunction = if (fun == .TRIG_FUNCTION_SIN) .TRIG_PI_FUNCTION_SIN else if (fun == .TRIG_FUNCTION_COS) .TRIG_PI_FUNCTION_COS else .TRIG_PI_FUNCTION_TAN;
         return trigPiOfFraction(kn, if (fun == .TRIG_FUNCTION_COS) false else xneg, &y, 0, k, rounding, ctxnull);
@@ -330,14 +331,14 @@ pub fn fixedPointTrig(fun: TrigFunction, xneg: bool, c: u128, q: i64, rounding: 
     // |x| / pi = m + N / D, D = 10^k 2^512, m odd or even: the integer part of y, below 2^112,
     // split exactly by 10^k
     var odd: bool = undefined;
-    const yi = fx.wordsToUnsigned128(y[9], y[8]);
+    const yi = fx.pack_128_64x64(y[9], y[8]);
     var ri: u128 = 0;
     if (k == 0) {
         odd = (y[8] & 1) != 0;
     } else {
         ri = fixedFractionOfTen(yi, k, &odd);
     }
-    const ten = fx.fixedTen(k);
+    const ten = mpe.powerOfTen128(k);
     var n = [10]u64{ y[0], y[1], y[2], y[3], y[4], y[5], y[6], y[7], low64(ri), high64(ri) };
     const dd = [10]u64{ 0, 0, 0, 0, 0, 0, 0, 0, low64(ten), high64(ten) };
     var n2: [10]u64 = undefined;
@@ -345,21 +346,21 @@ pub fn fixedPointTrig(fun: TrigFunction, xneg: bool, c: u128, q: i64, rounding: 
     var g: [10]u64 = undefined;
     // sin pi (m + f) = (-1)^m sin pi f, cos likewise; tan has the period 1
     var neg = if (fun == .TRIG_FUNCTION_SIN) (xneg != odd) else if (fun == .TRIG_FUNCTION_COS) odd else xneg;
-    tenWordsShiftLeft1(&n2, &n);
-    if (tenWordsLess(&dd, &n2)) { // f above 1/2: sin pi (1 - f) = sin pi f, cos and tan change sign
-        tenWordsSubtract(&n, &dd, &n);
-        tenWordsShiftLeft1(&n2, &n);
+    shl1_640(&n2, &n);
+    if (lt_640(&dd, &n2)) { // f above 1/2: sin pi (1 - f) = sin pi f, cos and tan change sign
+        sub_640(&n, &dd, &n);
+        shl1_640(&n2, &n);
         if (fun != .TRIG_FUNCTION_SIN) neg = !neg;
     }
-    tenWordsShiftLeft1(&n4, &n2);
-    const near = !tenWordsLess(&dd, &n4); // f at most 1/4
+    shl1_640(&n4, &n2);
+    const near = !lt_640(&dd, &n4); // f at most 1/4
     const kn: TrigPiFunction = switch (fun) {
         .TRIG_FUNCTION_SIN => if (near) .TRIG_PI_FUNCTION_SIN else .TRIG_PI_FUNCTION_COS,
         .TRIG_FUNCTION_COS => if (near) .TRIG_PI_FUNCTION_COS else .TRIG_PI_FUNCTION_SIN,
         .TRIG_FUNCTION_TAN => if (near) .TRIG_PI_FUNCTION_TAN else .TRIG_PI_FUNCTION_COT,
     };
     if (near) return trigPiOfFraction(kn, neg, &n, 0, k, rounding, ctxnull);
-    tenWordsSubtract(&g, &dd, &n2); // 1/2 - f, times 2
+    sub_640(&g, &dd, &n2); // 1/2 - f, times 2
     return trigPiOfFraction(kn, neg, &g, 1, k, rounding, ctxnull);
 }
 
@@ -388,23 +389,23 @@ const ATAN_TABLE_TERMS: usize = 14;
 const ATAN_SMALL_TERMS: usize = 9;
 
 /// atan r = r - r r^2 (1/3 - r^2/5 + ...), from r and r^2, low by below 4 last bits.
-fn atanSeries(r: FixedThreeWords, r2: FixedThreeWords, terms: usize) FixedThreeWords {
-    var p: FixedThreeWords = tt.TRIG_ODD_INV[terms];
+fn atanSeries(r: Fixed192, r2: Fixed192, terms: usize) Fixed192 {
+    var p: Fixed192 = tt.TRIG_ODD_INV[terms];
     var k: usize = terms - 1;
-    while (k >= 1) : (k -= 1) p = fixedSubtract(tt.TRIG_ODD_INV[k], fixedMultiply(r2, p));
-    return fixedSubtract(r, fixedMultiply(r, fixedMultiply(r2, p)));
+    while (k >= 1) : (k -= 1) p = sub_fixed192(tt.TRIG_ODD_INV[k], mul_fixed192(r2, p));
+    return sub_fixed192(r, mul_fixed192(r, mul_fixed192(r2, p)));
 }
 
 /// c 10^q, c nonzero and q from -80 to 76, as m 2^(e - 192), m's top bit set: within 2^-189 of
 /// it.
-fn decimalToBinary(c: u128, q: i64, m: *FixedThreeWords, e: *i64) void {
+fn decimalToBinary(c: u128, q: i64, m: *Fixed192, e: *i64) void {
     if (q < 0) { // c 10^q = p / 2^sh, p at least 2^255 (c at least 1, 10^q's words normalized)
         var p: [7]u64 = undefined;
-        const sh = fx.wordsDecimal(&p, c, q);
+        const sh = fx.ofDecimal_u64Array(&p, c, q);
         var top: usize = 6;
         while (p[top] == 0) top -= 1;
         const bits: i64 = 64 * @as(i64, @intCast(top)) + ft.bitLen_u64(p[top]);
-        fx.wordsShiftRight(m, 3, &p, 7, bits - 192);
+        fx.shr_u64Array(m, 3, &p, 7, bits - 192);
         e.* = bits - sh;
         return;
     }
@@ -414,51 +415,51 @@ fn decimalToBinary(c: u128, q: i64, m: *FixedThreeWords, e: *i64) void {
         return;
     }
     var w = [_]u64{0} ** 9; // the value is w / 2^192: three zero words, then c 10^q
-    var t = fx.fixedTen(if (q < 38) q else 38);
+    var t = mpe.powerOfTen128(if (q < 38) q else 38);
     const cw = [2]u64{ low64(c), high64(c) };
     var tw = [2]u64{ low64(t), high64(t) };
-    fx.wordsMultiply(@as([*]u64, &w) + 3, &cw, 2, &tw, 2);
+    fx.mul_u64Array(@as([*]u64, &w) + 3, &cw, 2, &tw, 2);
     if (q > 38) {
         const u = [4]u64{ w[3], w[4], w[5], w[6] };
-        t = fx.fixedTen(q - 38);
+        t = mpe.powerOfTen128(q - 38);
         tw[0] = low64(t);
         tw[1] = high64(t);
-        fx.wordsMultiply(@as([*]u64, &w) + 3, &u, 4, &tw, 2);
+        fx.mul_u64Array(@as([*]u64, &w) + 3, &u, 4, &tw, 2);
     }
     var top: usize = 8;
     while (w[top] == 0) top -= 1;
     const bits: i64 = 64 * @as(i64, @intCast(top)) + ft.bitLen_u64(w[top]);
-    fx.wordsShiftRight(m, 3, &w, 9, bits - 192);
+    fx.shr_u64Array(m, 3, &w, 9, bits - 192);
     e.* = bits - 192;
 }
 
 /// atan(y/x) for y/x from 2^-12 to 1 (and a little beyond, from a rounded y or x), x in
 /// [1/4, 1/2) and y at most x, in 192 fraction bits: j from the doubles of y/x, c = (2j + 1)/128
 /// and atan(y/x) = atan c + atan r, r = (y - c x)/(x + c y), |r| at most 1/128 and a little.
-fn atanOfTable(y: FixedThreeWords, x: FixedThreeWords) FixedThreeWords {
+fn atanOfTable(y: Fixed192, x: Fixed192) Fixed192 {
     const t: f64 = (@as(f64, @floatFromInt(y[2])) + @as(f64, @floatFromInt(y[1])) * 0x1p-64) /
         (@as(f64, @floatFromInt(x[2])) + @as(f64, @floatFromInt(x[1])) * 0x1p-64);
     var j: u32 = @intFromFloat(t * 64);
     if (j > 63) j = 63;
-    const c: FixedThreeWords = .{ 0, 0, @as(u64, 2 * j + 1) << 57 };
-    var num = fixedSubtract(y, fixedMultiply(c, x));
+    const c: Fixed192 = .{ 0, 0, @as(u64, 2 * j + 1) << 57 };
+    var num = sub_fixed192(y, mul_fixed192(c, x));
     const below = (num[2] >> 63) != 0; // y/x below c
-    if (below) num = fixedSubtract(ZERO, num);
-    var den = add(x, fixedMultiply(c, y)); // in [1/4, 1)
+    if (below) num = sub_fixed192(ZERO, num);
+    var den = add(x, mul_fixed192(c, y)); // in [1/4, 1)
     var s: i64 = 1;
     if ((den[2] >> 63) == 0) {
-        den = fixedShiftLeft1(den);
+        den = shl1_fixed192(den);
         s = 2;
     }
-    const r = fixedShiftLeft(fixedMultiply(num, halfReciprocal(den)), s);
-    const a = atanSeries(r, fixedSquare(r), ATAN_TABLE_TERMS);
-    return if (below) fixedSubtract(tt.TRIG_ATAN_MID[j], a) else add(tt.TRIG_ATAN_MID[j], a);
+    const r = shl_fixed192(mul_fixed192(num, halfReciprocal(den)), s);
+    const a = atanSeries(r, sqr_fixed192(r), ATAN_TABLE_TERMS);
+    return if (below) sub_fixed192(tt.TRIG_ATAN_MID[j], a) else add(tt.TRIG_ATAN_MID[j], a);
 }
 
 /// The angle of the point (x, y) or, if left, (-x, y), x = xm 2^(ex - 192) and
 /// y = ym 2^(ey - 192) above 0, xm and ym with their top bits set, each within 2^-186 of it; in
 /// radians, or divided by pi if pi; times 10^e10, with the sign neg, rounded.
-fn angleRound(pi: bool, neg: bool, left: bool, ym_in: FixedThreeWords, ey_in: i64, xm_in: FixedThreeWords, ex_in: i64, e10: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
+fn angleRound(pi: bool, neg: bool, left: bool, ym_in: Fixed192, ey_in: i64, xm_in: Fixed192, ex_in: i64, e10: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
     var ym = ym_in;
     var ey = ey_in;
     var xm = xm_in;
@@ -475,30 +476,30 @@ fn angleRound(pi: bool, neg: bool, left: bool, ym_in: FixedThreeWords, ey_in: i6
     }
     const dlt = ey - ex; // y/x below 2^(dlt + 1)
     var zt: i64 = undefined;
-    var phi: FixedThreeWords = undefined; // atan(y/x) = phi 2^-(192 + zt)
+    var phi: Fixed192 = undefined; // atan(y/x) = phi 2^-(192 + zt)
     if (dlt <= -12) { // below 2^-11: the series alone, on y/x normalized
-        var t = fixedMultiply(ym, halfReciprocal(xm)); // ym / (2 xm) in (1/4, 1)
+        var t = mul_fixed192(ym, halfReciprocal(xm)); // ym / (2 xm) in (1/4, 1)
         const s: i64 = if ((t[2] >> 63) != 0) 0 else 1;
-        t = fixedShiftLeft(t, s);
+        t = shl_fixed192(t, s);
         zt = s - dlt - 1; // y/x = t 2^-zt, zt at least 11
-        phi = atanSeries(t, fixedShiftRight(fixedSquare(t), 2 * zt), ATAN_SMALL_TERMS);
+        phi = atanSeries(t, shr_fixed192(sqr_fixed192(t), 2 * zt), ATAN_SMALL_TERMS);
     } else {
-        phi = atanOfTable(fixedShiftRight(ym, 1 - dlt), fixedShiftRight(xm, 1));
+        phi = atanOfTable(shr_fixed192(ym, 1 - dlt), shr_fixed192(xm, 1));
         zt = 0;
     }
-    var v: FixedThreeWords = undefined;
+    var v: Fixed192 = undefined;
     var sh: i64 = undefined;
     if (!swap and !left) {
         v = phi;
         sh = 192 + zt;
     } else { // 190 fraction bits: TRIG_PI_OVER_4 is pi in them
-        const pi190: FixedThreeWords = tt.TRIG_PI_OVER_4;
-        const p = fixedShiftRight(phi, zt + 2);
-        v = if (swap) fixedSubtract(fixedShiftRight(pi190, 1), p) else p;
-        if (left) v = fixedSubtract(pi190, v);
+        const pi190: Fixed192 = tt.TRIG_PI_OVER_4;
+        const p = shr_fixed192(phi, zt + 2);
+        v = if (swap) sub_fixed192(shr_fixed192(pi190, 1), p) else p;
+        if (left) v = sub_fixed192(pi190, v);
         sh = 190;
     }
-    if (pi) v = fixedMultiply(v, tt.TRIG_INV_PI[5..8].*); // 1/pi in 192 bits, low by below 1
+    if (pi) v = mul_fixed192(v, tt.TRIG_INV_PI[5..8].*); // 1/pi in 192 bits, low by below 1
     // Error. y/x is within 2^-185 of it (each part within 2^-186), and atan changes relatively
     // less than its argument; the series and the reductions add below 8 last bits of 2^-192 and
     // of the table value, and phi is at least atan 2^-12 on the table: phi is within 2^-172.9 of
@@ -510,8 +511,8 @@ fn angleRound(pi: bool, neg: bool, left: bool, ym_in: FixedThreeWords, ey_in: i6
 /// The angle of the point (xc, yc 10^q) or, if left, (-xc, yc 10^q), yc and xc nonzero, in
 /// radians or, if pi, in half-revolutions, times 10^e10, with the sign neg. q from -73 to 73.
 pub fn fixedPointAngle(pi: bool, neg: bool, left: bool, yc: u128, xc: u128, q: i64, e10: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
-    var ym: FixedThreeWords = undefined;
-    var xm: FixedThreeWords = undefined;
+    var ym: Fixed192 = undefined;
+    var xm: Fixed192 = undefined;
     var ey: i64 = undefined;
     var ex: i64 = undefined;
     decimalToBinary(yc, q, &ym, &ey);
@@ -521,16 +522,16 @@ pub fn fixedPointAngle(pi: bool, neg: bool, left: bool, yc: u128, xc: u128, q: i
 
 /// 1/(2 sqrt v) for v in [1/4, 1), in (1/2, 1]: two Newton steps from a double, 53 -> 106 ->
 /// 212 bits, s += 2 s (1/4 - v s^2). Within 4 last bits.
-fn halfRootReciprocal(v: FixedThreeWords) FixedThreeWords {
+fn halfRootReciprocal(v: Fixed192) Fixed192 {
     const y: f64 = 0.5 / @sqrt(@as(f64, @floatFromInt(v[2])) * 0x1p-64 + @as(f64, @floatFromInt(v[1])) * 0x1p-128);
-    var s: FixedThreeWords = .{ 0, 0, if (y >= 1) ~@as(u64, 0) else @as(u64, @intFromFloat(y * 0x1p64)) };
-    const quarter: FixedThreeWords = .{ 0, 0, @as(u64, 1) << 62 };
+    var s: Fixed192 = .{ 0, 0, if (y >= 1) ~@as(u64, 0) else @as(u64, @intFromFloat(y * 0x1p64)) };
+    const quarter: Fixed192 = .{ 0, 0, @as(u64, 1) << 62 };
     for (0..2) |_| {
-        const e = fixedSubtract(fixedMultiply(v, fixedSquare(s)), quarter); // v s^2 - 1/4, small
+        const e = sub_fixed192(mul_fixed192(v, sqr_fixed192(s)), quarter); // v s^2 - 1/4, small
         if ((e[2] >> 63) != 0) {
-            s = add(s, fixedShiftLeft1(fixedMultiply(s, fixedSubtract(ZERO, e))));
+            s = add(s, shl1_fixed192(mul_fixed192(s, sub_fixed192(ZERO, e))));
         } else {
-            s = fixedSubtract(s, fixedShiftLeft1(fixedMultiply(s, e)));
+            s = sub_fixed192(s, shl1_fixed192(mul_fixed192(s, e)));
         }
     }
     return s;
@@ -539,41 +540,41 @@ fn halfRootReciprocal(v: FixedThreeWords) FixedThreeWords {
 /// asin (or acos, if acos) of a = (-1)^neg c 10^q, |a| from 10^-74 to below 1, in radians or,
 /// if pi, in half-revolutions.
 pub fn fixedPointArcSinCos(acos: bool, pi: bool, neg: bool, c: u128, q: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
-    var am: FixedThreeWords = undefined;
-    var vm: FixedThreeWords = undefined;
+    var am: Fixed192 = undefined;
+    var vm: Fixed192 = undefined;
     var ea: i64 = undefined;
     var ev: i64 = undefined;
     decimalToBinary(c, q, &am, &ea);
     // 1 - a^2 = vm 2^(ev - 192)
     if (q + ft.digitLen_u128(low64(c), high64(c)) == 0) { // a from 1/10 to 1: (1 - a)(1 + a), 1 - a exact
-        const one = fx.fixedTen(-q);
-        var um: FixedThreeWords = undefined;
-        var wm: FixedThreeWords = undefined;
+        const one = mpe.powerOfTen128(-q);
+        var um: Fixed192 = undefined;
+        var wm: Fixed192 = undefined;
         var eu: i64 = undefined;
         var ew: i64 = undefined;
         decimalToBinary(one -% c, q, &um, &eu);
         decimalToBinary(one +% c, q, &wm, &ew);
-        vm = fixedMultiply(um, wm);
+        vm = mul_fixed192(um, wm);
         ev = eu + ew;
         if ((vm[2] >> 63) == 0) {
-            vm = fixedShiftLeft1(vm);
+            vm = shl1_fixed192(vm);
             ev -= 1;
         }
     } else { // a below 1/10, a^2 below 1/100; for an a below about 2^-96, a^2 is 0 in 192 bits,
         // and 1 - 2^-192 stands for 1
-        const a2 = fixedShiftRight(fixedSquare(am), -2 * ea);
-        vm = if ((a2[0] | a2[1] | a2[2]) == 0) ALL_ONES else fixedSubtract(ZERO, a2);
+        const a2 = shr_fixed192(sqr_fixed192(am), -2 * ea);
+        vm = if ((a2[0] | a2[1] | a2[2]) == 0) ALL_ONES else sub_fixed192(ZERO, a2);
         ev = 0;
     }
     // its root, rm 2^(er - 192): v in [1/4, 1) times 2^(an even power)
     if ((ev & 1) != 0) {
-        vm = fixedShiftRight(vm, 1);
+        vm = shr_fixed192(vm, 1);
         ev += 1;
     }
-    var rm = fixedShiftLeft1(fixedMultiply(vm, halfRootReciprocal(vm))); // 2 v / (2 sqrt v), in [1/2, 1)
+    var rm = shl1_fixed192(mul_fixed192(vm, halfRootReciprocal(vm))); // 2 v / (2 sqrt v), in [1/2, 1)
     var er = @divTrunc(ev, 2);
     if ((rm[2] >> 63) == 0) { // only for a v of 1/4 less its last bits
-        rm = fixedShiftLeft1(rm);
+        rm = shl1_fixed192(rm);
         er -= 1;
     }
     // asin a = atan2(a, root), acos a = atan2(root, a)

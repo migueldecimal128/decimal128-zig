@@ -30,7 +30,8 @@ const finalize = @import("finalize.zig"); // finalize_128_ctxnull
 const residue = @import("../primitive/residue.zig");
 const U128 = @import("../primitive/u128.zig").U128;
 const ft = @import("finalize_tte.zig"); // digitLen_u128, p10lo
-const fx = @import("fixed_point_exp_log.zig"); // fixedTen, low64, high64, product, unsignedDividePow10
+const fx = @import("fixed_point_exp_log.zig"); // low64, high64, product, divPow10_q128r64_128
+const mpe = @import("multi_precision_elementary.zig"); // powerOfTen128
 const fpe = @import("fixed_point_elementary.zig"); // fixedNudge
 const fpt = @import("fixed_point_trig.zig"); // fixedPointAngle, fixedPointArcSinCos, fixedPointArcNearZero
 const tt = @import("fixed_point_trig_tables.zig"); // TRIG_DEC_*
@@ -68,13 +69,13 @@ fn quotient(yc: u128, yq: i64, xc: u128, xq: i64) Quotient {
     var ny: usize = 0;
     var t = yc;
     while (t != 0) : (ny += 1) {
-        const qq = fx.unsignedDividePow10(t, 1);
+        const qq = fx.divPow10_q128r64_128(t, 1);
         digits[ny] = @intCast(qq.r);
         t = qq.q;
     }
     var z: u128 = 0;
     var r: u128 = 0;
-    const limit = fx.fixedTen(35);
+    const limit = mpe.powerOfTen128(35);
     var e = yq - xq;
     var i: isize = @as(isize, @intCast(ny)) - 1;
     while (true) : (i -= 1) {
@@ -160,7 +161,7 @@ fn arcTangent(pi: bool, x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const c: u128 = d.d128_u128(x).v;
     const q = d.d128_qExp(x);
     const n = ft.digitLen_u128(fx.low64(c), fx.high64(c));
-    if (pi and (q + n == 1) and (q <= 0) and (c == fx.fixedTen(n - 1))) {
+    if (pi and (q + n == 1) and (q <= 0) and (c == mpe.powerOfTen128(n - 1))) {
         return exact(neg, 25, -2, ctxnull); // atanPi(+-1)
     }
     if (!pi and (q + n <= -20)) return fpe.fixedNudge(neg, c, q, false, rounding, ctxnull); // x - x^3/3
@@ -187,7 +188,7 @@ fn arcSineCosine(acos: bool, pi: bool, x: D128, rounding: Round, ctxnull: ?*Cont
     const n = ft.digitLen_u128(fx.low64(c), fx.high64(c));
     const sci = q + n;
     if (sci >= 1) { // |x| at least 1
-        if ((sci > 1) or (q > 0) or (fx.fixedTen(n - 1) < c)) {
+        if ((sci > 1) or (q > 0) or (mpe.powerOfTen128(n - 1) < c)) {
             return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .OUTSIDE_DOMAIN, d.D128_QNAN0);
         }
         if (!acos) return if (pi) exact(neg, 5, -1, ctxnull) else halfPi(neg, rounding, ctxnull); // +-1

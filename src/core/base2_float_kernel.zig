@@ -25,7 +25,8 @@ const finalize = @import("finalize.zig"); // finalize_128_ctxnull
 const residue = @import("../primitive/residue.zig");
 const U128 = @import("../primitive/u128.zig").U128;
 const ft = @import("finalize_tte.zig"); // p10lo, add64
-const fx = @import("fixed_point_exp_log.zig"); // fixedTen, wordsToUnsigned128, wordsShiftRight, wordsMultiply, wordsNegate
+const fx = @import("fixed_point_exp_log.zig"); // pack_128_64x64, shr_u64Array, mul_u64Array, neg_u64Array
+const mpe = @import("multi_precision_elementary.zig"); // powerOfTen128
 const verify = @import("../verify.zig").verify;
 const base2_float_tables = @import("base2_float_tables.zig");
 const BASE2_FLOAT_LN2 = base2_float_tables.BASE2_FLOAT_LN2;
@@ -114,13 +115,13 @@ fn Base2FloatKernel(comptime BN: usize) type {
                 var a = [_]u64{0} ** (BN + 2);
                 for (0..BN) |i| a[i] = y.w[i];
                 // the value is a / 2^(64 BN - y.e): the integer, and the 256 bits below it
-                fx.wordsShiftRight(&o, 6, &a, BN, if (64 * Base2Float.words - y.e - 256 < 0) 0 else 64 * Base2Float.words - y.e - 256);
-                const z = fx.wordsToUnsigned128(o[5], o[4]);
-                if (!(z < fx.fixedTen(34))) {
+                fx.shr_u64Array(&o, 6, &a, BN, if (64 * Base2Float.words - y.e - 256 < 0) 0 else 64 * Base2Float.words - y.e - 256);
+                const z = fx.pack_128_64x64(o[5], o[4]);
+                if (!(z < mpe.powerOfTen128(34))) {
                     dg += 1;
                     continue;
                 }
-                if (z < fx.fixedTen(33)) {
+                if (z < mpe.powerOfTen128(33)) {
                     dg -= 1;
                     continue;
                 }
@@ -162,7 +163,7 @@ fn Base2FloatKernel(comptime BN: usize) type {
                 v = if (fun == .HYPERBOLIC_FUNCTION_TANH) Base2Float.div(diff, sum) else Base2Float.scale(if (fun == .HYPERBOLIC_FUNCTION_SINH) diff else sum, -1);
             } else {
                 // |x - 1| exactly, for x near 1
-                const unit: u128 = if ((q <= 0) and (q >= -34)) fx.fixedTen(-q) else 0;
+                const unit: u128 = if ((q <= 0) and (q >= -34)) mpe.powerOfTen128(-q) else 0;
                 var less = if (unit != 0)
                     Base2Float.pow10(Base2Float.of128(if (unit < c) c - unit else unit - c), q)
                 else
@@ -214,7 +215,7 @@ fn Base2FloatKernel(comptime BN: usize) type {
             var w: [BASE2_FLOAT_INV_PI_WORDS + 2]u64 = undefined;
             const cw = [2]u64{ fx.low64(c), fx.high64(c) };
             const n: usize = @intCast(Base2Float.words + 7 + (if (q > 0) @divTrunc(q * 10, 192) + 1 else 0)); // log2(10) / 64 is below 10 / 192
-            fx.wordsMultiply(&w, @as([*]const u64, &BASE2_FLOAT_INV_PI) + (BASE2_FLOAT_INV_PI_WORDS - n), n, &cw, 2);
+            fx.mul_u64Array(&w, @as([*]const u64, &BASE2_FLOAT_INV_PI) + (BASE2_FLOAT_INV_PI_WORDS - n), n, &cw, 2);
             while (q < 0) : (q += 19) {
                 const t = if (q > -19) -q else 19;
                 var r: u64 = 0;
@@ -243,9 +244,9 @@ fn Base2FloatKernel(comptime BN: usize) type {
             }
             const odd = (w[n] & 1) != 0;
             const above = (w[n - 1] >> 63) != 0;
-            if (above) fx.wordsNegate(&w, n);
+            if (above) fx.neg_u64Array(&w, n);
             const dist = Base2Float.norm(&w, n, 0, false);
-            fx.wordsNegate(&w, n);
+            fx.neg_u64Array(&w, n);
             w[n - 1] ^= @as(u64, 1) << 63;
             return .{ .d = dist, .odd = odd, .above = above, .toHalf = Base2Float.norm(&w, n, 0, false) };
         }
@@ -293,7 +294,7 @@ fn Base2FloatKernel(comptime BN: usize) type {
                 const c = if (fun == .ARC_FUNCTION_ASIN) yc else xc;
                 const q = if (fun == .ARC_FUNCTION_ASIN) yq else xq;
                 var less = Base2Float.sub(one, a);
-                if ((q <= 0) and (q >= -34)) less = Base2Float.pow10(Base2Float.of128(fx.fixedTen(-q) -% c), q); // exact, near 1
+                if ((q <= 0) and (q >= -34)) less = Base2Float.pow10(Base2Float.of128(mpe.powerOfTen128(-q) -% c), q); // exact, near 1
                 const root = Base2Float.sqrt(Base2Float.mul(less, Base2Float.add(one, a)));
                 if (fun == .ARC_FUNCTION_ASIN) {
                     x = root;

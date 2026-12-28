@@ -18,7 +18,7 @@
 const dpw = @import("../primitive/div_pow10_word_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
 const std = @import("std");
 const ft = @import("finalize_tte.zig"); // p10lo, bitLen_u64, add64, sub64
-const fx = @import("fixed_point_exp_log.zig"); // wordsMultiply, wordsSquare, wordsShiftRight, wordsNegate, low64, high64
+const fx = @import("fixed_point_exp_log.zig"); // mul_u64Array, sqr_u64Array, shr_u64Array, neg_u64Array, low64, high64
 
 pub fn Base2FloatArithmetic(comptime BN: usize) type {
     return struct {
@@ -74,21 +74,21 @@ pub fn Base2FloatArithmetic(comptime BN: usize) type {
 
         pub inline fn mul(a: Base2Float, b: Base2Float) Base2Float {
             var p: [2 * BN]u64 = undefined;
-            fx.wordsMultiply(&p, &a.w, BN, &b.w, BN);
+            fx.mul_u64Array(&p, &a.w, BN, &b.w, BN);
             return norm(&p, 2 * BN, a.e + b.e, a.neg != b.neg);
         }
 
         /// a^2, the same as mul(a, a): the exact square, normalized.
         pub inline fn sqr(a: Base2Float) Base2Float {
             var p: [2 * BN]u64 = undefined;
-            fx.wordsSquare(&p, &a.w, BN);
+            fx.sqr_u64Array(&p, &a.w, BN);
             return norm(&p, 2 * BN, 2 * a.e, false);
         }
 
         pub inline fn mulw(a: Base2Float, m: u64) Base2Float {
             var p: [BN + 1]u64 = undefined;
             const mw = [1]u64{m};
-            fx.wordsMultiply(&p, &mw, 1, &a.w, BN);
+            fx.mul_u64Array(&p, &mw, 1, &a.w, BN);
             return norm(&p, BN + 1, a.e + 64, a.neg);
         }
 
@@ -136,7 +136,7 @@ pub fn Base2FloatArithmetic(comptime BN: usize) type {
                 x[i + 1] = a.w[i];
                 y[i + 1] = b.w[i];
             }
-            fx.wordsShiftRight(&z, BN + 2, &y, BN + 2, a.e - b.e);
+            fx.shr_u64Array(&z, BN + 2, &y, BN + 2, a.e - b.e);
             if (a.neg == b.neg) {
                 for (0..BN + 2) |i| {
                     const s = ft.add64(x[i], z[i], c);
@@ -150,7 +150,7 @@ pub fn Base2FloatArithmetic(comptime BN: usize) type {
                 x[i] = s.v;
                 c = s.c;
             }
-            if (c != 0) fx.wordsNegate(&x, BN + 2);
+            if (c != 0) fx.neg_u64Array(&x, BN + 2);
             return norm(&x, BN + 2, a.e + 64, a.neg != (c != 0));
         }
 

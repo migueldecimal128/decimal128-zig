@@ -25,7 +25,7 @@ const residue = @import("../primitive/residue.zig");
 const Residue = residue.Residue;
 const U256 = @import("../primitive/u256.zig").U256;
 const ft = @import("finalize_tte.zig"); // digitLen_u128, pow10_4, p10lo, sub64
-const fx = @import("fixed_point_exp_log.zig"); // wordsMultiply, wordsSquare, wordsToUnsigned128
+const fx = @import("fixed_point_exp_log.zig"); // mul_u64Array, sqr_u64Array, pack_128_64x64
 const mpe = @import("multi_precision_elementary.zig"); // divideWordStrings
 const stripmod = @import("d128_strip_trailing_zeros.zig"); // d128_stripTrailingZeros
 const u256_sqrt = @import("u256_sqrt.zig"); // isqrtFloor
@@ -108,7 +108,7 @@ fn rSqrtFnz(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const t1 = ft.pow10_4(m1);
     const t2 = ft.pow10_4(m2);
     var n: [8]u64 = undefined;
-    fx.wordsMultiply(&n, &t1, 4, &t2, 4);
+    fx.mul_u64Array(&n, &t1, 4, &t2, 4);
     const nn = wordCount(&n, 8);
     const nc = wordCount(&c, 2);
     // R = floor(N / c), below 10^76 < 2^253, and whether anything is left over.
@@ -122,7 +122,7 @@ fn rSqrtFnz(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     var sq: [8]u64 = undefined;
     var rem: [4]u64 = undefined;
     var b: u64 = 0;
-    fx.wordsSquare(&sq, &s, 4);
+    fx.sqr_u64Array(&sq, &s, 4);
     for (0..4) |i| {
         const t = ft.sub64(r[i], sq[i], b);
         rem[i] = t.v;
@@ -149,11 +149,11 @@ fn rSqrtFnz(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     } else {
         // N mod c = N - R c, below c < 2^117; 4 (N mod c) against c.
         var rc: [6]u64 = undefined;
-        fx.wordsMultiply(&rc, &r, 4, &c, 2);
+        fx.mul_u64Array(&rc, &r, 4, &c, 2);
         const l0 = ft.sub64(n[0], rc[0], 0);
         const l1 = ft.sub64(n[1], rc[1], l0.c);
-        const four = fx.wordsToUnsigned128(l1.v, l0.v) << 2;
-        const cc = fx.wordsToUnsigned128(c[1], c[0]);
+        const four = fx.pack_128_64x64(l1.v, l0.v) << 2;
+        const cc = fx.pack_128_64x64(c[1], c[0]);
         res = if (four < cc) residue.RESIDUE_LT_HALF else (if (cc < four) residue.RESIDUE_GT_HALF else residue.RESIDUE_HALF);
     }
     const resultQExp = -@divTrunc(qe + m, 2); // qe and m even

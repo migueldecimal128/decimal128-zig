@@ -17,6 +17,7 @@ const residue = @import("../primitive/residue.zig");
 const U128 = @import("../primitive/u128.zig").U128;
 const ft = @import("finalize_tte.zig"); // p10lo, pow10_4, bitLen_u64, digitLen_u128
 const fx = @import("fixed_point_exp_log.zig");
+const mpe = @import("multi_precision_elementary.zig"); // powerOfTen128
 const tables = @import("../primitive/elementary_tables.zig");
 
 /// x^y for a finite x > 0 other than 1 and a finite nonzero y that is not an integer: the
@@ -36,7 +37,7 @@ pub fn d128_powFixedPoint(x: D128, y: D128, rounding: Round, ctxnull: ?*Context)
     var m = [4]u64{ 0, 0, 0, 0 };
     var shift: i64 = 192;
     var lneg: bool = undefined;
-    const unit: u128 = if ((q <= 0) and (q >= -34)) fx.fixedTen(-q) else 0;
+    const unit: u128 = if ((q <= 0) and (q >= -34)) mpe.powerOfTen128(-q) else 0;
     const dd = if (c > unit) c - unit else unit - c;
     if (dd == 0) return null; // x = 1
     if (dd < (unit >> 16)) {
@@ -50,7 +51,7 @@ pub fn d128_powFixedPoint(x: D128, y: D128, rounding: Round, ctxnull: ?*Context)
         fx.addMultiple(&m, &tables.FIXED_LN2, 0, e);
         fx.lnCore(&v, &m);
         lneg = @as(i64, @bitCast(m[3])) < 0;
-        if (lneg) fx.wordsNegate(&m, 4);
+        if (lneg) fx.neg_u64Array(&m, 4);
     }
     const neg = lneg != yneg;
     var size: f64 = 0;
@@ -71,25 +72,25 @@ pub fn d128_powFixedPoint(x: D128, y: D128, rounding: Round, ctxnull: ?*Context)
     var o: [5]u64 = undefined;
     const ycw = [2]u64{ @truncate(yc), @truncate(yc >> 64) };
     p[0] = 0; // 64 more fraction bits
-    fx.wordsMultiply(@as([*]u64, &p) + 1, &m, 4, &ycw, 2);
+    fx.mul_u64Array(@as([*]u64, &p) + 1, &m, 4, &ycw, 2);
     shift += 64;
     if (yq >= 0) {
         const t = ft.pow10_4(yq);
-        fx.wordsMultiply(&w, &p, 7, &t, 4);
+        fx.mul_u64Array(&w, &p, 7, &t, 4);
     } else {
         const j = (15 - yq) >> 4;
         const tens = [1]u64{ft.p10lo(16 * j + yq)};
         var s: [7]u64 = undefined;
-        fx.wordsMultiply(&w, &p, 7, &tens, 1);
+        fx.mul_u64Array(&w, &p, 7, &tens, 1);
         // The lowest word is 0, and the highest too: m yc < 2^240 2^113, and 10^15 more
         // fits.
         for (0..7) |i| s[i] = w[i + 1];
         shift -= 64;
         const ju: usize = @intCast(j);
-        fx.wordsMultiply(&w, &s, 7, &tables.FIXED_P10[ju], 4);
+        fx.mul_u64Array(&w, &s, 7, &tables.FIXED_P10[ju], 4);
         shift += tables.FIXED_P10_SHIFT[ju];
     }
-    fx.wordsShiftRight(&o, 5, &w, 11, shift - 256);
+    fx.shr_u64Array(&o, 5, &w, 11, shift - 256);
 
     const r = fx.expFixed(&o, neg, 0, false, 42) orelse return null;
     // The fraction after z is neither 0 nor a half (expFixed), so the residue is one of the

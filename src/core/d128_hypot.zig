@@ -29,11 +29,11 @@ const residue = @import("../primitive/residue.zig");
 const Residue = residue.Residue;
 const U128 = @import("../primitive/u128.zig").U128;
 const ft = @import("finalize_tte.zig"); // digitLen_u128, bitLen_u64, pow10_4, p10lo, add64, sub64
-const fx = @import("fixed_point_exp_log.zig"); // FixedThreeWords, fixed*, wordsMultiply, wordsSquare, wordsShiftRight
+const fx = @import("fixed_point_exp_log.zig"); // Fixed192, *_fixed192, mul_u64Array, sqr_u64Array, shr_u64Array
 const Flags = @import("flags.zig").Flags;
 const round05Up = @import("round05_up.zig");
 
-const FixedThreeWords = fx.FixedThreeWords;
+const Fixed192 = fx.Fixed192;
 
 pub fn d128_hypot_tte(x: D128, y: D128) D128 {
     return d128_hypot_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
@@ -88,7 +88,7 @@ fn hypotSpecial(x: D128, y: D128, ctxnull: ?*Context) D128 {
     var padded = c;
     if (pad > 0) {
         const t = timesPow10(padded, pad);
-        padded = fx.wordsToUnsigned128(t[1], t[0]);
+        padded = fx.pack_128_64x64(t[1], t[0]);
     }
     return D128.from_sign_qexp_coeff(false, q - pad, U128{ .v = padded });
 }
@@ -98,7 +98,7 @@ inline fn timesPow10(c: u128, k: i64) [4]u64 {
     const t = ft.pow10_4(k);
     const cw = [2]u64{ fx.low64(c), fx.high64(c) };
     var p: [6]u64 = undefined;
-    fx.wordsMultiply(&p, &t, 4, &cw, 2);
+    fx.mul_u64Array(&p, &t, 4, &cw, 2);
     return .{ p[0], p[1], p[2], p[3] };
 }
 
@@ -124,25 +124,25 @@ fn rootExact(r: *[3]u64, n: *const [6]u64) bool {
             m[@intCast(i)] = if (bs == 0) hi else ((hi << bs) | (lo >> @intCast(64 - @as(u7, bs))));
         }
     }
-    const a = fx.fixedLoad(m[3..6]);
+    const a = fx.load_fixed192(m[3..6]);
     // q = 1 / (2 sqrt a), in (1/2, 1]: from 50 bits by two Newton steps
     const dbl: f64 = 0.5 / @sqrt(@as(f64, @floatFromInt(a[2])) * 0x1p-64);
-    var q: FixedThreeWords = .{ 0, 0, if (dbl >= 0.99999999999999) ~@as(u64, 0) else @as(u64, @intFromFloat(dbl * 0x1p64)) };
-    const quarter: FixedThreeWords = .{ 0, 0, @as(u64, 1) << 62 };
+    var q: Fixed192 = .{ 0, 0, if (dbl >= 0.99999999999999) ~@as(u64, 0) else @as(u64, @intFromFloat(dbl * 0x1p64)) };
+    const quarter: Fixed192 = .{ 0, 0, @as(u64, 1) << 62 };
     var none: u64 = 0;
     for (0..2) |_| {
-        const u = fx.fixedMultiply(fx.fixedSquare(q), a); // near 1/4
+        const u = fx.mul_fixed192(fx.sqr_fixed192(q), a); // near 1/4
         const below = u[2] < quarter[2];
-        var t = if (below) fx.fixedSubtract(quarter, u) else fx.fixedSubtract(u, quarter);
-        t = fx.fixedMultiply(t, q);
-        t = fx.fixedAdd(t, t, &none);
-        q = if (below) fx.fixedAdd(q, t, &none) else fx.fixedSubtract(q, t);
+        var t = if (below) fx.sub_fixed192(quarter, u) else fx.sub_fixed192(u, quarter);
+        t = fx.mul_fixed192(t, q);
+        t = fx.add_fixed192(t, t, &none);
+        q = if (below) fx.add_fixed192(q, t, &none) else fx.sub_fixed192(q, t);
     }
-    const s = fx.fixedMultiply(a, q); // sqrt(a) / 2, low by a few last bits
-    fx.wordsShiftRight(r, 3, &s, 3, @divTrunc(sh, 2) - 1);
+    const s = fx.mul_fixed192(a, q); // sqrt(a) / 2, low by a few last bits
+    fx.shr_u64Array(r, 3, &s, 3, @divTrunc(sh, 2) - 1);
     var p: [6]u64 = undefined;
     while (true) { // r is right, or off by one
-        fx.wordsSquare(&p, r, 3);
+        fx.sqr_u64Array(&p, r, 3);
         var b: u64 = 0;
         var e: [6]u64 = undefined;
         var any: u64 = 0;
@@ -195,7 +195,7 @@ fn hypotFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (sa - sb >= 20) { // a, and a relative 10^-38 at most
         const k = 34 - (sa - qa);
         const t = timesPow10(a, k);
-        return hypotResult(fx.wordsToUnsigned128(t[1], t[0]), qa - k, residue.RESIDUE_LT_HALF, rounding, ctxnull);
+        return hypotResult(fx.pack_128_64x64(t[1], t[0]), qa - k, residue.RESIDUE_LT_HALF, rounding, ctxnull);
     }
     // Both as whole numbers of 10^e, below 10^54, with at least 36 digits in the larger.
     const low = @min(qa, qb);
@@ -206,8 +206,8 @@ fn hypotFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     var p: [6]u64 = undefined;
     var s: [6]u64 = undefined;
     var r: [3]u64 = undefined;
-    fx.wordsSquare(&p, &u, 3);
-    fx.wordsSquare(&s, &v, 3);
+    fx.sqr_u64Array(&p, &u, 3);
+    fx.sqr_u64Array(&s, &v, 3);
     var c: u64 = 0;
     for (0..6) |i| {
         const t = ft.add64(p[i], s[i], c);
@@ -218,9 +218,9 @@ fn hypotFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     var drop = sa - e - 36; // the root has sa - e or sa - e + 1 digits; keep 36 or 37
     if (exact and (drop == 0)) {
         // Back to the exponent 10^low, or as near as 34 digits allow
-        var z = fx.wordsToUnsigned128(r[1], r[0]);
+        var z = fx.pack_128_64x64(r[1], r[0]);
         while (e < low) {
-            const q10 = fx.unsignedDividePow10(z, 1);
+            const q10 = fx.divPow10_q128r64_128(z, 1);
             if (q10.r != 0) break;
             z = q10.q;
             e += 1;
@@ -241,5 +241,5 @@ fn hypotFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
         sticky |= rem;
         e += step;
     }
-    return hypotResult(fx.wordsToUnsigned128(r[1], r[0]), e, if (sticky != 0) residue.RESIDUE_LT_HALF else residue.RESIDUE_EXACT, rounding, ctxnull);
+    return hypotResult(fx.pack_128_64x64(r[1], r[0]), e, if (sticky != 0) residue.RESIDUE_LT_HALF else residue.RESIDUE_EXACT, rounding, ctxnull);
 }

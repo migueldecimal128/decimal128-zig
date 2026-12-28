@@ -27,13 +27,14 @@ const Context = @import("context.zig").Context;
 const Round = @import("round.zig").Round;
 const finalize = @import("finalize.zig"); // finalizeOverflow_ctxnull
 const ft = @import("finalize_tte.zig"); // bitLen_u64, digitLen_u128, sub64
-const fx = @import("fixed_point_exp_log.zig"); // toFixed, expCore, expFixed, lnCore, addMultiple, fixedTen
+const fx = @import("fixed_point_exp_log.zig"); // ofDecimal_fixed64_256, expCore, expFixed, lnCore, addMultiple
+const mpe = @import("multi_precision_elementary.zig"); // powerOfTen128
 const fpe = @import("fixed_point_elementary.zig"); // fixedDecimal, roundFixed, fixedNudge
 const tables = @import("../primitive/elementary_tables.zig");
 const HyperbolicFunction = @import("base2_float_kernel.zig").HyperbolicFunction;
 const Base2Float = @import("base2_float_arithmetic.zig").Base2FloatArithmetic(4);
 
-const FixedThreeWords = fx.FixedThreeWords;
+const Fixed192 = fx.Fixed192;
 
 /// |x| = c 10^q as a 4-word number, from c times or divided by 19 digits at a time: |q| at
 /// most 76.
@@ -42,7 +43,7 @@ inline fn decimalValue(c: u128, q: i64) Base2Float {
 }
 
 /// y 10^k from expCore: y has 188 fraction bits.
-inline fn expValue(y: FixedThreeWords, k: i64) Base2Float {
+inline fn expValue(y: Fixed192, k: i64) Base2Float {
     const w = [5]u64{ 0, 0, y[0], y[1], y[2] };
     return Base2Float.pow10(Base2Float.norm(&w, 5, 4, false), k);
 }
@@ -155,7 +156,7 @@ fn nearZero(fun: HyperbolicFunction, neg: bool, x: Base2Float, rounding: Round, 
 /// sinh, cosh and tanh
 fn expBased(fun: HyperbolicFunction, neg: bool, c: u128, q: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
     var o: [5]u64 = undefined;
-    fx.toFixed(&o, c, q); // |x|, below 10^5 here, and at least 10^-20
+    fx.ofDecimal_fixed64_256(&o, c, q); // |x|, below 10^5 here, and at least 10^-20
     if ((o[4] == 0) and ((o[3] >> 48) == 0)) { // below 2^-16
         return nearZero(fun, neg, decimalValue(c, q), rounding, ctxnull);
     }
@@ -217,7 +218,7 @@ fn lnBased(fun: HyperbolicFunction, neg: bool, c: u128, q: i64, rounding: Round,
     }
     // |x - 1|, exactly when q is from -34 to 0
     var less = if ((q <= 0) and (q >= -34))
-        decimalValue(if (c < fx.fixedTen(-q)) fx.fixedTen(-q) - c else c - fx.fixedTen(-q), q)
+        decimalValue(if (c < mpe.powerOfTen128(-q)) mpe.powerOfTen128(-q) - c else c - mpe.powerOfTen128(-q), q)
     else
         Base2Float.sub(x, one);
     less.neg = false;

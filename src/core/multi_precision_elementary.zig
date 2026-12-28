@@ -906,7 +906,7 @@ pub fn divideWordStrings(quotient: [*]u64, dividend: [*]const u64, dividendCount
 // MARK: - 128-bit integers
 
 /// powerOfTen128 (Go's pow10U) returns 10^k, for k in [0, 38].
-inline fn powerOfTen128(k: i64) u128 {
+pub inline fn powerOfTen128(k: i64) u128 {
     return (@as(u128, ft.p10hi(k)) << 64) | ft.p10lo(k);
 }
 
