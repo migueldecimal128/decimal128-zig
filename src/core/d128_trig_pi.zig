@@ -25,7 +25,7 @@ const ctx_mod = @import("context.zig");
 const Context = ctx_mod.Context;
 const Round = @import("round.zig").Round;
 const ft = @import("finalize_tte.zig"); // digitLen_u128
-const fx = @import("fixed_point_exp_log.zig"); // low64, high64
+const fx = @import("fixed_point_exp_log.zig"); // lo64, hi64
 const mpe = @import("multi_precision_elementary.zig"); // powerOfTen128
 const fpe = @import("fixed_point_elementary.zig"); // fixedNudge
 const fpt = @import("fixed_point_trig.zig"); // fixedPointTrigPi, fixedFractionOfTen
@@ -37,7 +37,7 @@ const round05Up = @import("round05_up.zig");
 const TrigPiFunction = base2_float_kernel.TrigPiFunction;
 
 fn kernel(fun: TrigPiFunction, neg: bool, n: u128, k: i64, a: i64, rounding: Round, ctxnull: ?*Context) D128 {
-    if ((fun == .TRIG_PI_FUNCTION_COS) and (ft.digitLen_u128(fx.low64(n), fx.high64(n)) - k <= -18)) {
+    if ((fun == .TRIG_PI_FUNCTION_COS) and (ft.digitLen_u128(fx.lo64(n), fx.hi64(n)) - k <= -18)) {
         // cos pi g = 1 - (pi g)^2/2 + ..., g below 10^-18: less than a tenth of a unit below 1
         return fpe.fixedNudge(neg, 1, 0, false, rounding, ctxnull);
     }
@@ -63,7 +63,7 @@ fn trigPi(fun: TrigPiFunction, x: D128, rounding: Round, ctxnull: ?*Context) D12
     const c: u128 = d.d128_u128(x).v;
     const k = -d.d128_qExp(x);
     if ((c == 0) or (k <= 0)) { // an integer: its multiples of 10 are even
-        const odd = (k == 0) and ((fx.low64(c) & 1) != 0);
+        const odd = (k == 0) and ((fx.lo64(c) & 1) != 0);
         if (fun == .TRIG_PI_FUNCTION_COS) return one(odd, ctxnull);
         return d.d128_zero(if (fun == .TRIG_PI_FUNCTION_TAN) (xneg != odd) else xneg, 0); // 9.2.1
     }

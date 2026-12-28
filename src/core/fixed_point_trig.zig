@@ -42,8 +42,8 @@ const Fixed192 = fx.Fixed192;
 const mul_fixed192 = fx.mul_fixed192;
 const sqr_fixed192 = fx.sqr_fixed192;
 const sub_fixed192 = fx.sub_fixed192;
-const low64 = fx.low64;
-const high64 = fx.high64;
+const lo64 = fx.lo64;
+const hi64 = fx.hi64;
 const ZERO: Fixed192 = .{ 0, 0, 0 };
 const ALL_ONES: Fixed192 = .{ ~@as(u64, 0), ~@as(u64, 0), ~@as(u64, 0) };
 
@@ -162,7 +162,7 @@ fn roundWords(m: Fixed192, sh: i64, e10: i64, window: i64, neg: bool, rounding: 
 
 /// fn of pi g for the g that base2FloatTrigPi takes: for cos, at least 10^-18.
 pub fn fixedPointTrigPi(fun: TrigPiFunction, neg: bool, n: u128, k: i64, a: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
-    const sci = ft.digitLen_u128(low64(n), high64(n)) - k; // g is below 10^sci
+    const sci = ft.digitLen_u128(lo64(n), hi64(n)) - k; // g is below 10^sci
     if (sci <= -40) { // the series' second term is below 10^-79 of the first
         if ((fun != .TRIG_PI_FUNCTION_SIN) and (fun != .TRIG_PI_FUNCTION_TAN)) return null; // not taken: see the caller
         // pi n / 2^a / 100, times 10^(2 - k), below 10^33 for fixedDecimal: sin a little below,
@@ -250,10 +250,10 @@ pub fn fixedFractionOfTen(c: u128, k: i64, odd: *bool) u128 {
     const q = qr.q;
     const r = qr.r;
     if (k <= 19) {
-        odd.* = (low64(q) & 1) != 0;
+        odd.* = (lo64(q) & 1) != 0;
         return r;
     }
-    const qr2 = dpw.udiv128_pow10(0, low64(q), k - 19); // q is below 10^15
+    const qr2 = dpw.udiv128_pow10(0, lo64(q), k - 19); // q is below 10^15
     odd.* = (qr2.q & 1) != 0;
     return fx.product(qr2.r, t) +% r;
 }
@@ -318,11 +318,11 @@ pub fn fixedPointTrig(fun: TrigFunction, xneg: bool, c: u128, q: i64, rounding: 
     var i = q;
     while (i > 0) : (i -= 19) {
         const t = ft.p10lo(if (i < 19) i else 19);
-        x = fx.product(low64(x), t) +% (@as(u128, high64(x) *% t) << 64);
+        x = fx.product(lo64(x), t) +% (@as(u128, hi64(x) *% t) << 64);
     }
     const k: i64 = if (q < 0) -q else 0;
     var y: [10]u64 = undefined;
-    const xw = [2]u64{ low64(x), high64(x) };
+    const xw = [2]u64{ lo64(x), hi64(x) };
     fx.mul_u64Array(&y, &tt.TRIG_INV_PI, 8, &xw, 2);
     if (k > 34) { // |x| below 1/10: g = |x| / pi
         const kn: TrigPiFunction = if (fun == .TRIG_FUNCTION_SIN) .TRIG_PI_FUNCTION_SIN else if (fun == .TRIG_FUNCTION_COS) .TRIG_PI_FUNCTION_COS else .TRIG_PI_FUNCTION_TAN;
@@ -339,8 +339,8 @@ pub fn fixedPointTrig(fun: TrigFunction, xneg: bool, c: u128, q: i64, rounding: 
         ri = fixedFractionOfTen(yi, k, &odd);
     }
     const ten = mpe.powerOfTen128(k);
-    var n = [10]u64{ y[0], y[1], y[2], y[3], y[4], y[5], y[6], y[7], low64(ri), high64(ri) };
-    const dd = [10]u64{ 0, 0, 0, 0, 0, 0, 0, 0, low64(ten), high64(ten) };
+    var n = [10]u64{ y[0], y[1], y[2], y[3], y[4], y[5], y[6], y[7], lo64(ri), hi64(ri) };
+    const dd = [10]u64{ 0, 0, 0, 0, 0, 0, 0, 0, lo64(ten), hi64(ten) };
     var n2: [10]u64 = undefined;
     var n4: [10]u64 = undefined;
     var g: [10]u64 = undefined;
@@ -409,21 +409,21 @@ fn decimalToBinary(c: u128, q: i64, m: *Fixed192, e: *i64) void {
         e.* = bits - sh;
         return;
     }
-    if ((q == 0) and (high64(c) == 0) and (low64(c) == 1)) { // 1, as atan's x
+    if ((q == 0) and (hi64(c) == 0) and (lo64(c) == 1)) { // 1, as atan's x
         m.* = .{ 0, 0, @as(u64, 1) << 63 };
         e.* = 1;
         return;
     }
     var w = [_]u64{0} ** 9; // the value is w / 2^192: three zero words, then c 10^q
     var t = mpe.powerOfTen128(if (q < 38) q else 38);
-    const cw = [2]u64{ low64(c), high64(c) };
-    var tw = [2]u64{ low64(t), high64(t) };
+    const cw = [2]u64{ lo64(c), hi64(c) };
+    var tw = [2]u64{ lo64(t), hi64(t) };
     fx.mul_u64Array(@as([*]u64, &w) + 3, &cw, 2, &tw, 2);
     if (q > 38) {
         const u = [4]u64{ w[3], w[4], w[5], w[6] };
         t = mpe.powerOfTen128(q - 38);
-        tw[0] = low64(t);
-        tw[1] = high64(t);
+        tw[0] = lo64(t);
+        tw[1] = hi64(t);
         fx.mul_u64Array(@as([*]u64, &w) + 3, &u, 4, &tw, 2);
     }
     var top: usize = 8;
@@ -546,7 +546,7 @@ pub fn fixedPointArcSinCos(acos: bool, pi: bool, neg: bool, c: u128, q: i64, rou
     var ev: i64 = undefined;
     decimalToBinary(c, q, &am, &ea);
     // 1 - a^2 = vm 2^(ev - 192)
-    if (q + ft.digitLen_u128(low64(c), high64(c)) == 0) { // a from 1/10 to 1: (1 - a)(1 + a), 1 - a exact
+    if (q + ft.digitLen_u128(lo64(c), hi64(c)) == 0) { // a from 1/10 to 1: (1 - a)(1 + a), 1 - a exact
         const one = mpe.powerOfTen128(-q);
         var um: Fixed192 = undefined;
         var wm: Fixed192 = undefined;

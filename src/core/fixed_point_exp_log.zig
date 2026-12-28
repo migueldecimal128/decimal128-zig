@@ -33,10 +33,10 @@ pub inline fn pack_128_64x64(hi: u64, lo: u64) u128 {
     return (@as(u128, hi) << 64) | lo;
 }
 
-pub inline fn low64(a: u128) u64 {
+pub inline fn lo64(a: u128) u64 {
     return @truncate(a);
 }
-pub inline fn high64(a: u128) u64 {
+pub inline fn hi64(a: u128) u64 {
     return @truncate(a >> 64);
 }
 
@@ -47,7 +47,7 @@ inline fn top128_fixed192(p: *const [3]u64) Fixed128 {
     return pack_128_64x64(p[2], p[1]);
 }
 inline fn of128_fixed192(a: u128) Fixed192 {
-    return .{ 0, low64(a), high64(a) };
+    return .{ 0, lo64(a), hi64(a) };
 }
 
 /// a + b and the carry out (C's add_fixed192).
@@ -74,61 +74,61 @@ pub inline fn product(a: u64, b: u64) u128 {
 /// The high 192 bits of a * b (C's mul_fixed192).
 pub inline fn mul_fixed192(a: Fixed192, b: Fixed192) Fixed192 {
     var t: u128 = product(a[0], b[0]);
-    t = product(a[0], b[1]) +% high64(t);
-    const r1 = low64(t);
-    t = product(a[0], b[2]) +% high64(t);
-    var r2 = low64(t);
-    var r3 = high64(t);
+    t = product(a[0], b[1]) +% hi64(t);
+    const r1 = lo64(t);
+    t = product(a[0], b[2]) +% hi64(t);
+    var r2 = lo64(t);
+    var r3 = hi64(t);
     t = product(a[1], b[0]) +% r1;
-    var c = high64(t);
+    var c = hi64(t);
     t = product(a[1], b[1]) +% r2 +% c;
-    r2 = low64(t);
-    c = high64(t);
+    r2 = lo64(t);
+    c = hi64(t);
     t = product(a[1], b[2]) +% r3 +% c;
-    r3 = low64(t);
-    const r4 = high64(t);
+    r3 = lo64(t);
+    const r4 = hi64(t);
     t = product(a[2], b[0]) +% r2;
-    c = high64(t);
+    c = hi64(t);
     t = product(a[2], b[1]) +% r3 +% c;
-    r3 = low64(t);
-    c = high64(t);
+    r3 = lo64(t);
+    c = hi64(t);
     t = product(a[2], b[2]) +% r4 +% c;
-    return .{ r3, low64(t), high64(t) };
+    return .{ r3, lo64(t), hi64(t) };
 }
 
 /// The high 192 bits of a * a (C's sqr_fixed192).
 pub inline fn sqr_fixed192(a: Fixed192) Fixed192 {
     // The products of two different words, doubled, and the squares of the words.
     var t: u128 = product(a[0], a[1]);
-    const c1 = low64(t);
-    t = product(a[0], a[2]) +% high64(t);
-    const c2 = low64(t);
-    t = product(a[1], a[2]) +% high64(t);
-    const c3 = low64(t);
-    const c4 = high64(t);
+    const c1 = lo64(t);
+    t = product(a[0], a[2]) +% hi64(t);
+    const c2 = lo64(t);
+    t = product(a[1], a[2]) +% hi64(t);
+    const c3 = lo64(t);
+    const c4 = hi64(t);
     const s0 = product(a[0], a[0]);
     const s1 = product(a[1], a[1]);
     const s2 = product(a[2], a[2]);
     var r: Fixed192 = undefined;
-    var s = ft.add64(c1 << 1, high64(s0), 0);
-    s = ft.add64((c2 << 1) | (c1 >> 63), low64(s1), s.c);
-    s = ft.add64((c3 << 1) | (c2 >> 63), high64(s1), s.c);
+    var s = ft.add64(c1 << 1, hi64(s0), 0);
+    s = ft.add64((c2 << 1) | (c1 >> 63), lo64(s1), s.c);
+    s = ft.add64((c3 << 1) | (c2 >> 63), hi64(s1), s.c);
     r[0] = s.v;
-    s = ft.add64((c4 << 1) | (c3 >> 63), low64(s2), s.c);
+    s = ft.add64((c4 << 1) | (c3 >> 63), lo64(s2), s.c);
     r[1] = s.v;
-    r[2] = high64(s2) +% (c4 >> 63) +% s.c;
+    r[2] = hi64(s2) +% (c4 >> 63) +% s.c;
     return r;
 }
 
 /// The high 128 bits of a * b (C's mul_fixed128).
 inline fn mul_fixed128(a: Fixed128, b: Fixed128) Fixed128 {
-    const a0 = low64(a);
-    const a1 = high64(a);
-    const b0 = low64(b);
-    const b1 = high64(b);
+    const a0 = lo64(a);
+    const a1 = hi64(a);
+    const b0 = lo64(b);
+    const b1 = hi64(b);
     const x = product(a0, b1);
     const y = product(a1, b0);
-    const m = (product(a0, b0) >> 64) +% low64(x) +% low64(y);
+    const m = (product(a0, b0) >> 64) +% lo64(x) +% lo64(y);
     return product(a1, b1) +% (x >> 64) +% (y >> 64) +% (m >> 64);
 }
 
@@ -139,8 +139,8 @@ pub inline fn mul_u64Array(r: [*]u64, a: [*]const u64, na: usize, b: [*]const u6
         var c: u64 = 0;
         for (0..nb) |j| {
             const t = product(a[i], b[j]) +% r[i + j] +% c;
-            r[i + j] = low64(t);
-            c = high64(t);
+            r[i + j] = lo64(t);
+            c = hi64(t);
         }
         r[i + nb] = c;
     }
@@ -154,8 +154,8 @@ pub inline fn sqr_u64Array(r: [*]u64, a: [*]const u64, n: usize) void {
         var c: u64 = 0;
         for (i + 1..n) |j| {
             const t = product(a[i], a[j]) +% r[i + j] +% c;
-            r[i + j] = low64(t);
-            c = high64(t);
+            r[i + j] = lo64(t);
+            c = hi64(t);
         }
         r[i + n] = c;
     }
@@ -168,9 +168,9 @@ pub inline fn sqr_u64Array(r: [*]u64, a: [*]const u64, n: usize) void {
     var c: u64 = 0;
     for (0..n) |i| {
         const s = product(a[i], a[i]);
-        const lo = ft.add64(r[2 * i], low64(s), c);
+        const lo = ft.add64(r[2 * i], lo64(s), c);
         r[2 * i] = lo.v;
-        const hi = ft.add64(r[2 * i + 1], high64(s), lo.c);
+        const hi = ft.add64(r[2 * i + 1], hi64(s), lo.c);
         r[2 * i + 1] = hi.v;
         c = hi.c;
     }
@@ -203,11 +203,11 @@ pub inline fn ofDecimal_u64Array(p: *[7]u64, c: u128, q: i64) i64 {
     const j = (15 - q) >> 4;
     const m = ft.p10lo(16 * j + q);
     var cw: [3]u64 = undefined;
-    var t: u128 = product(low64(c), m);
-    cw[0] = low64(t);
-    t = product(high64(c), m) +% high64(t);
-    cw[1] = low64(t);
-    cw[2] = high64(t);
+    var t: u128 = product(lo64(c), m);
+    cw[0] = lo64(t);
+    t = product(hi64(c), m) +% hi64(t);
+    cw[1] = lo64(t);
+    cw[2] = hi64(t);
     const ju: usize = @intCast(j);
     mul_u64Array(p, &cw, 3, &tables.FIXED_P10[ju], 4);
     return tables.FIXED_P10_SHIFT[ju];
@@ -221,7 +221,7 @@ pub inline fn ofDecimal_fixed64_256(o: *[5]u64, c: u128, q: i64) void {
         o[1] = 0;
         o[2] = 0;
         o[3] = 0;
-        o[4] = low64(c) *% ft.p10lo(q);
+        o[4] = lo64(c) *% ft.p10lo(q);
     } else {
         var p: [7]u64 = undefined;
         const sh = ofDecimal_u64Array(&p, c, q);
@@ -234,7 +234,7 @@ pub const Unsigned128QuotRem = struct { q: u128, r: u64 };
 /// floor(a / 10^k) and a mod 10^k, k from 0 to 19 (C's divPow10_q128r64_128): reciprocal
 /// multiplies, no divide.
 pub inline fn divPow10_q128r64_128(a: u128, k: i64) Unsigned128QuotRem {
-    const qr = dpw.udiv128by64_pow10(high64(a), low64(a), k);
+    const qr = dpw.udiv128by64_pow10(hi64(a), lo64(a), k);
     return .{ .q = pack_128_64x64(qr.hi, qr.lo), .r = qr.r };
 }
 

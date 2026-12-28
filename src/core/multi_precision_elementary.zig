@@ -910,10 +910,10 @@ pub inline fn powerOfTen128(k: i64) u128 {
     return (@as(u128, ft.p10hi(k)) << 64) | ft.p10lo(k);
 }
 
-inline fn lowWord(a: u128) u64 {
+inline fn loWord(a: u128) u64 {
     return @truncate(a);
 }
-inline fn highWord(a: u128) u64 {
+inline fn hiWord(a: u128) u64 {
     return @truncate(a >> 64);
 }
 
@@ -925,12 +925,12 @@ inline fn isOneUnsigned128(a: u128) bool {
 /// multiplyUnsigned128 (Go's mulU) returns a * b and whether it fits in 128 bits (the
 /// product is 0 when both have a high word).
 fn multiplyUnsigned128(a: u128, b: u128) struct { v: u128, fits: bool } {
-    if (highWord(a) != 0 and highWord(b) != 0) {
+    if (hiWord(a) != 0 and hiWord(b) != 0) {
         return .{ .v = 0, .fits = false };
     }
-    const p = ft.mul64(lowWord(a), lowWord(b));
-    const p1 = ft.mul64(highWord(a), lowWord(b));
-    const p2 = ft.mul64(lowWord(a), highWord(b));
+    const p = ft.mul64(loWord(a), loWord(b));
+    const p1 = ft.mul64(hiWord(a), loWord(b));
+    const p2 = ft.mul64(loWord(a), hiWord(b));
     const s1 = ft.add64(p.hi, p1.lo, 0);
     const s2 = ft.add64(s1.v, p2.lo, 0);
     return .{ .v = (@as(u128, s2.v) << 64) | p.lo, .fits = (p1.hi | p2.hi | s1.c | s2.c) == 0 };
@@ -938,9 +938,9 @@ fn multiplyUnsigned128(a: u128, b: u128) struct { v: u128, fits: bool } {
 
 /// divideUnsigned128ByWord (Go's divWordU) returns the quotient and remainder of a by dv.
 inline fn divideUnsigned128ByWord(a: u128, dv: u64) struct { q: u128, r: u64 } {
-    const hi = highWord(a);
+    const hi = hiWord(a);
     const qh = hi / dv;
-    const lo = divide128By64(hi % dv, lowWord(a), dv);
+    const lo = divide128By64(hi % dv, loWord(a), dv);
     return .{ .q = (@as(u128, qh) << 64) | lo.q, .r = lo.r };
 }
 
@@ -1205,28 +1205,28 @@ const MAX_EXACT_POWER_OF_TEN: i64 = 76;
 fn exactPowerOfTenFloat(a: *WordArena, k: i64) MultiWordFloat {
     if (k <= 38) {
         const p = powerOfTen128(k);
-        if (highWord(p) == 0) {
-            return floatFromWord(a, 1, lowWord(p));
+        if (hiWord(p) == 0) {
+            return floatFromWord(a, 1, loWord(p));
         }
         return floatFromUnsigned128(a, 2, p);
     }
     const x = powerOfTen128(38);
     const y = powerOfTen128(k - 38);
     var w: [4]u64 = undefined;
-    var p = ft.mul64(lowWord(x), lowWord(y));
+    var p = ft.mul64(loWord(x), loWord(y));
     w[0] = p.lo;
     w[1] = p.hi;
-    p = ft.mul64(highWord(x), lowWord(y));
+    p = ft.mul64(hiWord(x), loWord(y));
     var s = ft.add64(w[1], p.lo, 0);
     w[1] = s.v;
     w[2] = p.hi +% s.c;
-    p = ft.mul64(lowWord(x), highWord(y));
+    p = ft.mul64(loWord(x), hiWord(y));
     s = ft.add64(w[1], p.lo, 0);
     w[1] = s.v;
     s = ft.add64(w[2], p.hi, s.c);
     w[2] = s.v;
     w[3] = s.c;
-    p = ft.mul64(highWord(x), highWord(y));
+    p = ft.mul64(hiWord(x), hiWord(y));
     s = ft.add64(w[2], p.lo, 0);
     w[2] = s.v;
     w[3] +%= p.hi +% s.c;
@@ -2005,7 +2005,7 @@ fn divideUnsigned128ByPowerOfTen(aIn: u128, kIn: i64) struct { v: u128, exact: b
     var exact = true;
     while (k > 0) {
         const j = @min(k, 19);
-        const qr = dpw.udiv128by64_pow10(highWord(a), lowWord(a), j);
+        const qr = dpw.udiv128by64_pow10(hiWord(a), loWord(a), j);
         a = (@as(u128, qr.hi) << 64) | qr.lo;
         exact = exact and qr.r == 0;
         k -= j;
@@ -2044,7 +2044,7 @@ pub fn multiPrecisionExp128(x: UnpackedDecimal) UnroundedResult {
 pub fn multiPrecisionExp10_128(x: UnpackedDecimal) UnroundedResult {
     const s = stripOperandTrailingZeros(x);
     if (s.e >= 0) {
-        const k: i64 = @as(i64, @intCast(lowWord(s.c))) * @as(i64, @intCast(pow10_64(s.e))); // below 10^6
+        const k: i64 = @as(i64, @intCast(loWord(s.c))) * @as(i64, @intCast(pow10_64(s.e))); // below 10^6
         return exactResult(false, 1, if (x.negative) -k else k, if (x.negative) -k else k);
     }
     const v = Evaluation{ .kind = .exp10, .baseCoefficient = s.c, .baseExponent = s.e, .negative = x.negative };
@@ -2145,7 +2145,7 @@ pub fn multiPrecisionExpMinusOne128(x: UnpackedDecimal, base: i64) UnroundedResu
     if (base == 2 and s.e >= 0) {
         // 2^k - 1, k = +-c * 10^e below 10^6 in size: exact when short enough. For k > 0 it is
         // 2^k - 1, odd; for k < 0 it is -(1 - 2^k) = -(10^-k - 5^-k) * 10^k, ending in a 5.
-        const k: i64 = @as(i64, @intCast(lowWord(s.c))) * @as(i64, @intCast(pow10_64(s.e)));
+        const k: i64 = @as(i64, @intCast(loWord(s.c))) * @as(i64, @intCast(pow10_64(s.e)));
         if (!x.negative and k <= 127) {
             const p = @as(u128, 1) << @intCast(k);
             return exactResult(false, p - 1, 0, 0);
@@ -2156,7 +2156,7 @@ pub fn multiPrecisionExpMinusOne128(x: UnpackedDecimal, base: i64) UnroundedResu
         }
     }
     if (base10 and s.e >= 0) {
-        const k: i64 = @as(i64, @intCast(lowWord(s.c))) * @as(i64, @intCast(pow10_64(s.e))); // 0 < |k| < 10^6
+        const k: i64 = @as(i64, @intCast(loWord(s.c))) * @as(i64, @intCast(pow10_64(s.e))); // 0 < |k| < 10^6
         var nines = powerOfTen128(@min(k, 37)) - 1;
         if (x.negative) {
             // 10^-|k| - 1 = -(0.99...9, |k| nines)
@@ -2257,7 +2257,7 @@ pub fn multiPrecisionPow128(x: UnpackedDecimal, y: UnpackedDecimal) UnroundedRes
     const cy = sy.c;
     const ey = sy.e;
     const yInt = ey >= 0;
-    const yOdd = ey == 0 and (lowWord(cy) & 1) != 0;
+    const yOdd = ey == 0 and (loWord(cy) & 1) != 0;
     if (yInt and ey <= 18) {
         const vm = multiplyUnsigned128(cy, powerOfTen128(ey));
         if (vm.fits and vm.v < (@as(u128, 1) << 62)) {

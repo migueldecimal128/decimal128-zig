@@ -69,9 +69,9 @@ inline fn lnOfValue(v: Base2Float, s: *[4]u64) void {
 /// s = ln 2|x| for |x| = c 10^q at least 10^30, which is asinh |x| and acosh |x| but for
 /// 1/(4x^2), below 2^-199.
 inline fn lnOfTwice(c: u128, q: i64, s: *[4]u64) void {
-    const e: i64 = (if (fx.high64(c) != 0) 64 + ft.bitLen_u64(fx.high64(c)) else ft.bitLen_u64(fx.low64(c))) - 1;
+    const e: i64 = (if (fx.hi64(c) != 0) 64 + ft.bitLen_u64(fx.hi64(c)) else ft.bitLen_u64(fx.lo64(c))) - 1;
     const cf: u128 = if (e == 0) 0 else c << @intCast(128 - e); // c = 2^e (1 + v)
-    var v = [3]u64{ 0, fx.low64(cf), fx.high64(cf) };
+    var v = [3]u64{ 0, fx.lo64(cf), fx.hi64(cf) };
     s.* = .{ 0, 0, 0, 0 };
     fx.addMultiple(s, &tables.FIXED_LN10, 2, q);
     fx.addMultiple(s, &tables.FIXED_LN2, 0, e + 1);
@@ -203,7 +203,7 @@ fn expBased(fun: HyperbolicFunction, neg: bool, c: u128, q: i64, rounding: Round
 
 /// asinh, acosh and atanh
 fn lnBased(fun: HyperbolicFunction, neg: bool, c: u128, q: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
-    const sci = q + ft.digitLen_u128(fx.low64(c), fx.high64(c)) - 1;
+    const sci = q + ft.digitLen_u128(fx.lo64(c), fx.hi64(c)) - 1;
     var s: [4]u64 = undefined;
     if (sci >= 30) { // asinh or acosh: ln 2|x|
         lnOfTwice(c, q, &s);

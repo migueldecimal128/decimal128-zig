@@ -213,7 +213,7 @@ fn Base2FloatKernel(comptime BN: usize) type {
         fn turns(c: u128, q_in: i64, plusHalf: bool) Turns {
             var q = q_in;
             var w: [BASE2_FLOAT_INV_PI_WORDS + 2]u64 = undefined;
-            const cw = [2]u64{ fx.low64(c), fx.high64(c) };
+            const cw = [2]u64{ fx.lo64(c), fx.hi64(c) };
             const n: usize = @intCast(Base2Float.words + 7 + (if (q > 0) @divTrunc(q * 10, 192) + 1 else 0)); // log2(10) / 64 is below 10 / 192
             fx.mul_u64Array(&w, @as([*]const u64, &BASE2_FLOAT_INV_PI) + (BASE2_FLOAT_INV_PI_WORDS - n), n, &cw, 2);
             while (q < 0) : (q += 19) {
@@ -233,8 +233,8 @@ fn Base2FloatKernel(comptime BN: usize) type {
                 var carry: u64 = 0;
                 for (0..n + 1) |i| {
                     const v = @as(u128, w[i]) * t + carry;
-                    w[i] = fx.low64(v);
-                    carry = fx.high64(v);
+                    w[i] = fx.lo64(v);
+                    carry = fx.hi64(v);
                 }
             }
             if (plusHalf) {

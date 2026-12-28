@@ -43,8 +43,8 @@ const mpe = @import("multi_precision_elementary.zig"); // powerOfTen128
 const tables = @import("../primitive/elementary_tables.zig");
 
 const Fixed192 = fx.Fixed192;
-const low64 = fx.low64;
-const high64 = fx.high64;
+const lo64 = fx.lo64;
+const hi64 = fx.hi64;
 const pack_128_64x64 = fx.pack_128_64x64;
 
 /// The bases of the logarithms. They are the values d128_logp1_expm1.zig's LOGP1_BASE_*
@@ -115,7 +115,7 @@ pub inline fn roundFixed(neg: bool, z: u128, aboveHalf: bool, e10: i64, rounding
 /// src/bid_wide.c) (C's fixedNudge).
 pub inline fn fixedNudge(neg: bool, c_in: u128, q_in: i64, above: bool, rounding: Round, ctxnull: ?*Context) D128 {
     var c = c_in;
-    const pad = 34 - ft.digitLen_u128(low64(c), high64(c));
+    const pad = 34 - ft.digitLen_u128(lo64(c), hi64(c));
     var k = pad;
     while (k > 0) : (k -= 19) { // c * 10^pad < 10^34, so no step overflows
         c *= ft.p10lo(if (k < 19) k else 19);
@@ -148,7 +148,7 @@ inline fn fixedOperand(x: D128) FixedOperand {
         .neg = d.d128_signFlag(x),
         .c = c,
         .q = q,
-        .sci = q + ft.digitLen_u128(low64(c), high64(c)) - 1,
+        .sci = q + ft.digitLen_u128(lo64(c), hi64(c)) - 1,
     };
 }
 
@@ -157,9 +157,9 @@ inline fn fixedOperand(x: D128) FixedOperand {
 /// Whether c * 10^q, at least 1 and below 10^4, is a whole number, and the number when it
 /// is (C's wholeNumber).
 inline fn wholeNumber(c_in: u128, q: i64) ?u64 {
-    if (q >= 0) return low64(c_in) *% ft.p10lo(q);
-    const low_bits: u6 = @intCast(if (-q < 31) -q else 31);
-    if ((low64(c_in) & ((@as(u64, 1) << low_bits) - 1)) != 0) return null; // 2^-q divides c
+    if (q >= 0) return lo64(c_in) *% ft.p10lo(q);
+    const lo_bits: u6 = @intCast(if (-q < 31) -q else 31);
+    if ((lo64(c_in) & ((@as(u64, 1) << lo_bits) - 1)) != 0) return null; // 2^-q divides c
     var c = c_in;
     var k = -q;
     while (k > 0) { // c / 10^-q, 19 digits at a time, while nothing is left over
@@ -169,7 +169,7 @@ inline fn wholeNumber(c_in: u128, q: i64) ?u64 {
         c = qr.q;
         k -= step;
     }
-    return low64(c);
+    return lo64(c);
 }
 
 /// e^x for a finite nonzero x.
@@ -214,8 +214,8 @@ pub fn fixedPointExp10(x: D128, rounding: Round, ctxnull: ?*Context) ?D128 {
     var carry: u64 = 0;
     for (0..4) |i| { // FIXED_LN10 is ln 10 - 2
         const t = pack_128_64x64(o[i] >> 63, o[i] << 1) +% p[i + 4] +% carry;
-        p[i + 4] = low64(t);
-        carry = high64(t);
+        p[i + 4] = lo64(t);
+        carry = hi64(t);
     }
     p[8] = carry;
     const r = fx.expFixed(p[4..9], false, n, false, 74) orelse return null;
@@ -252,8 +252,8 @@ inline fn timesLn10(o: *[5]u64) void {
     var carry: u64 = 0;
     for (0..5) |i| { // FIXED_LN10 is ln 10 - 2; the integer word stays below 2^15
         const t = pack_128_64x64(o[i] >> 63, o[i] << 1) +% p[i + 4] +% carry;
-        o[i] = low64(t);
-        carry = high64(t);
+        o[i] = lo64(t);
+        carry = hi64(t);
     }
 }
 
@@ -327,8 +327,8 @@ pub fn fixedPointExpMinusOne(x: D128, base: i64, rounding: Round, ctxnull: ?*Con
         fx.mul_u64Array(&w, &y, 3, &ten, 2);
         for (0..6) |i| m[i] = (if (i < 5) (w[i] << 4) else 0) | (if (i > 0) (w[i - 1] >> 60) else 0);
         const whole = pack_128_64x64(m[4], m[3]) -% 1;
-        m[3] = low64(whole);
-        m[4] = high64(whole);
+        m[3] = lo64(whole);
+        m[4] = hi64(whole);
         guess = if (k > 0) k else (if (a.sci < 0) a.sci else 0);
     } else {
         const j = (15 - k) >> 4;
@@ -386,8 +386,8 @@ inline fn firstDigit(s: *const [4]u64) i64 {
     while ((s[3] == 0) and (dg > -6)) { // after the point
         const u = fx.product(t, 10);
         dg -= 1;
-        if (high64(u) != 0) break;
-        t = low64(u);
+        if (hi64(u) != 0) break;
+        t = lo64(u);
     }
     return dg;
 }
@@ -397,7 +397,7 @@ inline fn firstDigit(s: *const [4]u64) i64 {
 inline fn logNear1(base: i64, dd: u128, q: i64, neg: bool, rounding: Round, ctxnull: ?*Context) ?D128 {
     var m: [4]u64 = undefined;
     var shift = fx.lnNear1(dd, q, neg, &m);
-    const guess = q + ft.digitLen_u128(low64(dd), high64(dd)) - 1;
+    const guess = q + ft.digitLen_u128(lo64(dd), hi64(dd)) - 1;
     if (base == FIXED_POINT_BASE_2) {
         divideByLn2(&m);
         shift -= 1;
@@ -430,7 +430,7 @@ pub fn fixedPointLog(x: D128, base: i64, rounding: Round, ctxnull: ?*Context) ?D
     // x = 10^q 2^e (1 + v)
     const e: i64 = 127 - @as(i64, @clz(a.c));
     const cf: u128 = if (e == 0) 0 else a.c << @intCast(128 - e);
-    var v = [3]u64{ 0, low64(cf), high64(cf) };
+    var v = [3]u64{ 0, lo64(cf), hi64(cf) };
     var s = [4]u64{ 0, 0, 0, 0 };
     fx.addMultiple(&s, &tables.FIXED_LN10, 2, a.q);
     fx.addMultiple(&s, &tables.FIXED_LN2, 0, e);
@@ -446,7 +446,7 @@ pub fn fixedPointLogOnePlus(x: D128, base: i64, rounding: Round, ctxnull: ?*Cont
         return fixedNudge(a.neg, a.c, a.q, a.neg, rounding, ctxnull);
     }
     var q = a.q;
-    var w = [7]u64{ low64(a.c), high64(a.c), 0, 0, 0, 0, 0 }; // 1 + x = w * 10^q, exactly
+    var w = [7]u64{ lo64(a.c), hi64(a.c), 0, 0, 0, 0, 0 }; // 1 + x = w * 10^q, exactly
     if (q < -38) { // so |x| is below 10^-5
         return logNear1(base, a.c, q, a.neg, rounding, ctxnull);
     }
@@ -455,13 +455,13 @@ pub fn fixedPointLogOnePlus(x: D128, base: i64, rounding: Round, ctxnull: ?*Cont
         if (a.c < (one >> 16)) return logNear1(base, a.c, q, a.neg, rounding, ctxnull);
         if (a.neg and !(a.c < one)) return null; // x <= -1: the caller's
         one = if (a.neg) one -% a.c else one +% a.c;
-        w[0] = low64(one);
-        w[1] = high64(one);
+        w[0] = lo64(one);
+        w[1] = hi64(one);
     } else if (a.neg) {
         return null; // x <= -1: the caller's
     } else if (a.sci < 57) { // and beyond that, 1 is too small to matter
         const t = ft.pow10_4(q);
-        const cw = [2]u64{ low64(a.c), high64(a.c) };
+        const cw = [2]u64{ lo64(a.c), hi64(a.c) };
         fx.mul_u64Array(&w, &cw, 2, &t, 4);
         var b: u64 = 1;
         for (0..3) |i| {

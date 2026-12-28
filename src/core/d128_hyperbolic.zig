@@ -23,7 +23,7 @@ const Context = ctx_mod.Context;
 const Round = @import("round.zig").Round;
 const finalize = @import("finalize.zig"); // finalizeOverflow_ctxnull
 const ft = @import("finalize_tte.zig"); // digitLen_u128
-const fx = @import("fixed_point_exp_log.zig"); // low64, high64
+const fx = @import("fixed_point_exp_log.zig"); // lo64, hi64
 const mpe = @import("multi_precision_elementary.zig"); // powerOfTen128
 const fpe = @import("fixed_point_elementary.zig"); // fixedNudge
 const fph = @import("fixed_point_hyperbolic.zig"); // fixedPointHyperbolic
@@ -60,7 +60,7 @@ fn hyperbolic(fun: HyperbolicFunction, x: D128, rounding: Round, ctxnull: ?*Cont
     }
     const c: u128 = d.d128_u128(x).v;
     const q = d.d128_qExp(x);
-    const n = ft.digitLen_u128(fx.low64(c), fx.high64(c));
+    const n = ft.digitLen_u128(fx.lo64(c), fx.hi64(c));
     if ((fun == .HYPERBOLIC_FUNCTION_ACOSH) or (fun == .HYPERBOLIC_FUNCTION_ATANH)) {
         const one = (q + n == 1) and (c == mpe.powerOfTen128(n - 1));
         const below = q + n < 1;

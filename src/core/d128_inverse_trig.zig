@@ -30,7 +30,7 @@ const finalize = @import("finalize.zig"); // finalize_128_ctxnull
 const residue = @import("../primitive/residue.zig");
 const U128 = @import("../primitive/u128.zig").U128;
 const ft = @import("finalize_tte.zig"); // digitLen_u128, p10lo
-const fx = @import("fixed_point_exp_log.zig"); // low64, high64, product, divPow10_q128r64_128
+const fx = @import("fixed_point_exp_log.zig"); // lo64, hi64, product, divPow10_q128r64_128
 const mpe = @import("multi_precision_elementary.zig"); // powerOfTen128
 const fpe = @import("fixed_point_elementary.zig"); // fixedNudge
 const fpt = @import("fixed_point_trig.zig"); // fixedPointAngle, fixedPointArcSinCos, fixedPointArcNearZero
@@ -109,8 +109,8 @@ fn quotientRounded(neg: bool, z_in: u128, e: i64, exactQ: bool, rounding: Round,
 /// The angle of the point ((-1)^left xc 10^xq, yc 10^yq), both nonzero and finite, with the
 /// sign neg, in radians or, if pi, in half-revolutions; not an exact result.
 fn angle(pi: bool, neg: bool, left: bool, yc: u128, yq: i64, xc: u128, xq: i64, rounding: Round, ctxnull: ?*Context) D128 {
-    const ny = ft.digitLen_u128(fx.low64(yc), fx.high64(yc));
-    const nx = ft.digitLen_u128(fx.low64(xc), fx.high64(xc));
+    const ny = ft.digitLen_u128(fx.lo64(yc), fx.hi64(yc));
+    const nx = ft.digitLen_u128(fx.lo64(xc), fx.hi64(xc));
     const delta = (yq + ny) - (xq + nx); // y/x in (10^(delta - 1), 10^(delta + 1))
     if (delta >= 40) { // pi/2 less (or, left, more) x/y, below 10^-39
         if (pi) return fpe.fixedNudge(neg, 5, -1, left, rounding, ctxnull);
@@ -160,7 +160,7 @@ fn arcTangent(pi: bool, x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (d.d128_isZero(x)) return d.d128_zero(neg, 0);
     const c: u128 = d.d128_u128(x).v;
     const q = d.d128_qExp(x);
-    const n = ft.digitLen_u128(fx.low64(c), fx.high64(c));
+    const n = ft.digitLen_u128(fx.lo64(c), fx.hi64(c));
     if (pi and (q + n == 1) and (q <= 0) and (c == mpe.powerOfTen128(n - 1))) {
         return exact(neg, 25, -2, ctxnull); // atanPi(+-1)
     }
@@ -185,7 +185,7 @@ fn arcSineCosine(acos: bool, pi: bool, x: D128, rounding: Round, ctxnull: ?*Cont
     }
     const c: u128 = d.d128_u128(x).v;
     const q = d.d128_qExp(x);
-    const n = ft.digitLen_u128(fx.low64(c), fx.high64(c));
+    const n = ft.digitLen_u128(fx.lo64(c), fx.hi64(c));
     const sci = q + n;
     if (sci >= 1) { // |x| at least 1
         if ((sci > 1) or (q > 0) or (mpe.powerOfTen128(n - 1) < c)) {
@@ -222,7 +222,7 @@ fn scaleTen(c_in: u128, k_in: i64) u128 {
     var k = k_in;
     while (k > 0) : (k -= 19) {
         const t = ft.p10lo(if (k < 19) k else 19);
-        c = fx.product(fx.low64(c), t) +% (@as(u128, fx.high64(c) *% t) << 64);
+        c = fx.product(fx.lo64(c), t) +% (@as(u128, fx.hi64(c) *% t) << 64);
     }
     return c;
 }
@@ -265,8 +265,8 @@ fn arcTangent2(pi: bool, y: D128, x: D128, rounding: Round, ctxnull: ?*Context) 
     const yq = d.d128_qExp(y);
     const xq = d.d128_qExp(x);
     if (pi) { // |y| = |x|: +-1/4 or +-3/4
-        const ny = ft.digitLen_u128(fx.low64(yc), fx.high64(yc));
-        const nx = ft.digitLen_u128(fx.low64(xc), fx.high64(xc));
+        const ny = ft.digitLen_u128(fx.lo64(yc), fx.hi64(yc));
+        const nx = ft.digitLen_u128(fx.lo64(xc), fx.hi64(xc));
         if (yq + ny == xq + nx) {
             // aligned: the one with the larger exponent times 10^(the difference), below 10^34
             const k = yq - xq;

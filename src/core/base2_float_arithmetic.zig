@@ -18,7 +18,7 @@
 const dpw = @import("../primitive/div_pow10_word_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
 const std = @import("std");
 const ft = @import("finalize_tte.zig"); // p10lo, bitLen_u64, add64, sub64
-const fx = @import("fixed_point_exp_log.zig"); // mul_u64Array, sqr_u64Array, shr_u64Array, neg_u64Array, low64, high64
+const fx = @import("fixed_point_exp_log.zig"); // mul_u64Array, sqr_u64Array, shr_u64Array, neg_u64Array, lo64, hi64
 
 pub fn Base2FloatArithmetic(comptime BN: usize) type {
     return struct {
@@ -60,8 +60,8 @@ pub fn Base2FloatArithmetic(comptime BN: usize) type {
 
         pub inline fn of128(c: u128) Base2Float {
             var w = [_]u64{0} ** (BN + 1);
-            w[BN] = fx.high64(c);
-            w[BN - 1] = fx.low64(c);
+            w[BN] = fx.hi64(c);
+            w[BN - 1] = fx.lo64(c);
             return norm(&w, BN + 1, 128, false);
         }
 

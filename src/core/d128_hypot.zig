@@ -83,7 +83,7 @@ fn hypotSpecial(x: D128, y: D128, ctxnull: ?*Context) D128 {
     const other = if (d.d128_isZero(x)) y else x;
     const c = d.d128_u128(other).v;
     const q = d.d128_qExp(other);
-    const room = 34 - ft.digitLen_u128(fx.low64(c), fx.high64(c));
+    const room = 34 - ft.digitLen_u128(fx.lo64(c), fx.hi64(c));
     const pad = @min(q - low, room);
     var padded = c;
     if (pad > 0) {
@@ -96,7 +96,7 @@ fn hypotSpecial(x: D128, y: D128, ctxnull: ?*Context) D128 {
 /// c * 10^k, below 2^256.
 inline fn timesPow10(c: u128, k: i64) [4]u64 {
     const t = ft.pow10_4(k);
-    const cw = [2]u64{ fx.low64(c), fx.high64(c) };
+    const cw = [2]u64{ fx.lo64(c), fx.hi64(c) };
     var p: [6]u64 = undefined;
     fx.mul_u64Array(&p, &t, 4, &cw, 2);
     return .{ p[0], p[1], p[2], p[3] };
@@ -185,8 +185,8 @@ fn hypotFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     var qa = d.d128_qExp(x);
     var qb = d.d128_qExp(y);
     // The power of ten just above each operand's first digit.
-    var sa = qa + ft.digitLen_u128(fx.low64(a), fx.high64(a));
-    var sb = qb + ft.digitLen_u128(fx.low64(b), fx.high64(b));
+    var sa = qa + ft.digitLen_u128(fx.lo64(a), fx.hi64(a));
+    var sb = qb + ft.digitLen_u128(fx.lo64(b), fx.hi64(b));
     if (sa < sb) {
         std.mem.swap(u128, &a, &b);
         std.mem.swap(i64, &qa, &qb);

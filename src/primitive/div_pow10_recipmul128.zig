@@ -89,17 +89,17 @@ pub fn divPow10_q128res_128_recipmul(xDw0: i64, xDw1: i64, pow10: i64) Quot128Re
             @bitCast(@as(u64, @truncate(m))),
             @bitCast(@as(u64, @truncate(m >> 64))),
         );
-        const p_high = p.hi();
-        const p_low = p.lo();
+        const p_hi = p.hi();
+        const p_lo = p.lo();
 
         // quotPlusRound = prod >> S; q = quotPlusRound >> 1; round bit is the LSB.
-        const quot_plus_round = p_high >> s128;
+        const quot_plus_round = p_hi >> s128;
         const q = quot_plus_round >> 1;
         const round_bit = (quot_plus_round & 1) != 0;
 
         // stickyBeta = (prod mod 2^S) >= M, without a 256-bit compare.
-        const high_frac = p_high & ((@as(u128, 1) << s128) - 1);
-        const sticky_beta = (high_frac != 0) or (p_low >= m);
+        const hi_frac = p_hi & ((@as(u128, 1) << s128) - 1);
+        const sticky_beta = (hi_frac != 0) or (p_lo >= m);
 
         const sticky = sticky_alfa or sticky_beta;
 

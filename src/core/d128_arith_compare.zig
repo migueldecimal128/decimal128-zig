@@ -97,7 +97,7 @@ inline fn cmpOneWord(x: D128, y: D128) i64 {
 /// -1, 0 or 1 for x and y whose high words are equal and hold no coefficient bits:
 /// the same sign and exponent, one-word coefficients. The coefficients compare as
 /// they are, reversed for a negative sign (two zeros of one sign are equal).
-inline fn cmpSameHighWord(x: D128, y: D128) i64 {
+inline fn cmp_sameHi64(x: D128, y: D128) i64 {
     const xCoefficient: u64 = @bitCast(x.ubdLo64);
     const yCoefficient: u64 = @bitCast(y.ubdLo64);
     const order = @as(i64, @intFromBool(xCoefficient > yCoefficient)) - @as(i64, @intFromBool(xCoefficient < yCoefficient));
@@ -107,7 +107,7 @@ inline fn cmpSameHighWord(x: D128, y: D128) i64 {
 
 /// Whether x and y have equal high words that hold no coefficient bits (the test of
 /// d128_add_tte's inline entry): finite, one-word, the same sign and exponent.
-inline fn sameHighWordOneWord(x: D128, y: D128) bool {
+inline fn sameHi64_coeff64(x: D128, y: D128) bool {
     const xh: u64 = @bitCast(x.ubdHi64);
     return ((xh ^ @as(u64, @bitCast(y.ubdHi64))) | (xh << 15)) == 0;
 }
@@ -130,8 +130,8 @@ noinline fn cmp754SignalingSlow(x: D128, y: D128) callconv(.c) Comparison754 {
 /// second one-word case inline keeps a call off it (in decimal128-c it cost POWER9
 /// taxi_trips and tax_preparation time).
 inline fn cmp754QuietWithWordPath(x: D128, y: D128) Comparison754 {
-    if (sameHighWordOneWord(x, y)) {
-        return cmpSameHighWord(x, y) + 1; // LT, EQ or GT
+    if (sameHi64_coeff64(x, y)) {
+        return cmp_sameHi64(x, y) + 1; // LT, EQ or GT
     }
     if (bothOneWord(x, y)) {
         return cmpOneWord(x, y) + 1; // LT, EQ or GT
@@ -141,8 +141,8 @@ inline fn cmp754QuietWithWordPath(x: D128, y: D128) Comparison754 {
 
 /// The signaling core for the entries without a context, as the quiet one.
 inline fn cmp754SignalingWithWordPath(x: D128, y: D128) Comparison754 {
-    if (sameHighWordOneWord(x, y)) {
-        return cmpSameHighWord(x, y) + 1; // LT, EQ or GT
+    if (sameHi64_coeff64(x, y)) {
+        return cmp_sameHi64(x, y) + 1; // LT, EQ or GT
     }
     if (bothOneWord(x, y)) {
         return cmpOneWord(x, y) + 1; // LT, EQ or GT

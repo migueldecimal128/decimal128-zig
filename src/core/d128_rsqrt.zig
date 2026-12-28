@@ -92,12 +92,12 @@ inline fn multipleOfPow10(w: [*]const u64, n: usize, k: i64) bool {
 fn rSqrtFnz(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const cx = d.d128_u128(x).v;
     const q = d.d128_qExp(x);
-    var c = [2]u64{ fx.low64(cx), fx.high64(cx) };
+    var c = [2]u64{ fx.lo64(cx), fx.hi64(cx) };
     var qe = q;
     if ((q & 1) != 0) { // 10c * 10^(q - 1), below 10^35 < 2^117
         const ten = (cx << 3) +% (cx << 1);
-        c[0] = fx.low64(ten);
-        c[1] = fx.high64(ten);
+        c[0] = fx.lo64(ten);
+        c[1] = fx.hi64(ten);
         qe = q - 1;
     }
     const dc = ft.digitLen_u128(c[0], c[1]);
