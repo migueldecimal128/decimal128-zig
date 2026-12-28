@@ -64,7 +64,7 @@ pub inline fn d128_multiply_tte(x: D128, y: D128) D128 {
 /// d128_multiply_slow_rnd_ctxnull, which gives the same value there and handles those.
 /// GoUbdKernelGapWorkOrder.md L1.
 pub noinline fn d128_multiply_slow_tte(x: D128, y: D128) callconv(.c) D128 {
-    if (!d.bothFinite(x, y)) {
+    if (!d.d128_bothFinite(x, y)) {
         return d128_multiply_slow_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
     }
     const signBit = (x.ubdHi64 ^ y.ubdHi64) & (1 << 49); // the product's sign, at bit 49
@@ -233,7 +233,7 @@ pub noinline fn d128_multiply_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round
         // the full product still fits in 112 bits canonical -> skip finalize.
         return D128.from_sign_qexp_coeff(prodSignFlag, prodQExp, U128{ .v = prod.lo() });
     }
-    if (d.bothFinite(x, y)) {
+    if (d.d128_bothFinite(x, y)) {
         // Reuse the product computed above (no recompute) and round.
         return finalize.finalize_256_ctxnull(prodSignFlag, prodQExp, prod, residue.RESIDUE_EXACT, rounding, ctxnull);
     }

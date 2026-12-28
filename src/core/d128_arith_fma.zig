@@ -86,7 +86,7 @@ pub fn d128_fma_tte(x: D128, y: D128, a: D128) D128 {
     const yh: u64 = @bitCast(d.d128_hi49(y));
     const al: u64 = @bitCast(a.ubdLo64);
     const ah: u64 = @bitCast(d.d128_hi49(a));
-    if (!d.bothFinite(x, y) or !d.d128_isFIN(a) or ((xl | xh) == 0) or ((yl | yh) == 0) or ((al | ah) == 0)) {
+    if (!d.d128_bothFinite(x, y) or !d.d128_isFIN(a) or ((xl | xh) == 0) or ((yl | yh) == 0) or ((al | ah) == 0)) {
         return d128_fma_rnd_ctxnull(x, y, a, Round.ROUND_TIES_TO_EVEN, null);
     }
     // The product, four words.

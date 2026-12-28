@@ -186,7 +186,7 @@ pub inline fn addSub_rest_tte(x: D128, y: D128, comptime isSub: bool) D128 {
     const xl: u64 = @bitCast(x.ubdLo64);
     const yl: u64 = @bitCast(y.ubdLo64);
     slow: {
-        if (!d.bothFinite(x, y)) {
+        if (!d.d128_bothFinite(x, y)) {
             break :slow;
         }
         // Coefficients of up to two words, exponents close enough that the one with the

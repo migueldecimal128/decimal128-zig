@@ -31,7 +31,7 @@ const UNORDERED = c754.CMP754_UNORDERED;
 /// IEEE 754 quiet compare core. NaN operands yield `.unordered`.
 /// Signaling NaNs do not signal under `Quiet` (flags discarded).
 pub inline fn comparePartialQuiet754(x: D128, y: D128) Comparison754 {
-    if (d.bothFinite(x, y)) {
+    if (d.d128_bothFinite(x, y)) {
         return compareFinFin(x, y);
     }
     if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
@@ -43,7 +43,7 @@ pub inline fn comparePartialQuiet754(x: D128, y: D128) Comparison754 {
 /// IEEE 754 signaling compare core. Same as `comparePartialQuiet754` but signals
 /// invalid on any NaN (quiet or signaling). Under `Quiet`, signaling is a no-op.
 pub inline fn comparePartialSignaling754(x: D128, y: D128) Comparison754 {
-    if (d.bothFinite(x, y)) {
+    if (d.d128_bothFinite(x, y)) {
         return compareFinFin(x, y);
     }
     if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
@@ -317,7 +317,7 @@ pub inline fn d128_isLessUnorderedSignaling(x: D128, y: D128) bool {
 }
 
 fn compareFinFin(x: D128, y: D128) Comparison754 {
-    verify(d.bothFinite(x, y), "");
+    verify(d.d128_bothFinite(x, y), "");
     if (d.d128_isZER(x)) {
         if (d.d128_isZER(y)) {
             return EQ;
@@ -355,7 +355,7 @@ fn compareNonFinite(x: D128, y: D128) Comparison754 {
 }
 
 pub fn comparePartialQuiet754_ctx(x: D128, y: D128, ctx: *Context) Comparison754 {
-    if (d.bothFinite(x, y)) {
+    if (d.d128_bothFinite(x, y)) {
         return compareFinFin(x, y);
     }
     if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
@@ -368,7 +368,7 @@ pub fn comparePartialQuiet754_ctx(x: D128, y: D128, ctx: *Context) Comparison754
 }
 
 pub fn comparePartialSignaling754_ctx(x: D128, y: D128, ctx: *Context) Comparison754 {
-    if (d.bothFinite(x, y)) {
+    if (d.d128_bothFinite(x, y)) {
         return compareFinFin(x, y);
     }
     if (d.d128_isNAN(x) or d.d128_isNAN(y)) {

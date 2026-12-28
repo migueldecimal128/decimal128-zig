@@ -62,7 +62,7 @@ pub noinline fn d128_divide_tte(x: D128, y: D128) callconv(.c) D128 {
     const a: u64 = @bitCast(x.ubdLo64);
     const xhi: u64 = @bitCast(d.d128_hi49(x));
     const b: u64 = @bitCast(y.ubdLo64);
-    if (!d.bothFinite(x, y) or (d.d128_hi49(y) != 0) or (b == 0) or ((a | xhi) == 0)) {
+    if (!d.d128_bothFinite(x, y) or (d.d128_hi49(y) != 0) or (b == 0) or ((a | xhi) == 0)) {
         return divideSlow_tte(x, y);
     }
     const signBit = (x.ubdHi64 ^ y.ubdHi64) & (1 << 49); // the quotient's sign, at bit 49
@@ -237,7 +237,7 @@ noinline fn divideSlow_tte(x: D128, y: D128) callconv(.c) D128 {
     const xhi: u64 = @bitCast(d.d128_hi49(x));
     const b: u64 = @bitCast(y.ubdLo64);
     const yhi: u64 = @bitCast(d.d128_hi49(y));
-    if (!d.bothFinite(x, y) or (yhi == 0) or ((a | xhi) == 0)) {
+    if (!d.d128_bothFinite(x, y) or (yhi == 0) or ((a | xhi) == 0)) {
         return d128_divide_rnd_ctxnull(x, y, Round.ROUND_TIES_TO_EVEN, null);
     }
     const signBit = (x.ubdHi64 ^ y.ubdHi64) & (1 << 49);
@@ -445,7 +445,7 @@ pub fn d128_divide_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Con
         return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
     }
     const resultSign = d.d128_signFlag(x) != d.d128_signFlag(y);
-    if (d.bothFinite(x, y)) {
+    if (d.d128_bothFinite(x, y)) {
         if (d.d128_isNotZER(x) and d.d128_isNotZER(y)) {
             return divFnzFnz_rnd_ctx(x, y, resultSign, rounding, ctxnull);
         }
@@ -479,7 +479,7 @@ pub fn d128_remainderTrunc_ctx(x: D128, y: D128, ctx: *Context) D128 {
 }
 
 pub fn d128_remainderTrunc_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
-    if (d.bothFinite(x, y)) {
+    if (d.d128_bothFinite(x, y)) {
         if (d.d128_isNotZER(x) and d.d128_isNotZER(y)) {
             return remainderTruncFnzFnz(x, y);
         }
@@ -506,7 +506,7 @@ pub fn d128_remainderNear_ctx(x: D128, y: D128, ctx: *Context) D128 {
 }
 
 pub fn d128_remainderNear_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
-    if (d.bothFinite(x, y)) {
+    if (d.d128_bothFinite(x, y)) {
         if (d.d128_isNotZER(x) and d.d128_isNotZER(y)) {
             return remainderNearFnzFnz(x, y);
         }
@@ -525,7 +525,7 @@ pub fn d128_remainderNear_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
 }
 
 pub fn d128_divideInteger_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
-    if (d.bothFinite(x, y)) {
+    if (d.d128_bothFinite(x, y)) {
         if (d.d128_isNotZER(x) and d.d128_isNotZER(y)) {
             return divIntFnzFnz_rnd_ctx(x, y, ctxnull);
         }

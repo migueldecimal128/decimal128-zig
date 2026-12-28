@@ -215,7 +215,7 @@ pub fn d128_isCanonical(x: D128) bool {
     return true;
 }
 
-pub inline fn bothFinite(x: D128, y: D128) bool {
+pub inline fn d128_bothFinite(x: D128, y: D128) bool {
     return d128_isFIN(x) and d128_isFIN(y);
 }
 
