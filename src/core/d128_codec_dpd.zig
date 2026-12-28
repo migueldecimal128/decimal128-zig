@@ -114,12 +114,12 @@ pub fn dpd128Decode(dpdHi: i64, dpdLo: i64) D128 {
 /// - Low 64 bits: lower 64 bits of T
 pub fn dpd128Encode(dd: D128) U128 {
     var coeff: U128 = undefined;
-    if (d.d128_isFIN(dd)) {
+    if (d.d128_isFinite(dd)) {
         coeff = d.d128_u128(dd);
-    } else if (d.d128_isNAN(dd)) {
+    } else if (d.d128_isNaN(dd)) {
         coeff = d.d128_nanPayload(dd);
     } else {
-        verify(d.d128_isINF(dd), "");
+        verify(d.d128_isInfinite(dd), "");
         coeff = U128{ .v = 0 };
     }
     verify(tables.isLt_pow10_34_bool_128(coeff.dw0(), coeff.dw1()), "");
@@ -171,7 +171,7 @@ fn encodeSignAndGCombinationFieldDpd128(dd: D128, mostSigBcd4: i64) i64 {
     const sBit = d.d128_signBit(dd);
     var gField: i64 = undefined;
 
-    if (d.d128_isFIN(dd)) {
+    if (d.d128_isFinite(dd)) {
         verify((mostSigBcd4 >= 0) and (mostSigBcd4 <= 9), "");
         const biasedQExp = d.d128_qExp(dd) + 6176;
         const expMSB = (biasedQExp >> 12) & 0x3;
@@ -184,11 +184,11 @@ fn encodeSignAndGCombinationFieldDpd128(dd: D128, mostSigBcd4: i64) i64 {
             gPrefix = 0x18 | (expMSB << 1) | (mostSigBcd4 & 0x1); // Case B
         }
         gField = (gPrefix << 12) | expLSB;
-    } else if (d.d128_isINF(dd)) {
+    } else if (d.d128_isInfinite(dd)) {
         gField = 0x1E << 12;
     } else {
-        verify(d.d128_isNAN(dd), "");
-        const isSignaling: i64 = if (d.d128_isSNAN(dd)) 1 else 0;
+        verify(d.d128_isNaN(dd), "");
+        const isSignaling: i64 = if (d.d128_isSignaling(dd)) 1 else 0;
         gField = (0x1F << 12) | (isSignaling << 11);
     }
     return (sBit << 17) | gField;

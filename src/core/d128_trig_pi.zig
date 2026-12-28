@@ -55,8 +55,8 @@ fn trigPi(fun: TrigPi, x: D128, rounding: Round, ctxnull: ?*Context) D128 {
         const t = trigPi(fun, x, Round.ROUND_TOWARD_ZERO, &tz);
         return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
     }
-    if (d.d128_isNAN(x)) return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
-    if (d.d128_isINF(x)) return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .OUTSIDE_DOMAIN, d.D128_QNAN0);
+    if (d.d128_isNaN(x)) return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
+    if (d.d128_isInfinite(x)) return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .OUTSIDE_DOMAIN, d.D128_QNAN0);
     const xneg = d.d128_signFlag(x);
     const c: u128 = d.d128_u128(x).v;
     const k = -d.d128_qExp(x);

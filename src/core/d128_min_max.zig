@@ -59,7 +59,7 @@ pub fn d128_maximumMagnitudeNumber(x: D128, y: D128) D128 {
 }
 
 fn minMaxImpl(x: D128, y: D128, op: i64) D128 {
-    if (!d.d128_isNAN(x) and !d.d128_isNAN(y)) {
+    if (!d.d128_isNaN(x) and !d.d128_isNaN(y)) {
         return minMaxNonNaN(x, y, op);
     }
     return minMaxNaN(x, y, op);
@@ -80,16 +80,16 @@ fn minMaxNonNaN(x: D128, y: D128, op: i64) D128 {
 }
 
 fn minMaxNaN(x: D128, y: D128, op: i64) D128 {
-    verify(d.d128_isNAN(x) or d.d128_isNAN(y), "");
+    verify(d.d128_isNaN(x) or d.d128_isNaN(y), "");
     if ((op & MM_NUM) != 0) {
-        if (!d.d128_isNAN(x)) {
-            if (d.d128_isSNAN(y)) {
+        if (!d.d128_isNaN(x)) {
+            if (d.d128_isSignaling(y)) {
                 ctx_mod.signalInvalidCompare_quiet();
             }
             return x;
         }
-        if (!d.d128_isNAN(y)) {
-            if (d.d128_isSNAN(x)) {
+        if (!d.d128_isNaN(y)) {
+            if (d.d128_isSignaling(x)) {
                 ctx_mod.signalInvalidCompare_quiet();
             }
             return y;
@@ -99,14 +99,14 @@ fn minMaxNaN(x: D128, y: D128, op: i64) D128 {
 }
 
 fn propagateNAN(x: D128, y: D128) D128 {
-    verify(d.d128_isNAN(x) or d.d128_isNAN(y), "");
-    if (d.d128_isSNAN(x)) {
+    verify(d.d128_isNaN(x) or d.d128_isNaN(y), "");
+    if (d.d128_isSignaling(x)) {
         return d.d128_quieted(x);
     }
-    if (d.d128_isSNAN(y)) {
+    if (d.d128_isSignaling(y)) {
         return d.d128_quieted(y);
     }
-    if (d.d128_isNAN(x)) {
+    if (d.d128_isNaN(x)) {
         return d.d128_quieted(x);
     }
     return d.d128_quieted(y);
@@ -115,15 +115,15 @@ fn propagateNAN(x: D128, y: D128) D128 {
 /// Signed numeric compare for min/max. Returns -1/0/1. Assumes no NaN.
 /// Treats +0 == -0. Cohort differences yield 0.
 fn compareNumericSigned(x: D128, y: D128) i64 {
-    verify(!d.d128_isNAN(x) and !d.d128_isNAN(y), "");
+    verify(!d.d128_isNaN(x) and !d.d128_isNaN(y), "");
     if (d.d128_bothFinite(x, y)) {
-        if (d.d128_isZER(x) and d.d128_isZER(y)) {
+        if (d.d128_isZero(x) and d.d128_isZero(y)) {
             return 0;
         }
-        if (d.d128_isZER(x)) {
+        if (d.d128_isZero(x)) {
             return if (d.d128_signFlag(y)) 1 else -1;
         }
-        if (d.d128_isZER(y)) {
+        if (d.d128_isZero(y)) {
             return if (d.d128_signFlag(x)) -1 else 1;
         }
         const xSignFlag = d.d128_signFlag(x);
@@ -133,13 +133,13 @@ fn compareNumericSigned(x: D128, y: D128) i64 {
         const cmpMag = cmpMagFnzFnz(x, y);
         return if (xSignFlag) -cmpMag else cmpMag;
     }
-    if (d.d128_isINF(x) and d.d128_isINF(y)) {
+    if (d.d128_isInfinite(x) and d.d128_isInfinite(y)) {
         if (d.d128_signFlag(x) == d.d128_signFlag(y)) {
             return 0;
         }
         return if (d.d128_signFlag(x)) -1 else 1;
     }
-    if (d.d128_isINF(x)) {
+    if (d.d128_isInfinite(x)) {
         return if (d.d128_signFlag(x)) -1 else 1;
     }
     return if (d.d128_signFlag(y)) 1 else -1;
@@ -147,13 +147,13 @@ fn compareNumericSigned(x: D128, y: D128) i64 {
 
 /// Unsigned magnitude compare for min/max. Returns -1/0/1. Assumes no NaN.
 fn compareNumericMagnitude(x: D128, y: D128) i64 {
-    verify(!d.d128_isNAN(x) and !d.d128_isNAN(y), "");
-    if (d.d128_isFNZ(x) and d.d128_isFNZ(y)) {
+    verify(!d.d128_isNaN(x) and !d.d128_isNaN(y), "");
+    if (d.d128_isFiniteNonzero(x) and d.d128_isFiniteNonzero(y)) {
         return cmpMagFnzFnz(x, y);
     }
-    const xInf: i64 = if (d.d128_isINF(x)) 1 else 0;
-    const yInf: i64 = if (d.d128_isINF(y)) 1 else 0;
-    const xZer: i64 = if (d.d128_isZER(x)) 1 else 0;
-    const yZer: i64 = if (d.d128_isZER(y)) 1 else 0;
+    const xInf: i64 = if (d.d128_isInfinite(x)) 1 else 0;
+    const yInf: i64 = if (d.d128_isInfinite(y)) 1 else 0;
+    const xZer: i64 = if (d.d128_isZero(x)) 1 else 0;
+    const yZer: i64 = if (d.d128_isZero(y)) 1 else 0;
     return (xInf - yInf) | (yZer - xZer);
 }

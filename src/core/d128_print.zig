@@ -315,7 +315,7 @@ inline fn pathCondition(v: u1) u64 {
 }
 
 noinline fn renderDecimalGeneral(x: D128, formatStyle: i64, out: [*]u8) callconv(.c) i64 {
-    if (((formatStyle == FORMAT_AUTO) or (formatStyle == FORMAT_ENGINEERING)) and d.d128_isFIN(x)) {
+    if (((formatStyle == FORMAT_AUTO) or (formatStyle == FORMAT_ENGINEERING)) and d.d128_isFinite(x)) {
         const c = d.d128_u128(x);
         if (c.dw1() == 0) {
             const s: i64 = if (d.d128_signFlag(x)) 1 else 0;
@@ -338,7 +338,7 @@ noinline fn renderDecimalFull(x: D128, formatStyle: i64, out: [*]u8) i64 {
     var ascii: [64]u8 = undefined;
     ascii[0] = ac.ascii_minus;
     var len: i64 = undefined;
-    if (d.d128_isFIN(x)) {
+    if (d.d128_isFinite(x)) {
         len = toFiniteString(d.d128_signFlag(x), d.d128_qExp(x), d.d128_u128(x), formatStyle, &ascii);
     } else if (formatStyle == FORMAT_INTEL_LIBBID) {
         len = toIntelLibbidNonFinite(x, &ascii);
@@ -355,10 +355,10 @@ noinline fn renderDecimalFull(x: D128, formatStyle: i64, out: [*]u8) i64 {
 
 fn toNonFiniteString(x: D128, ascii: []u8) i64 {
     const signBit = d.d128_signBit(x);
-    if (d.d128_isINF(x)) {
+    if (d.d128_isInfinite(x)) {
         return copyLiteral(ascii, SPECIAL_VALUE_STRINGS[@intCast(signBit)]);
     }
-    const snanBit: i64 = if (d.d128_isNotSNAN(x)) 0 else 1;
+    const snanBit: i64 = if (d.d128_isNotSignaling(x)) 0 else 1;
     const nanIndex = 2 + (snanBit << 1);
     const nanStr = SPECIAL_VALUE_STRINGS[@intCast(nanIndex + signBit)];
     const nanPayload = d.d128_nanPayload(x);
@@ -595,7 +595,7 @@ fn toIntelLibbidString(sign: bool, qExp: i64, u128v: U128, digitLen: i64, ascii:
 // payload is not shown, as bid128_to_string does not show it.
 fn toIntelLibbidNonFinite(x: D128, ascii: []u8) i64 {
     const signBit = d.d128_signBit(x);
-    const index: i64 = if (d.d128_isINF(x)) 0 else (if (d.d128_isNotSNAN(x)) 2 else 4);
+    const index: i64 = if (d.d128_isInfinite(x)) 0 else (if (d.d128_isNotSignaling(x)) 2 else 4);
     return copyLiteral(ascii, INTEL_LIBBID_SPECIAL_STRINGS[@intCast(index + signBit)]);
 }
 

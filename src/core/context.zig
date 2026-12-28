@@ -135,8 +135,8 @@ pub fn ctxSignalInvalidOperation_ctxnull(ctxnull: ?*Context, cause: InvalidCause
 /// The operand must be a NaN; callers pass one only when an operand was
 /// signaling.
 pub fn ctxSignalSNanOperandFound_ctxnull(ctxnull: ?*Context, nan: D128) D128 {
-    verify(d128mod.d128_isNAN(nan), "");
-    const quietedNaN = if (d128mod.d128_isSNAN(nan)) d128mod.d128_quieted(nan) else nan;
+    verify(d128mod.d128_isNaN(nan), "");
+    const quietedNaN = if (d128mod.d128_isSignaling(nan)) d128mod.d128_quieted(nan) else nan;
     if (ctxnull) |c| {
         c.flags.set(.INVALID_OPERATION);
     }
@@ -147,11 +147,11 @@ pub fn ctxSignalSNanOperandFound_ctxnull(ctxnull: ?*Context, nan: D128) D128 {
 /// y is a NaN or only y is signaling. If either operand is signaling, the
 /// result is quieted and invalidOperation is signaled.
 pub fn ctxNanOperand2_ctxnull(ctxnull: ?*Context, x: D128, y: D128) D128 {
-    verify(d128mod.d128_isNAN(x) or d128mod.d128_isNAN(y), "");
-    const takeY = !d128mod.d128_isNAN(x) or (d128mod.d128_isSNAN(y) and !d128mod.d128_isSNAN(x));
+    verify(d128mod.d128_isNaN(x) or d128mod.d128_isNaN(y), "");
+    const takeY = !d128mod.d128_isNaN(x) or (d128mod.d128_isSignaling(y) and !d128mod.d128_isSignaling(x));
     const theNaN = if (takeY) y else x;
-    verify(d128mod.d128_isNAN(theNaN), "");
-    const isSignaling = d128mod.d128_isSNAN(x) or d128mod.d128_isSNAN(y);
+    verify(d128mod.d128_isNaN(theNaN), "");
+    const isSignaling = d128mod.d128_isSignaling(x) or d128mod.d128_isSignaling(y);
     if (!isSignaling) {
         return theNaN;
     }
@@ -161,8 +161,8 @@ pub fn ctxNanOperand2_ctxnull(ctxnull: ?*Context, x: D128, y: D128) D128 {
 /// Propagates a single NaN operand: a quiet NaN unchanged; a signaling NaN
 /// quieted, with invalidOperation signaled.
 pub fn ctxNanOperand1_ctxnull(ctxnull: ?*Context, x: D128) D128 {
-    verify(d128mod.d128_isNAN(x), "");
-    if (d128mod.d128_isQNAN(x)) {
+    verify(d128mod.d128_isNaN(x), "");
+    if (d128mod.d128_isQuietNaN(x)) {
         return x;
     }
     return ctxSignalSNanOperandFound_ctxnull(ctxnull, x);
@@ -186,6 +186,6 @@ pub inline fn signalInexactUnderflow_quiet(dec: D128) D128 {
 pub inline fn signalInvalidCompare_quiet() void {}
 
 pub inline fn signalSNanOperandFound_quiet(theNaN: D128) D128 {
-    verify(d128mod.d128_isNAN(theNaN), "");
+    verify(d128mod.d128_isNaN(theNaN), "");
     return d128mod.d128_quieted(theNaN);
 }

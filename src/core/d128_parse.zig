@@ -72,7 +72,7 @@ pub fn d128_parse_ctxnull(s: []const u8, ctxnull: ?*Context, out: *D128) bool {
         out.* = r.value;
         return true;
     }
-    verify(d.d128_isNAN(r.value), "");
+    verify(d.d128_isNaN(r.value), "");
     _ = ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .PARSE_MALFORMED, d.D128_QNAN0);
     return false;
 }

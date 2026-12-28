@@ -36,8 +36,8 @@ pub fn d128_compareTotal(x: D128, y: D128) i64 {
 }
 
 pub fn d128_compareTotalMag(x: D128, y: D128) i64 {
-    const xNaN = d.d128_isNAN(x);
-    const yNaN = d.d128_isNAN(y);
+    const xNaN = d.d128_isNaN(x);
+    const yNaN = d.d128_isNaN(y);
     if (!xNaN and !yNaN) {
         return compareTotalMagNonNaN(x, y);
     }
@@ -45,22 +45,22 @@ pub fn d128_compareTotalMag(x: D128, y: D128) i64 {
 }
 
 fn compareTotalMagNonNaN(x: D128, y: D128) i64 {
-    if (d.d128_isFNZ(x) and d.d128_isFNZ(y)) {
+    if (d.d128_isFiniteNonzero(x) and d.d128_isFiniteNonzero(y)) {
         return compareTotalMagFnzFnz(x, y);
     }
-    if (d.d128_isINF(x)) {
-        return if (d.d128_isINF(y)) 0 else 1;
+    if (d.d128_isInfinite(x)) {
+        return if (d.d128_isInfinite(y)) 0 else 1;
     }
-    if (d.d128_isINF(y)) {
+    if (d.d128_isInfinite(y)) {
         return -1;
     }
-    if (d.d128_isFNZ(x)) {
+    if (d.d128_isFiniteNonzero(x)) {
         return 1; // FNZ > ZER in magnitude
     }
-    if (d.d128_isFNZ(y)) {
+    if (d.d128_isFiniteNonzero(y)) {
         return -1;
     }
-    verify(d.d128_isZER(x) and d.d128_isZER(y), "");
+    verify(d.d128_isZero(x) and d.d128_isZero(y), "");
     return cmpInt(d.d128_qExp(x), d.d128_qExp(y));
 }
 
@@ -81,8 +81,8 @@ fn compareTotalMagNaN(x: D128, y: D128, xNaN: bool, yNaN: bool) i64 {
         return 1;
     }
     // Both NaN. sNaN sorts after qNaN in the positive half (larger magnitude).
-    const xSNAN = d.d128_isSNAN(x);
-    const ySNAN = d.d128_isSNAN(y);
+    const xSNAN = d.d128_isSignaling(x);
+    const ySNAN = d.d128_isSignaling(y);
     if (xSNAN != ySNAN) {
         return if (xSNAN) -1 else 1;
     }

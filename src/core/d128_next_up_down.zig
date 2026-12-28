@@ -64,8 +64,8 @@ pub fn d128_nextDown_ctxnull(x: D128, ctxnull: ?*Context) D128 {
 
 fn nextUpOrDown_ctxnull(x: D128, isUp: bool, ctxnull: ?*Context) D128 {
     const signX = d.d128_signFlag(x);
-    if (d.d128_isFIN(x)) {
-        if (d.d128_isZER(x)) {
+    if (d.d128_isFinite(x)) {
+        if (d.d128_isZero(x)) {
             return minFiniteMagnitude(!isUp);
         }
         if (signX == isUp) {
@@ -73,14 +73,14 @@ fn nextUpOrDown_ctxnull(x: D128, isUp: bool, ctxnull: ?*Context) D128 {
         }
         return nextFnzAwayFromZero(x);
     }
-    if (d.d128_isINF(x)) {
+    if (d.d128_isInfinite(x)) {
         if (signX == isUp) {
             return maxFiniteMagnitude(signX);
         }
         return x;
     }
-    verify(d.d128_isNAN(x), "");
-    if (d.d128_isQNAN(x)) {
+    verify(d.d128_isNaN(x), "");
+    if (d.d128_isQuietNaN(x)) {
         return x;
     }
     if (ctxnull) |c| {
@@ -91,7 +91,7 @@ fn nextUpOrDown_ctxnull(x: D128, isUp: bool, ctxnull: ?*Context) D128 {
 
 /// Walk one ulp away from zero (increase magnitude).
 fn nextFnzAwayFromZero(x: D128) D128 {
-    verify(d.d128_isFNZ(x), "");
+    verify(d.d128_isFiniteNonzero(x), "");
     const signX = d.d128_signFlag(x);
     var qExp = d.d128_qExp(x);
     var coeff = d.d128_u128(x);
@@ -116,7 +116,7 @@ fn nextFnzAwayFromZero(x: D128) D128 {
 
 /// Walk one ulp toward zero (decrease magnitude).
 fn nextFnzTowardZero(x: D128) D128 {
-    verify(d.d128_isFNZ(x), "");
+    verify(d.d128_isFiniteNonzero(x), "");
     const signX = d.d128_signFlag(x);
     var qExp = d.d128_qExp(x);
     var coeff = d.d128_u128(x);

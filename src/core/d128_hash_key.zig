@@ -64,7 +64,7 @@ pub const HashKey = struct {
 /// `u64StripAllTrailingZeroDigits` (one word) or `strip_s128sc_128` (two words).
 pub fn d128_hashKey(x: D128) HashKey {
     if (!d.d128_isFinite(x)) {
-        if (d.d128_isNAN(x)) {
+        if (d.d128_isNaN(x)) {
             return HashKey.new(0, 0, 0, HASHKEY_NAN);
         }
         return HashKey.new(0, 0, 0, HASHKEY_POS_INF + d.d128_signBit(x));

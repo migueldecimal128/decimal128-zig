@@ -2346,7 +2346,7 @@ pub fn multiPrecisionPow128(x: UnpackedDecimal, y: UnpackedDecimal) UnroundedRes
 
 /// unpackedFromD128 returns the finite or infinite x unpacked.
 pub fn unpackedFromD128(x: D128) UnpackedDecimal {
-    if (d.d128_isINF(x)) {
+    if (d.d128_isInfinite(x)) {
         return .{ .kind = .infinity, .negative = d.d128_signFlag(x) };
     }
     return .{ .negative = d.d128_signFlag(x), .coefficient = d.d128_u128(x).v, .exponent = d.d128_qExp(x) };

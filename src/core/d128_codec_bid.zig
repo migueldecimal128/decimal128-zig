@@ -49,12 +49,12 @@ const PAYLOAD64_MAX: i64 = 999999999999999; // 10^15 - 1
 /// of T.
 pub fn bid128Encode(dd: D128) U128 {
     var coeff: U128 = undefined;
-    if (d.d128_isFIN(dd)) {
+    if (d.d128_isFinite(dd)) {
         coeff = d.d128_u128(dd);
-    } else if (d.d128_isNAN(dd)) {
+    } else if (d.d128_isNaN(dd)) {
         coeff = d.d128_nanPayload(dd);
     } else {
-        verify(d.d128_isINF(dd), "");
+        verify(d.d128_isInfinite(dd), "");
         coeff = U128{ .v = 0 };
     }
 
@@ -80,17 +80,17 @@ fn encodeSignAndGCombinationFieldBid128(dd: D128, mostSigBits3: i64) i64 {
     const signBitLong = (d.d128_signBit(dd) << 63);
     var gCombinationField: i64 = undefined;
 
-    if (d.d128_isFIN(dd)) {
+    if (d.d128_isFinite(dd)) {
         const qExp = d.d128_qExp(dd);
         verify((qExp >= QTINY_NEG_6176) and (qExp <= QMAX_6111), "");
         const biasedQExp = qExp - QTINY_NEG_6176; // bias 6176
         verify((biasedQExp & 0x3000) != 0x3000, "");
         gCombinationField = (biasedQExp << 3) | mostSigBits3;
-    } else if (d.d128_isINF(dd)) {
+    } else if (d.d128_isInfinite(dd)) {
         gCombinationField = 0x1E << 12; // G[0:4] = 11110
     } else {
-        verify(d.d128_isNAN(dd), "");
-        gCombinationField = if (d.d128_isSNAN(dd)) 0x3F << 11 else 0x3E << 11;
+        verify(d.d128_isNaN(dd), "");
+        gCombinationField = if (d.d128_isSignaling(dd)) 0x3F << 11 else 0x3E << 11;
     }
 
     return signBitLong | (gCombinationField << 46);

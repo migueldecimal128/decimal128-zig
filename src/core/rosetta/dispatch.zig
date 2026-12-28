@@ -173,33 +173,33 @@ pub fn intelPublicExpected(op: []const u8, operands: []const u128, expected: u12
 }
 
 pub fn intelNanBinary(op1: D128, op2: D128, expected: D128) D128 {
-    if (!(d.d128_isNAN(expected) and d.d128_isNAN(op1) and d.d128_isNAN(op2))) return expected;
+    if (!(d.d128_isNaN(expected) and d.d128_isNaN(op1) and d.d128_isNaN(op2))) return expected;
     const intel_choice = d.d128_quieted(op1);
     if (!d.d128_bitwiseEQ(expected, intel_choice)) return expected;
-    if (d.d128_isSNAN(op1)) return d.d128_quieted(op1);
-    if (d.d128_isSNAN(op2)) return d.d128_quieted(op2);
+    if (d.d128_isSignaling(op1)) return d.d128_quieted(op1);
+    if (d.d128_isSignaling(op2)) return d.d128_quieted(op2);
     return d.d128_quieted(op1);
 }
 pub fn intelNanTernary(op1: D128, op2: D128, op3: D128, expected: D128) D128 {
-    if (!d.d128_isNAN(expected)) return expected;
-    if (!(d.d128_isNAN(op1) or d.d128_isNAN(op2) or d.d128_isNAN(op3))) return expected;
+    if (!d.d128_isNaN(expected)) return expected;
+    if (!(d.d128_isNaN(op1) or d.d128_isNaN(op2) or d.d128_isNaN(op3))) return expected;
     var src = op3;
-    if (d.d128_isNAN(op2)) src = op2;
-    if (d.d128_isNAN(op1)) src = op1;
+    if (d.d128_isNaN(op2)) src = op2;
+    if (d.d128_isNaN(op1)) src = op1;
     if (!d.d128_bitwiseEQ(expected, d.d128_quieted(src))) return expected;
-    if (d.d128_isSNAN(op1)) return d.d128_quieted(op1);
-    if (d.d128_isSNAN(op2)) return d.d128_quieted(op2);
-    if (d.d128_isSNAN(op3)) return d.d128_quieted(op3);
-    if (d.d128_isNAN(op1)) return d.d128_quieted(op1);
-    if (d.d128_isNAN(op2)) return d.d128_quieted(op2);
+    if (d.d128_isSignaling(op1)) return d.d128_quieted(op1);
+    if (d.d128_isSignaling(op2)) return d.d128_quieted(op2);
+    if (d.d128_isSignaling(op3)) return d.d128_quieted(op3);
+    if (d.d128_isNaN(op1)) return d.d128_quieted(op1);
+    if (d.d128_isNaN(op2)) return d.d128_quieted(op2);
     return d.d128_quieted(op3);
 }
 pub fn intelNumber(op1: D128, op2: D128, expected: D128, is_max: bool) D128 {
-    const x_nan = d.d128_isNAN(op1);
-    const y_nan = d.d128_isNAN(op2);
-    if ((x_nan != y_nan) and d.d128_isNAN(expected)) {
-        if (x_nan and d.d128_isSNAN(op1)) return op2;
-        if (y_nan and d.d128_isSNAN(op2)) return op1;
+    const x_nan = d.d128_isNaN(op1);
+    const y_nan = d.d128_isNaN(op2);
+    if ((x_nan != y_nan) and d.d128_isNaN(expected)) {
+        if (x_nan and d.d128_isSignaling(op1)) return op2;
+        if (y_nan and d.d128_isSignaling(op2)) return op1;
     }
     const zero = d.d128_fromInt64(0);
     if (!x_nan and !y_nan and (cmp.d128_comparePartial(op1, op2) == c754.CMP754_EQ) and
@@ -219,9 +219,9 @@ fn parseCmp(s: []const u8) i64 {
     const t = std.mem.trim(u8, s, " \t\r\n");
     if (t.len > 0 and t[0] == '#') {
         const dd = decodeExpectedDec(t, .Dectest);
-        if (d.d128_isNAN(dd)) return c754.CMP754_UNORDERED;
-        if (d.d128_isZER(dd)) return c754.CMP754_EQ;
-        return if (d.d128_isNegative(dd)) c754.CMP754_LT else c754.CMP754_GT;
+        if (d.d128_isNaN(dd)) return c754.CMP754_UNORDERED;
+        if (d.d128_isZero(dd)) return c754.CMP754_EQ;
+        return if (d.d128_isSignMinus(dd)) c754.CMP754_LT else c754.CMP754_GT;
     }
     if (std.mem.eql(u8, t, "-1")) return c754.CMP754_LT;
     if (std.mem.eql(u8, t, "0")) return c754.CMP754_EQ;
@@ -394,14 +394,14 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
 
     // Unary class predicates → Bool, no ctx
     if (eq(op, "isfinite")) return boolUnary(d.d128_isFinite, case, ctx);
-    if (eq(op, "isinf")) return boolUnary(d.d128_isINF, case, ctx);
-    if (eq(op, "isnan")) return boolUnary(d.d128_isNAN, case, ctx);
+    if (eq(op, "isinf")) return boolUnary(d.d128_isInfinite, case, ctx);
+    if (eq(op, "isnan")) return boolUnary(d.d128_isNaN, case, ctx);
     if (eq(op, "isnormal")) return boolUnary(d.d128_isNormal, case, ctx);
-    if (eq(op, "issignaling")) return boolUnary(d.d128_isSNAN, case, ctx);
-    if (eq(op, "issigned")) return boolUnary(d.d128_isNegative, case, ctx);
+    if (eq(op, "issignaling")) return boolUnary(d.d128_isSignaling, case, ctx);
+    if (eq(op, "issigned")) return boolUnary(d.d128_isSignMinus, case, ctx);
     if (eq(op, "issubnormal")) return boolUnary(d.d128_isSubnormal, case, ctx);
-    if (eq(op, "iszero")) return boolUnary(d.d128_isZER, case, ctx);
-    if (eq(op, "isqnan")) return boolUnary(d.d128_isQNAN, case, ctx);
+    if (eq(op, "iszero")) return boolUnary(d.d128_isZero, case, ctx);
+    if (eq(op, "isqnan")) return boolUnary(d.d128_isQuietNaN, case, ctx);
 
     // Range predicates (quiet Bool, no ctx). Native corpus only.
     if (eq(op, "fitsint64")) return boolUnary(toint.d128_fitsInt64, case, ctx);
@@ -743,7 +743,7 @@ const TRAP_WRAP_BIAS: i64 = 9216;
 /// NaN c propagates unchanged (CairoVectorsWorkOrder.md D-1 (a); 754-2019 §6.3
 /// leaves a NaN result's sign unspecified, and the corpus expects the operand's).
 fn fmsAddend(c: D128) D128 {
-    return if (d.d128_isNAN(c)) c else nc.d128_negate(c);
+    return if (d.d128_isNaN(c)) c else nc.d128_negate(c);
 }
 
 /// Cairo has no trap column and no `#` result (CairoVectorsWorkOrder.md C-3). A

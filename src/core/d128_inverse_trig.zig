@@ -150,10 +150,10 @@ fn arcTangent(pi: bool, x: D128, rounding: Round, ctxnull: ?*Context) D128 {
         const t = arcTangent(pi, x, Round.ROUND_TOWARD_ZERO, &tz);
         return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
     }
-    if (d.d128_isNAN(x)) return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
+    if (d.d128_isNaN(x)) return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
     const neg = d.d128_signFlag(x);
-    if (d.d128_isINF(x)) return if (pi) exact(neg, 5, -1, ctxnull) else halfPi(neg, rounding, ctxnull); // 9.2.1
-    if (d.d128_isZER(x)) return d.d128_zero(neg, 0);
+    if (d.d128_isInfinite(x)) return if (pi) exact(neg, 5, -1, ctxnull) else halfPi(neg, rounding, ctxnull); // 9.2.1
+    if (d.d128_isZero(x)) return d.d128_zero(neg, 0);
     const c: u128 = d.d128_u128(x).v;
     const q = d.d128_qExp(x);
     const n = ft.digitLen_u128(fx.low64(c), fx.high64(c));
@@ -172,10 +172,10 @@ fn arcSineCosine(acos: bool, pi: bool, x: D128, rounding: Round, ctxnull: ?*Cont
         const t = arcSineCosine(acos, pi, x, Round.ROUND_TOWARD_ZERO, &tz);
         return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
     }
-    if (d.d128_isNAN(x)) return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
-    if (d.d128_isINF(x)) return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .OUTSIDE_DOMAIN, d.D128_QNAN0);
+    if (d.d128_isNaN(x)) return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
+    if (d.d128_isInfinite(x)) return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .OUTSIDE_DOMAIN, d.D128_QNAN0);
     const neg = d.d128_signFlag(x);
-    if (d.d128_isZER(x)) {
+    if (d.d128_isZero(x)) {
         if (!acos) return d.d128_zero(neg, 0);
         return if (pi) exact(false, 5, -1, ctxnull) else halfPi(false, rounding, ctxnull);
     }
@@ -231,13 +231,13 @@ fn arcTangent2(pi: bool, y: D128, x: D128, rounding: Round, ctxnull: ?*Context) 
         const t = arcTangent2(pi, y, x, Round.ROUND_TOWARD_ZERO, &tz);
         return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
     }
-    if (d.d128_isNAN(y) or d.d128_isNAN(x)) return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, y, x);
+    if (d.d128_isNaN(y) or d.d128_isNaN(x)) return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, y, x);
     const neg = d.d128_signFlag(y);
     const left = d.d128_signFlag(x);
-    const yinf = d.d128_isINF(y);
-    const xinf = d.d128_isINF(x);
-    const yzero = !yinf and d.d128_isZER(y);
-    const xzero = !xinf and d.d128_isZER(x);
+    const yinf = d.d128_isInfinite(y);
+    const xinf = d.d128_isInfinite(x);
+    const yzero = !yinf and d.d128_isZero(y);
+    const xzero = !xinf and d.d128_isZero(x);
     // 9.2.1's special cases: constants, inexact unless 0 in radians, exact in half-revolutions
     if (yzero) {
         if (!left) return d.d128_zero(neg, 0);

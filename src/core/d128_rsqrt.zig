@@ -48,8 +48,8 @@ pub fn d128_rSqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128
         const t = d128_rSqrt_rnd_ctxnull(x, Round.ROUND_TOWARD_ZERO, &tz);
         return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
     }
-    if (d.d128_isFIN(x)) {
-        if (d.d128_isZER(x)) {
+    if (d.d128_isFinite(x)) {
+        if (d.d128_isZero(x)) {
             // rSqrt(±0) = ±inf, a pole: divideByZero (IEEE 754-2019 9.2.1).
             return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, d.d128_signFlag(x));
         }
@@ -58,10 +58,10 @@ pub fn d128_rSqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128
         }
         return rSqrtFnz(x, rounding, ctxnull);
     }
-    if (d.d128_isNAN(x)) {
+    if (d.d128_isNaN(x)) {
         return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
     }
-    verify(d.d128_isINF(x), "");
+    verify(d.d128_isInfinite(x), "");
     if (d.d128_signFlag(x)) {
         return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .SQUARE_ROOT_OF_NEG_INFINITY, d.D128_QNAN0);
     }

@@ -132,11 +132,11 @@ pub noinline fn d128_subtract_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round
         }
     }
     // The NaN, non-finite, zero and general cases.
-    if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
+    if (d.d128_isNaN(x) or d.d128_isNaN(y)) {
         return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
     const yNeg = nc.d128_negate(y);
-    if (d.d128_isNonFinite(x) or d.d128_isNonFinite(yNeg) or d.d128_isZER(x) or d.d128_isZER(yNeg)) {
+    if (d.d128_isNotFinite(x) or d.d128_isNotFinite(yNeg) or d.d128_isZero(x) or d.d128_isZero(yNeg)) {
         return add.d128_add_rnd_ctxnull(x, yNeg, rounding, ctxnull);
     }
     return add.addFnzFnz_rnd_ctxnull(x, yNeg, rounding, ctxnull);
@@ -145,7 +145,7 @@ pub noinline fn d128_subtract_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round
 // MARK: - Magnitude-subtract kernel (module-visible: add's unlike-sign path calls it)
 
 pub fn subMagUnalignedFnzFnz_rnd_ctxnull(zSign: bool, m: D128, s: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    verify(d.d128_isFNZ(m) and d.d128_isFNZ(s), "");
+    verify(d.d128_isFiniteNonzero(m) and d.d128_isFiniteNonzero(s), "");
     verify(d.d128_qExp(m) != d.d128_qExp(s), "");
     verify(cmpMagFnzFnz(m, s) > 0, "");
     const mQ = d.d128_qExp(m);

@@ -41,13 +41,13 @@ inline fn imax(a: i64, b: i64) i64 {
 /// | qNaN            | NaN (propagates, no flag)                 |
 /// | sNaN            | NaN, signals `invalidOperation`           |
 pub fn d128_logB_ctxnull(x: D128, ctxnull: ?*Context) D128 {
-    if (d.d128_isZER(x)) {
+    if (d.d128_isZero(x)) {
         return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, true);
     }
-    if (d.d128_isFNZ(x)) {
+    if (d.d128_isFiniteNonzero(x)) {
         return d.d128_fromInt64(d.d128_sciExp(x));
     }
-    if (d.d128_isINF(x)) {
+    if (d.d128_isInfinite(x)) {
         return d.D128_POS_INFINITY;
     }
     return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
@@ -78,7 +78,7 @@ pub fn d128_fromInt64QExp_ctxnull(n: i64, qExp: i64, ctxnull: ?*Context) D128 {
 ///
 /// Infinities pass through unchanged; sNaNs signal `invalid_operation`.
 pub fn d128_scaleB_ctxnull(x: D128, pow10Delta: i64, ctxnull: ?*Context) D128 {
-    if (d.d128_isFIN(x)) {
+    if (d.d128_isFinite(x)) {
         const pow10DeltaCapped = imax(imin(pow10Delta, 100000), -100000);
         const qNew = d.d128_qExp(x) + pow10DeltaCapped;
         const rounding: Round = if (ctxnull) |c| c.round else Round.ROUND_TIES_TO_EVEN;
@@ -91,7 +91,7 @@ pub fn d128_scaleB_ctxnull(x: D128, pow10Delta: i64, ctxnull: ?*Context) D128 {
         }
         return finalize.finalize_128_ctxnull(d.d128_signFlag(x), qNew, d.d128_u128(x), residue.RESIDUE_EXACT, rounding, ctxnull);
     }
-    if (d.d128_isINF(x)) {
+    if (d.d128_isInfinite(x)) {
         return x;
     }
     return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
@@ -105,19 +105,19 @@ pub fn d128_scaleB_ctxnull(x: D128, pow10Delta: i64, ctxnull: ?*Context) D128 {
 /// equal. For non-finite values: two infinities share a quantum; a NaN
 /// shares a quantum only with another NaN.
 pub fn d128_isSameQuantum(x: D128, other: D128) bool {
-    if (d.d128_isFIN(x)) {
-        return d.d128_isFIN(other) and (d.d128_qExp(x) == d.d128_qExp(other));
+    if (d.d128_isFinite(x)) {
+        return d.d128_isFinite(other) and (d.d128_qExp(x) == d.d128_qExp(other));
     }
-    if (d.d128_isINF(x)) {
-        return d.d128_isINF(other);
+    if (d.d128_isInfinite(x)) {
+        return d.d128_isInfinite(other);
     }
-    return d.d128_isNAN(other);
+    return d.d128_isNaN(other);
 }
 
 /// The quantum (encoded exponent) of a finite x. A non-finite x signals
 /// invalidOperation and returns the minimum integer as a sentinel.
 pub fn d128_quantumInt_ctxnull(x: D128, ctxnull: ?*Context) i64 {
-    if (d.d128_isFIN(x)) {
+    if (d.d128_isFinite(x)) {
         return d.d128_qExp(x);
     }
     _ = ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .QUANTUM_OF_NON_FINITE, x);
@@ -240,11 +240,11 @@ pub fn d128_quantize_general_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxn
         const t = d128_quantize_general_rnd_ctxnull(x, y, Round.ROUND_TOWARD_ZERO, &tz);
         return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
     }
-    if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
+    if (d.d128_isNaN(x) or d.d128_isNaN(y)) {
         return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
-    const xInf = d.d128_isINF(x);
-    const yInf = d.d128_isINF(y);
+    const xInf = d.d128_isInfinite(x);
+    const yInf = d.d128_isInfinite(y);
     if (xInf or yInf) {
         if (xInf and yInf) {
             return d.d128_infinity(d.d128_signFlag(x));

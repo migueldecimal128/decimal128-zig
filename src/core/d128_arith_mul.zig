@@ -237,11 +237,11 @@ pub noinline fn d128_multiply_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round
         // Reuse the product computed above (no recompute) and round.
         return finalize.finalize_256_ctxnull(prodSignFlag, prodQExp, prod, residue.RESIDUE_EXACT, rounding, ctxnull);
     }
-    if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
+    if (d.d128_isNaN(x) or d.d128_isNaN(y)) {
         return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
-    verify(d.d128_isINF(x) or d.d128_isINF(y), "");
-    if ((d.d128_isINF(x) and d.d128_isZER(y)) or (d.d128_isINF(y) and d.d128_isZER(x))) {
+    verify(d.d128_isInfinite(x) or d.d128_isInfinite(y), "");
+    if ((d.d128_isInfinite(x) and d.d128_isZero(y)) or (d.d128_isInfinite(y) and d.d128_isZero(x))) {
         return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .MUL_ZERO_BY_INFINITY, d.D128_QNAN0);
     }
     return d.d128_infinity(prodSignFlag);

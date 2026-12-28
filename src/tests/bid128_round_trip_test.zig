@@ -77,13 +77,13 @@ test "roundTrip_allCases" {
             return e;
         };
         // Cross-check classification flags survived (paranoia).
-        try t.expectEqual(d.d128_isNAN(original), d.d128_isNAN(decoded));
-        try t.expectEqual(d.d128_isSNAN(original), d.d128_isSNAN(decoded));
-        try t.expectEqual(d.d128_isINF(original), d.d128_isINF(decoded));
-        try t.expectEqual(d.d128_isZER(original), d.d128_isZER(decoded));
+        try t.expectEqual(d.d128_isNaN(original), d.d128_isNaN(decoded));
+        try t.expectEqual(d.d128_isSignaling(original), d.d128_isSignaling(decoded));
+        try t.expectEqual(d.d128_isInfinite(original), d.d128_isInfinite(decoded));
+        try t.expectEqual(d.d128_isZero(original), d.d128_isZero(decoded));
         try t.expectEqual(d.d128_signFlag(original), d.d128_signFlag(decoded));
-        if (d.d128_isFNZ(original)) try t.expectEqual(d.d128_qExp(original), d.d128_qExp(decoded));
-        if (d.d128_isNAN(original)) try t.expectEqual(d.d128_nanPayload(original).v, d.d128_nanPayload(decoded).v);
+        if (d.d128_isFiniteNonzero(original)) try t.expectEqual(d.d128_qExp(original), d.d128_qExp(decoded));
+        if (d.d128_isNaN(original)) try t.expectEqual(d.d128_nanPayload(original).v, d.d128_nanPayload(decoded).v);
     }
 }
 

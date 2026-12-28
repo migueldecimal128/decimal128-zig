@@ -216,14 +216,14 @@ pub fn d128_pown_rnd_ctxnull(x: D128, n: i64, rounding: Round, ctxnull: ?*Contex
         const t = d128_pown_rnd_ctxnull(x, n, Round.ROUND_TOWARD_ZERO, &tz);
         return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
     }
-    if (d.d128_isNAN(x)) {
+    if (d.d128_isNaN(x)) {
         // pown(x, 0) is 1 unless x is a signaling NaN (IEEE 754-2019 §9.2).
-        if (n == 0 and d.d128_isQNAN(x)) {
+        if (n == 0 and d.d128_isQuietNaN(x)) {
             return d.d128_fromInt64(1);
         }
         return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
     }
-    if (d.d128_isFIN(x) and !d.d128_isZER(x)) {
+    if (d.d128_isFinite(x) and !d.d128_isZero(x)) {
         // One correctly rounded operation, whose preferred exponent is pown's n * Q(x): the
         // same result as the evaluation below, without it.
         switch (n) {

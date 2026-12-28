@@ -83,8 +83,8 @@ pub fn d128_log10_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128
 /// negative, NaN, infinity, and log10 of an exact power of ten); any other
 /// finite x goes to logImplFNZ.
 fn logDispatch(x: D128, base: i64, rounding: Round, ctxnull: ?*Context) D128 {
-    if (d.d128_isFIN(x)) {
-        if (d.d128_isZER(x)) {
+    if (d.d128_isFinite(x)) {
+        if (d.d128_isZero(x)) {
             return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, true); // log(±0) = −inf
         }
         if (d.d128_signFlag(x)) {
@@ -95,10 +95,10 @@ fn logDispatch(x: D128, base: i64, rounding: Round, ctxnull: ?*Context) D128 {
         }
         return logImplFNZ(x, base, rounding, ctxnull);
     }
-    if (d.d128_isNAN(x)) {
+    if (d.d128_isNaN(x)) {
         return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
     }
-    verify(d.d128_isINF(x), "");
+    verify(d.d128_isInfinite(x), "");
     if (d.d128_signFlag(x)) {
         return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .LOG_OF_NEG_NUMBER, d.D128_QNAN0);
     }

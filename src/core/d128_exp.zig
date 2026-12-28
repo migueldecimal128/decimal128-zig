@@ -84,8 +84,8 @@ pub fn d128_exp10_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128
 }
 
 fn expDispatch(x: D128, base: i64, rounding: Round, ctxnull: ?*Context) D128 {
-    if (d.d128_isFIN(x)) {
-        if (d.d128_isZER(x)) {
+    if (d.d128_isFinite(x)) {
+        if (d.d128_isZero(x)) {
             return d.d128_fromInt64(1); // exp(±0) = 1 exactly
         }
         // |x| >= 10^6: the result overflows (x > 0) or underflows to 0 (x < 0).
@@ -113,10 +113,10 @@ fn expDispatch(x: D128, base: i64, rounding: Round, ctxnull: ?*Context) D128 {
         };
         return mpe.roundUnroundedResult_ctxnull(r, rounding, ctxnull);
     }
-    if (d.d128_isNAN(x)) {
+    if (d.d128_isNaN(x)) {
         return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
     }
-    verify(d.d128_isINF(x), "");
+    verify(d.d128_isInfinite(x), "");
     if (d.d128_signFlag(x)) {
         return d.d128_zero(false, 0); // exp(−inf) = +0
     }

@@ -50,8 +50,8 @@ pub fn d128_rootn_rnd_ctxnull(x: D128, n: i64, rounding: Round, ctxnull: ?*Conte
     const xSign = d.d128_signFlag(x);
     const nIsOdd = (n & 1) != 0;
 
-    if (d.d128_isFIN(x)) {
-        if (d.d128_isZER(x)) {
+    if (d.d128_isFinite(x)) {
+        if (d.d128_isZero(x)) {
             // rootn(+-0, n): n < 0 -> +-inf (divideByZero); n > 0 -> +-0. Sign carries only
             // for odd n.
             const resultSign = nIsOdd and xSign;
@@ -65,10 +65,10 @@ pub fn d128_rootn_rnd_ctxnull(x: D128, n: i64, rounding: Round, ctxnull: ?*Conte
         }
         return rootnFNZ(x, n, rounding, ctxnull);
     }
-    if (d.d128_isNAN(x)) {
+    if (d.d128_isNaN(x)) {
         return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
     }
-    verify(d.d128_isINF(x), "");
+    verify(d.d128_isInfinite(x), "");
     if (xSign and nIsOdd) {
         return if (n < 0) d.d128_zero(true, 0) else d.D128_NEG_INFINITY; // -inf, odd n
     }

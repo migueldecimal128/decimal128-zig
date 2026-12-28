@@ -38,7 +38,7 @@ const verify = @import("../verify.zig").verify;
 /// inexact is set and the finite result's last digit is 0 or 5; otherwise returns
 /// truncated unchanged.
 pub fn round05Up_fromTowardZero(truncated: D128, inexact: bool) D128 {
-    if (!inexact or !d.d128_isFIN(truncated)) {
+    if (!inexact or !d.d128_isFinite(truncated)) {
         return truncated;
     }
     // A last digit of 0 or 5 is a coefficient that is a multiple of 5.

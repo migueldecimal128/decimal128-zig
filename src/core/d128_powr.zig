@@ -43,20 +43,20 @@ pub fn d128_powr_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Conte
         return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
     }
     // powr(qNaN, y) and powr(x, qNaN) are qNaN; a signaling NaN signals invalid.
-    if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
+    if (d.d128_isNaN(x) or d.d128_isNaN(y)) {
         return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
-    const xZero = d.d128_isZER(x);
-    const xInf = d.d128_isINF(x);
+    const xZero = d.d128_isZero(x);
+    const xInf = d.d128_isInfinite(x);
     if (d.d128_signFlag(x) and !xZero) {
         return powrInvalid(ctxnull); // x < 0, -inf included
     }
-    if (d.d128_isZER(y)) {
+    if (d.d128_isZero(y)) {
         // powr(±0, ±0) and powr(+inf, ±0) are invalid; powr(x, ±0) is 1 for finite x > 0.
         return if (xZero or xInf) powrInvalid(ctxnull) else d.d128_fromInt64(1);
     }
     const yNeg = d.d128_signFlag(y);
-    const yInf = d.d128_isINF(y);
+    const yInf = d.d128_isInfinite(y);
     if (xZero) {
         if (yNeg) {
             // powr(±0, -inf) is +inf; powr(±0, y) for finite y < 0 is +inf, a pole: divideByZero.

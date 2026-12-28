@@ -35,13 +35,13 @@ pub fn d128_stripTrailingZeros_ctx(x: D128, maxToStrip: i64, ctx: *Context) D128
 /// Shared implementation. `ctx == nil` for Quiet, non-nil for ctx-aware.
 fn stripTrailingZerosImpl(x: D128, maxToStrip: i64, ctxnull: ?*Context) D128 {
     _ = ctxnull;
-    if (d.d128_isNAN(x)) {
+    if (d.d128_isNaN(x)) {
         return ctx_mod.ctxNanOperand1_ctxnull(null, x); // propagate, sNaN quieted, no flag
     }
-    if (d.d128_isINF(x)) {
+    if (d.d128_isInfinite(x)) {
         return x;
     }
-    if (d.d128_isZER(x)) {
+    if (d.d128_isZero(x)) {
         return d.d128_zero(d.d128_signFlag(x), 0);
     }
     if (maxToStrip <= 0) {

@@ -55,7 +55,7 @@ pub fn d128_fma_rnd_ctxnull(x: D128, y: D128, av: D128, rounding: Round, ctxnull
     // x and y must be checked too: a special's qExp is an encoding code, and a
     // zero coefficient makes the product "fit", so the range test alone lets
     // Inf/NaN times a low-exponent zero through (CairoVectorsWorkOrder.md §3.2).
-    if (((prod.dw3() | prod.dw2()) == 0) and (ushr_64_64(prod.dw1(), 48) == 0) and (prodQExp >= -6176) and (prodQExp <= 6111) and d.d128_isFIN(x) and d.d128_isFIN(y) and d.d128_isFIN(av)) {
+    if (((prod.dw3() | prod.dw2()) == 0) and (ushr_64_64(prod.dw1(), 48) == 0) and (prodQExp >= -6176) and (prodQExp <= 6111) and d.d128_isFinite(x) and d.d128_isFinite(y) and d.d128_isFinite(av)) {
         const product = D128.from_sign_qexp_coeff(prodSignFlag, prodQExp, U128{ .v = prod.lo() });
         return add.d128_add_rnd_ctxnull(product, av, rounding, ctxnull);
     }
@@ -86,7 +86,7 @@ pub fn d128_fma_tte(x: D128, y: D128, a: D128) D128 {
     const yh: u64 = @bitCast(d.d128_hi49(y));
     const al: u64 = @bitCast(a.ubdLo64);
     const ah: u64 = @bitCast(d.d128_hi49(a));
-    if (!d.d128_bothFinite(x, y) or !d.d128_isFIN(a) or ((xl | xh) == 0) or ((yl | yh) == 0) or ((al | ah) == 0)) {
+    if (!d.d128_bothFinite(x, y) or !d.d128_isFinite(a) or ((xl | xh) == 0) or ((yl | yh) == 0) or ((al | ah) == 0)) {
         return d128_fma_rnd_ctxnull(x, y, a, Round.ROUND_TIES_TO_EVEN, null);
     }
     // The product, four words.
@@ -299,15 +299,15 @@ pub fn d128_fma_ctx(x: D128, y: D128, a: D128, ctx: *Context) D128 {
 }
 
 fn fmaSlow_rnd_ctxnull(x: D128, y: D128, av: D128, prod: U256, rounding: Round, ctxnull: ?*Context) D128 {
-    if (d.d128_isNAN(x) or d.d128_isNAN(y) or d.d128_isNAN(av)) {
+    if (d.d128_isNaN(x) or d.d128_isNaN(y) or d.d128_isNaN(av)) {
         return fmaNanOperand_ctxnull(x, y, av, ctxnull);
     }
     // a is INF (and not NaN).
-    if (d.d128_isINF(av)) {
-        if ((d.d128_isZER(x) and d.d128_isINF(y)) or (d.d128_isINF(x) and d.d128_isZER(y))) {
+    if (d.d128_isInfinite(av)) {
+        if ((d.d128_isZero(x) and d.d128_isInfinite(y)) or (d.d128_isInfinite(x) and d.d128_isZero(y))) {
             return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .MUL_ZERO_BY_INFINITY, d.D128_QNAN0);
         }
-        if (d.d128_isINF(x) or d.d128_isINF(y)) {
+        if (d.d128_isInfinite(x) or d.d128_isInfinite(y)) {
             const prodSign = d.d128_signFlag(x) != d.d128_signFlag(y);
             if (prodSign != d.d128_signFlag(av)) {
                 return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .MAGNITUDE_SUBTRACTION_OF_INFINITIES, d.D128_QNAN0);
@@ -316,20 +316,20 @@ fn fmaSlow_rnd_ctxnull(x: D128, y: D128, av: D128, prod: U256, rounding: Round, 
         return av;
     }
     // a is FIN past this point.
-    if ((d.d128_isZER(x) and d.d128_isINF(y)) or (d.d128_isINF(x) and d.d128_isZER(y))) {
+    if ((d.d128_isZero(x) and d.d128_isInfinite(y)) or (d.d128_isInfinite(x) and d.d128_isZero(y))) {
         return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .MUL_ZERO_BY_INFINITY, d.D128_QNAN0);
     }
-    if (d.d128_isZER(x) or d.d128_isZER(y)) {
+    if (d.d128_isZero(x) or d.d128_isZero(y)) {
         return fmaZeroProd_ctxnull(x, y, av, rounding, ctxnull);
     }
-    if (d.d128_isINF(x) or d.d128_isINF(y)) {
+    if (d.d128_isInfinite(x) or d.d128_isInfinite(y)) {
         const prodSign = d.d128_signFlag(x) != d.d128_signFlag(y);
         return fmaInfProdCtx(prodSign, av);
     }
     // x, y both FNZ; a is FIN.
     const prodSign = d.d128_signFlag(x) != d.d128_signFlag(y);
     const prodQ = d.d128_qExp(x) + d.d128_qExp(y);
-    if (d.d128_isZER(av)) {
+    if (d.d128_isZero(av)) {
         return fmaFnzFnzZer_ctxnull(prodSign, prodQ, prod, av, rounding, ctxnull);
     }
     const zeroSign = (rounding.code == Round.ROUND_TOWARD_NEGATIVE.code);
@@ -344,13 +344,13 @@ fn fmaSlow_rnd_ctxnull(x: D128, y: D128, av: D128, prod: U256, rounding: Round, 
 /// raised if the product would have been 0*INF, even when a NaN is being
 /// propagated.
 fn fmaNanOperand_ctxnull(x: D128, y: D128, a: D128, ctxnull: ?*Context) D128 {
-    const hasSNAN = d.d128_isSNAN(x) or d.d128_isSNAN(y) or d.d128_isSNAN(a);
+    const hasSNAN = d.d128_isSignaling(x) or d.d128_isSignaling(y) or d.d128_isSignaling(a);
 
     var pickedNaN: D128 = undefined;
     if (hasSNAN) {
-        pickedNaN = if (d.d128_isSNAN(x)) x else if (d.d128_isSNAN(y)) y else a;
+        pickedNaN = if (d.d128_isSignaling(x)) x else if (d.d128_isSignaling(y)) y else a;
     } else {
-        pickedNaN = if (d.d128_isNAN(x)) x else if (d.d128_isNAN(y)) y else a;
+        pickedNaN = if (d.d128_isNaN(x)) x else if (d.d128_isNaN(y)) y else a;
     }
 
     const quieted = d.d128_quieted(pickedNaN);
@@ -358,9 +358,9 @@ fn fmaNanOperand_ctxnull(x: D128, y: D128, a: D128, ctxnull: ?*Context) D128 {
     if (hasSNAN) {
         return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .SNAN_OPERAND, quieted);
     }
-    const aIsTheOnlyNaN = !d.d128_isNAN(x) and !d.d128_isNAN(y) and d.d128_isNAN(a);
+    const aIsTheOnlyNaN = !d.d128_isNaN(x) and !d.d128_isNaN(y) and d.d128_isNaN(a);
     if (aIsTheOnlyNaN) {
-        if ((d.d128_isZER(x) and d.d128_isINF(y)) or (d.d128_isINF(x) and d.d128_isZER(y))) {
+        if ((d.d128_isZero(x) and d.d128_isInfinite(y)) or (d.d128_isInfinite(x) and d.d128_isZero(y))) {
             return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .MUL_ZERO_BY_INFINITY, quieted);
         }
     }
@@ -374,7 +374,7 @@ fn fmaZeroProd_ctxnull(x: D128, y: D128, a: D128, rounding: Round, ctxnull: ?*Co
     const prodSign = d.d128_signFlag(x) != d.d128_signFlag(y);
     const prodQ = d.d128_qExp(x) + d.d128_qExp(y);
 
-    if (d.d128_isZER(a)) {
+    if (d.d128_isZero(a)) {
         const fmaSign = if (prodSign == d.d128_signFlag(a)) prodSign else (rounding.code == Round.ROUND_TOWARD_NEGATIVE.code);
         return d.d128_zero(fmaSign, imin(prodQ, d.d128_qExp(a)));
     }
@@ -387,7 +387,7 @@ fn fmaZeroProd_ctxnull(x: D128, y: D128, a: D128, rounding: Round, ctxnull: ?*Co
 /// Product is infinite. a is FIN. The product dominates; result is the
 /// signed infinity.
 fn fmaInfProdCtx(infSign: bool, a: D128) D128 {
-    verify(!d.d128_isNAN(a) and d.d128_isFIN(a), "");
+    verify(!d.d128_isNaN(a) and d.d128_isFinite(a), "");
     return d.d128_infinity(infSign);
 }
 
@@ -395,7 +395,7 @@ fn fmaInfProdCtx(infSign: bool, a: D128) D128 {
 /// exponent rule: result qExp = min(prodQ, aQ) when achievable.
 fn fmaFnzFnzZer_ctxnull(prodSign: bool, prodQ: i64, prod: U256, av: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const productD128 = finalize.finalize_256_ctxnull(prodSign, prodQ, prod, residue.RESIDUE_EXACT, rounding, ctxnull);
-    if (d.d128_isFIN(productD128) and !d.d128_isZER(productD128)) {
+    if (d.d128_isFinite(productD128) and !d.d128_isZero(productD128)) {
         return add.preferMinimumQExp_exact(productD128, d.d128_qExp(av));
     }
     return productD128;

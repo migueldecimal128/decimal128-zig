@@ -40,10 +40,10 @@ fn trig(fun: WideTrig, x: D128, rounding: Round, ctxnull: ?*Context) D128 {
         const t = trig(fun, x, Round.ROUND_TOWARD_ZERO, &tz);
         return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
     }
-    if (d.d128_isNAN(x)) return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
-    if (d.d128_isINF(x)) return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .OUTSIDE_DOMAIN, d.D128_QNAN0);
+    if (d.d128_isNaN(x)) return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
+    if (d.d128_isInfinite(x)) return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .OUTSIDE_DOMAIN, d.D128_QNAN0);
     const neg = d.d128_signFlag(x);
-    if (d.d128_isZER(x)) {
+    if (d.d128_isZero(x)) {
         if (fun == .COS) return logb.d128_fromInt64QExp_ctxnull(1, 0, ctxnull);
         return d.d128_zero(neg, 0);
     }

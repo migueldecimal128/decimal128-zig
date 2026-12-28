@@ -55,7 +55,7 @@ pub fn d128_effectiveAnnualRate_tte(nominalRate: D128, timesPerYear: i64) D128 {
 /// Fixed-rate mortgage / annuity payment: PV * r * (1+r)^n / ((1+r)^n - 1).
 /// r = 0 -> PV / n (interest-free loan).
 pub fn d128_mortgagePayment_tte(principal: D128, periodicRate: D128, numPayments: i64) D128 {
-    if (d.d128_isZER(periodicRate)) {
+    if (d.d128_isZero(periodicRate)) {
         return divs.d128_divide_tte(principal, d.d128_fromInt64(numPayments));
     }
     const factor = compoundm.d128_compound_tte(periodicRate, numPayments); // (1+r)^n
@@ -105,7 +105,7 @@ pub fn d128_amortizationSchedule_tte(a: std.mem.Allocator, principal: D128, peri
 
 /// Present value of an ordinary annuity: PMT * (1 - (1+r)^-n) / r. r = 0 -> PMT * n.
 pub fn d128_presentValueAnnuity_tte(payment: D128, periodicRate: D128, numPeriods: i64) D128 {
-    if (d.d128_isZER(periodicRate)) {
+    if (d.d128_isZero(periodicRate)) {
         return muls.d128_multiply_tte(payment, d.d128_fromInt64(numPeriods));
     }
     const discount = divs.d128_divide_tte(FIN_ONE, compoundm.d128_compound_tte(periodicRate, numPeriods));
@@ -115,7 +115,7 @@ pub fn d128_presentValueAnnuity_tte(payment: D128, periodicRate: D128, numPeriod
 
 /// Future value of an ordinary annuity: PMT * ((1+r)^n - 1) / r. r = 0 -> PMT * n.
 pub fn d128_futureValueAnnuity_tte(payment: D128, periodicRate: D128, numPeriods: i64) D128 {
-    if (d.d128_isZER(periodicRate)) {
+    if (d.d128_isZero(periodicRate)) {
         return muls.d128_multiply_tte(payment, d.d128_fromInt64(numPeriods));
     }
     const growth = submod.d128_subtract_tte(compoundm.d128_compound_tte(periodicRate, numPeriods), FIN_ONE);
@@ -180,7 +180,7 @@ pub fn d128_irr_tte(cashFlows: []const D128, guess: D128, tolerance: D128, maxIt
             }
             divisor = muls.d128_multiply_tte(divisor, onePlusR);
         }
-        if (d.d128_isZER(npvDeriv)) {
+        if (d.d128_isZero(npvDeriv)) {
             return D128_QNAN0;
         }
         const step = divs.d128_divide_tte(npvVal, npvDeriv);
@@ -208,7 +208,7 @@ pub fn d128_mirr_tte(cashFlows: []const D128, financeRate: D128, reinvestRate: D
             fvPos = addmod.d128_add_tte(fvPos, muls.d128_multiply_tte(cf, compoundm.d128_compound_tte(reinvestRate, n - 1 - t)));
         }
     }
-    verify(!d.d128_isZER(pvNeg), "mirr: no negative cash flows found");
+    verify(!d.d128_isZero(pvNeg), "mirr: no negative cash flows found");
     const ratio = divs.d128_divide_tte(fvPos, nc.d128_negate(pvNeg));
     return submod.d128_subtract_tte(rootnm.d128_rootn_tte(ratio, n - 1), FIN_ONE);
 }

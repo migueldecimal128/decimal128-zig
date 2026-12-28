@@ -452,17 +452,17 @@ pub noinline fn d128_add_slow_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctx
         const resultQExpAndSignBit = d.d128_qExpAndSignBit(x) ^ @as(i64, if (ds.swap) 1 else 0);
         return D128.from_qexpsign_coeff(resultQExpAndSignBit, arith.fromLoHi_128_64x64(ds.diffDw0, ds.diffDw1));
     }
-    if (d.d128_isNonFinite(x) or d.d128_isNonFinite(y)) {
+    if (d.d128_isNotFinite(x) or d.d128_isNotFinite(y)) {
         return addNonFinite_rnd_ctxnull(x, y, ctxnull);
     }
-    if (d.d128_isZER(x)) {
-        if (d.d128_isZER(y)) {
+    if (d.d128_isZero(x)) {
+        if (d.d128_isZero(y)) {
             const resultSign = (d.d128_signFlag(x) and d.d128_signFlag(y)) or ((d.d128_signFlag(x) != d.d128_signFlag(y)) and (rounding.code == Round.ROUND_TOWARD_NEGATIVE.code));
             return d.d128_zero(resultSign, imin(d.d128_qExp(x), d.d128_qExp(y)));
         }
         return preferMinimumQExp_exact(y, d.d128_qExp(x));
     }
-    if (d.d128_isZER(y)) {
+    if (d.d128_isZero(y)) {
         return preferMinimumQExp_exact(x, d.d128_qExp(y));
     }
     return addFnzFnz_rnd_ctxnull(x, y, rounding, ctxnull);
@@ -571,14 +571,14 @@ fn addFnzFnzUnalignedUnlikeSign_rnd_ctxnull(x: D128, y: D128, rounding: Round, c
 }
 
 fn addNonFinite_rnd_ctxnull(x: D128, y: D128, ctxnull: ?*Context) D128 {
-    if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
+    if (d.d128_isNaN(x) or d.d128_isNaN(y)) {
         return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
-    verify(d.d128_isINF(x) or d.d128_isINF(y), "");
-    if (d.d128_isFIN(x)) {
+    verify(d.d128_isInfinite(x) or d.d128_isInfinite(y), "");
+    if (d.d128_isFinite(x)) {
         return y;
     }
-    if (d.d128_isFIN(y)) {
+    if (d.d128_isFinite(y)) {
         return x;
     }
     if (d.d128_signFlag(x) == d.d128_signFlag(y)) {

@@ -46,7 +46,7 @@ test "finance" {
     try check("npv r=0.20", "-87.96296296296296296296", f.d128_npv_tte(s.dec("0.20"), &flows));
     // IRR + NPV-at-IRR ≈ 0
     const irr = f.d128_irr_tte(&flows, s.dec("0.1"), s.dec("1e-10"), 200);
-    try t.expect(!d.d128_isNAN(irr)); // IRR converged
+    try t.expect(!d.d128_isNaN(irr)); // IRR converged
     try check("irr", "0.14332259275356270085", irr);
     try checkTol("npv at irr", "0", f.d128_npv_tte(irr, &flows), "1e-8");
     // MIRR

@@ -50,7 +50,7 @@ pub fn d128_hypot_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Cont
         const t = d128_hypot_rnd_ctxnull(x, y, Round.ROUND_TOWARD_ZERO, &tz);
         return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
     }
-    if (d.d128_isFNZ(x) and d.d128_isFNZ(y)) {
+    if (d.d128_isFiniteNonzero(x) and d.d128_isFiniteNonzero(y)) {
         return hypotFnzFnz(x, y, rounding, ctxnull);
     }
     return hypotSpecial(x, y, ctxnull);
@@ -60,13 +60,13 @@ pub fn d128_hypot_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: ?*Cont
 /// are +inf; a signaling NaN signals invalid; hypot(±0, ±0) is +0. A zero gives the other
 /// operand's magnitude, exactly.
 fn hypotSpecial(x: D128, y: D128, ctxnull: ?*Context) D128 {
-    if (d.d128_isNAN(x) or d.d128_isNAN(y)) {
-        if ((d.d128_isINF(x) and d.d128_isQNAN(y)) or (d.d128_isQNAN(x) and d.d128_isINF(y))) {
+    if (d.d128_isNaN(x) or d.d128_isNaN(y)) {
+        if ((d.d128_isInfinite(x) and d.d128_isQuietNaN(y)) or (d.d128_isQuietNaN(x) and d.d128_isInfinite(y))) {
             return d.D128_POS_INFINITY;
         }
         return ctx_mod.ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
-    if (d.d128_isINF(x) or d.d128_isINF(y)) {
+    if (d.d128_isInfinite(x) or d.d128_isInfinite(y)) {
         return d.D128_POS_INFINITY;
     }
     // A zero: the other operand's magnitude, with the smaller of the two exponents, or as near
@@ -74,10 +74,10 @@ fn hypotSpecial(x: D128, y: D128, ctxnull: ?*Context) D128 {
     const qx = d.d128_qExp(x);
     const qy = d.d128_qExp(y);
     const low = @min(qx, qy);
-    if (d.d128_isZER(x) and d.d128_isZER(y)) {
+    if (d.d128_isZero(x) and d.d128_isZero(y)) {
         return d.d128_zero(false, low);
     }
-    const other = if (d.d128_isZER(x)) y else x;
+    const other = if (d.d128_isZero(x)) y else x;
     const c = d.d128_u128(other).v;
     const q = d.d128_qExp(other);
     const room = 34 - ft.digitLen_u128(fx.low64(c), fx.high64(c));

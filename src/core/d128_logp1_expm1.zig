@@ -111,8 +111,8 @@ pub fn d128_expm1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128
         const t = d128_expm1_rnd_ctxnull(x, Round.ROUND_TOWARD_ZERO, &tz);
         return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
     }
-    if (d.d128_isFIN(x)) {
-        if (d.d128_isZER(x)) {
+    if (d.d128_isFinite(x)) {
+        if (d.d128_isZero(x)) {
             return x; // expm1(±0) = ±0
         }
         return expM1FNZ(x, rounding, ctxnull);
@@ -137,8 +137,8 @@ pub fn d128_exp2m1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D12
         const t = d128_exp2m1_rnd_ctxnull(x, Round.ROUND_TOWARD_ZERO, &tz);
         return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
     }
-    if (d.d128_isFIN(x)) {
-        if (d.d128_isZER(x)) {
+    if (d.d128_isFinite(x)) {
+        if (d.d128_isZero(x)) {
             return x; // exp2m1(±0) = ±0
         }
         return exp2M1FNZ(x, rounding, ctxnull);
@@ -163,8 +163,8 @@ pub fn d128_exp10m1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D1
         const t = d128_exp10m1_rnd_ctxnull(x, Round.ROUND_TOWARD_ZERO, &tz);
         return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
     }
-    if (d.d128_isFIN(x)) {
-        if (d.d128_isZER(x)) {
+    if (d.d128_isFinite(x)) {
+        if (d.d128_isZero(x)) {
             return x; // exp10m1(±0) = ±0
         }
         return exp10M1FNZ(x, rounding, ctxnull);
@@ -176,8 +176,8 @@ pub fn d128_exp10m1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D1
 
 /// Log family: -1 -> -inf with divideByZero; below -1 (and -inf) -> invalid; +inf -> +inf.
 fn logP1Dispatch(x: D128, base: i64, rounding: Round, ctxnull: ?*Context) D128 {
-    if (d.d128_isFIN(x)) {
-        if (d.d128_isZER(x)) {
+    if (d.d128_isFinite(x)) {
+        if (d.d128_isZero(x)) {
             return x; // ±0, sign and exponent kept
         }
         if (d.d128_signFlag(x)) {
@@ -191,10 +191,10 @@ fn logP1Dispatch(x: D128, base: i64, rounding: Round, ctxnull: ?*Context) D128 {
         }
         return logP1FNZ(x, base, rounding, ctxnull);
     }
-    if (d.d128_isNAN(x)) {
+    if (d.d128_isNaN(x)) {
         return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
     }
-    verify(d.d128_isINF(x), "");
+    verify(d.d128_isInfinite(x), "");
     if (d.d128_signFlag(x)) {
         return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .LOG_OF_NEG_NUMBER, d.D128_QNAN0);
     }
@@ -203,10 +203,10 @@ fn logP1Dispatch(x: D128, base: i64, rounding: Round, ctxnull: ?*Context) D128 {
 
 /// Exp family: +inf -> +inf, -inf -> -1 exactly, NaN propagates.
 fn expM1NonFinite(x: D128, ctxnull: ?*Context) D128 {
-    if (d.d128_isNAN(x)) {
+    if (d.d128_isNaN(x)) {
         return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
     }
-    verify(d.d128_isINF(x), "");
+    verify(d.d128_isInfinite(x), "");
     return if (d.d128_signFlag(x)) d.d128_fromInt64(-1) else d.D128_POS_INFINITY;
 }
 

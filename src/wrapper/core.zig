@@ -22,12 +22,12 @@ pub const Context = @import("../core/context.zig").Context;
 
 pub const d128_fromInt64 = dmod.d128_fromInt64;
 pub const d128_fromUInt64 = dmod.d128_fromUInt64;
-pub const d128_isNAN = dmod.d128_isNAN;
-pub const d128_isSNAN = dmod.d128_isSNAN;
+pub const d128_isNaN = dmod.d128_isNaN;
+pub const d128_isSignaling = dmod.d128_isSignaling;
 pub const d128_isFinite = dmod.d128_isFinite;
-pub const d128_isINF = dmod.d128_isINF;
-pub const d128_isZER = dmod.d128_isZER;
-pub const d128_isNegative = dmod.d128_isNegative;
+pub const d128_isInfinite = dmod.d128_isInfinite;
+pub const d128_isZero = dmod.d128_isZero;
+pub const d128_isSignMinus = dmod.d128_isSignMinus;
 pub const d128_isNormal = dmod.d128_isNormal;
 pub const d128_isSubnormal = dmod.d128_isSubnormal;
 pub const d128_isCanonical = dmod.d128_isCanonical;

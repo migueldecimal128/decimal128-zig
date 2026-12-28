@@ -38,16 +38,16 @@ fn hyperbolic(fun: WideHyperbolic, x: D128, rounding: Round, ctxnull: ?*Context)
         const t = hyperbolic(fun, x, Round.ROUND_TOWARD_ZERO, &tz);
         return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
     }
-    if (d.d128_isNAN(x)) return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
+    if (d.d128_isNaN(x)) return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
     var neg = d.d128_signFlag(x);
-    if (d.d128_isINF(x)) {
+    if (d.d128_isInfinite(x)) {
         if ((fun == .ATANH) or ((fun == .ACOSH) and neg)) {
             return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .OUTSIDE_DOMAIN, d.D128_QNAN0);
         }
         if (fun == .TANH) return logb.d128_fromInt64QExp_ctxnull(if (neg) -1 else 1, 0, ctxnull);
         return if ((fun == .COSH) or !neg) d.D128_POS_INFINITY else d.D128_NEG_INFINITY;
     }
-    if (d.d128_isZER(x)) {
+    if (d.d128_isZero(x)) {
         if (fun == .COSH) return logb.d128_fromInt64QExp_ctxnull(1, 0, ctxnull);
         if (fun == .ACOSH) {
             return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .OUTSIDE_DOMAIN, d.D128_QNAN0);

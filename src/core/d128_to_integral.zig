@@ -154,14 +154,14 @@ pub fn roundToIntegral128_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context, 
         round05Up.round05Up_mergeFlags_ctxnull(&local, ctxnull);
         return r;
     }
-    if (d.d128_isNAN(x)) {
+    if (d.d128_isNaN(x)) {
         return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
     }
-    if (!d.d128_isFIN(x) or d.d128_qExp(x) >= 0) {
+    if (!d.d128_isFinite(x) or d.d128_qExp(x) >= 0) {
         return x;
     }
     const xSign = d.d128_signFlag(x);
-    if (d.d128_isZER(x)) {
+    if (d.d128_isZero(x)) {
         return d.d128_zero(xSign, 0);
     }
 
@@ -284,13 +284,13 @@ pub fn d128ConvertToInt64_ctxnull(x: D128, rounding: Round, suppressInexact: boo
         round05Up.round05Up_mergeFlags_ctxnull(&local, ctxnull);
         return r;
     }
-    if (d.d128_isFIN(x)) {
+    if (d.d128_isFinite(x)) {
         const signMask = d.d128_signMask(x); // 0 or −1
         const sign = d.d128_signFlag(x);
         const qExp = d.d128_qExp(x);
         const dw0 = x.ubdLo64;
 
-        if (d.d128_isZER(x)) {
+        if (d.d128_isZero(x)) {
             return 0;
         }
 
@@ -376,7 +376,7 @@ pub fn d128_fitsUInt64(x: D128) bool {
     if (!d.d128_isFinite(x)) {
         return false;
     }
-    const nonNegative = d.d128_isZER(x) or !d.d128_isNegative(x);
+    const nonNegative = d.d128_isZero(x) or !d.d128_isSignMinus(x);
     const hi = d.d128_fromUInt64(UINT64_MAX);
     return nonNegative and compare.d128_isLessEqual(x, hi);
 }

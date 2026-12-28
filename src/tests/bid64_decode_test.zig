@@ -39,12 +39,12 @@ test "decodeAllCases" {
             std.debug.print("bid64 decode mismatch for {s}\n", .{tc.name});
             return e;
         };
-        try t.expectEqual(d.d128_isNAN(tc.expected), d.d128_isNAN(decoded));
-        try t.expectEqual(d.d128_isSNAN(tc.expected), d.d128_isSNAN(decoded));
-        try t.expectEqual(d.d128_isINF(tc.expected), d.d128_isINF(decoded));
-        try t.expectEqual(d.d128_isZER(tc.expected), d.d128_isZER(decoded));
+        try t.expectEqual(d.d128_isNaN(tc.expected), d.d128_isNaN(decoded));
+        try t.expectEqual(d.d128_isSignaling(tc.expected), d.d128_isSignaling(decoded));
+        try t.expectEqual(d.d128_isInfinite(tc.expected), d.d128_isInfinite(decoded));
+        try t.expectEqual(d.d128_isZero(tc.expected), d.d128_isZero(decoded));
         try t.expectEqual(d.d128_signFlag(tc.expected), d.d128_signFlag(decoded));
-        if (d.d128_isFNZ(tc.expected)) try t.expectEqual(d.d128_qExp(tc.expected), d.d128_qExp(decoded));
-        if (d.d128_isNAN(tc.expected)) try t.expectEqual(d.d128_nanPayload(tc.expected).v, d.d128_nanPayload(decoded).v);
+        if (d.d128_isFiniteNonzero(tc.expected)) try t.expectEqual(d.d128_qExp(tc.expected), d.d128_qExp(decoded));
+        if (d.d128_isNaN(tc.expected)) try t.expectEqual(d.d128_nanPayload(tc.expected).v, d.d128_nanPayload(decoded).v);
     }
 }

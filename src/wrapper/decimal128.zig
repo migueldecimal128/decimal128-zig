@@ -428,11 +428,11 @@ pub const Decimal128 = struct {
 
     /// `true` if this value is a quiet or signaling NaN.
     pub inline fn isNaN(self: Decimal128) bool {
-        return core.d128_isNAN(self.core);
+        return core.d128_isNaN(self.core);
     }
     /// `true` if this value is a signaling NaN.
     pub inline fn isSignalingNaN(self: Decimal128) bool {
-        return core.d128_isSNAN(self.core);
+        return core.d128_isSignaling(self.core);
     }
     /// `true` if this value is finite (neither infinite nor NaN).
     pub inline fn isFinite(self: Decimal128) bool {
@@ -440,11 +440,11 @@ pub const Decimal128 = struct {
     }
     /// `true` if this value is positive or negative infinity.
     pub inline fn isInfinite(self: Decimal128) bool {
-        return core.d128_isINF(self.core);
+        return core.d128_isInfinite(self.core);
     }
     /// `true` if this value is positive or negative zero.
     pub inline fn isZero(self: Decimal128) bool {
-        return core.d128_isZER(self.core);
+        return core.d128_isZero(self.core);
     }
     /// `true` if this value is finite, nonzero, and not subnormal.
     pub inline fn isNormal(self: Decimal128) bool {
@@ -461,7 +461,7 @@ pub const Decimal128 = struct {
     }
     /// `true` if the sign of this value is negative. NaN and zero carry a sign like any other value.
     pub inline fn isSignNegative(self: Decimal128) bool {
-        return core.d128_isNegative(self.core);
+        return core.d128_isSignMinus(self.core);
     }
     /// The IEEE 754 class of this value.
     pub inline fn decimalClass(self: Decimal128) DecimalClass {
@@ -829,7 +829,7 @@ pub const Decimal128 = struct {
     /// sign, payload or signaling bit, is key-equal to every NaN. Unlike
     /// `isEqual`, it is reflexive; it differs from `isEqual` on NaN alone.
     pub fn isKeyEqual(self: Decimal128, other: Decimal128) bool {
-        return core.d128_isEqual(self.core, other.core) or (core.d128_isNAN(self.core) and core.d128_isNAN(other.core));
+        return core.d128_isEqual(self.core, other.core) or (core.d128_isNaN(self.core) and core.d128_isNaN(other.core));
     }
     /// A hash consistent with key equality: every member of a cohort (`1.0`,
     /// `1.00`, `100E-2`) and both zeros hash alike, and every NaN, whatever its sign,
