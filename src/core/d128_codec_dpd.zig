@@ -8,7 +8,7 @@
 //!
 //! In Zig: left-shift packing goes through the u64 bit pattern.
 
-const dpw = @import("../primitive/div_pow10_word_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
+const dpw = @import("../primitive/div_pow10_u64_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
 const std = @import("std");
 const d = @import("d128.zig");
 const D128 = d.D128;

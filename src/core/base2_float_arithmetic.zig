@@ -15,7 +15,7 @@
 //! In Zig: C's unsigned arithmetic wraps (+%, -%) wherever C's does, and the double-precision
 //! seeds (toDouble, ofDouble, inv and sqrt's) are C's frexp, ldexp, division and sqrt.
 
-const dpw = @import("../primitive/div_pow10_word_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
+const dpw = @import("../primitive/div_pow10_u64_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
 const std = @import("std");
 const ft = @import("finalize_tte.zig"); // p10lo, bitLen_u64, add64, sub64
 const fx = @import("fixed_point_exp_log.zig"); // mul_u64Array, sqr_u64Array, shr_u64Array, neg_u64Array, lo64, hi64

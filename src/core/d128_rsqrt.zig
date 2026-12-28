@@ -14,7 +14,7 @@
 //! -floor(Q(x)/2) (IEEE 754-2019 9.2.2), or as near to it as 34 digits allow. 1/sqrt(x) is
 //! between 10^-3073 and 10^3089, so it neither overflows nor underflows.
 
-const dpw = @import("../primitive/div_pow10_word_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
+const dpw = @import("../primitive/div_pow10_u64_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
 const d = @import("d128.zig");
 const D128 = d.D128;
 const ctx_mod = @import("context.zig");
@@ -26,7 +26,7 @@ const Residue = residue.Residue;
 const U256 = @import("../primitive/u256.zig").U256;
 const ft = @import("finalize_tte.zig"); // digitLen_u128, pow10_4, p10lo, sub64
 const fx = @import("fixed_point_exp_log.zig"); // mul_u64Array, sqr_u64Array, pack_128_64x64
-const mpe = @import("multi_precision_elementary.zig"); // divideWordStrings
+const mpe = @import("multi_precision_elementary.zig"); // divideU64Strings
 const stripmod = @import("d128_strip_trailing_zeros.zig"); // d128_stripTrailingZeros
 const u256_sqrt = @import("u256_sqrt.zig"); // isqrtFloor
 const verify = @import("../verify.zig").verify;
@@ -112,8 +112,8 @@ fn rSqrtFnz(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const nn = wordCount(&n, 8);
     const nc = wordCount(&c, 2);
     // R = floor(N / c), below 10^76 < 2^253, and whether anything is left over.
-    var quotient = [_]u64{0} ** mpe.WORD_STRING_MAX_WORDS;
-    const fraction = mpe.divideWordStrings(&quotient, &n, nn, &c, nc);
+    var quotient = [_]u64{0} ** mpe.U64_STRING_MAX_COUNT;
+    const fraction = mpe.divideU64Strings(&quotient, &n, nn, &c, nc);
     const r = [4]u64{ quotient[0], quotient[1], quotient[2], quotient[3] };
     const R = U256.new(@bitCast(r[0]), @bitCast(r[1]), @bitCast(r[2]), @bitCast(r[3]));
     const sU = u256_sqrt.isqrtFloor(R); // s^2 <= R < (s + 1)^2

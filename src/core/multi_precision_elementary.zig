@@ -23,7 +23,7 @@
 //! evaluation come from a store as in C, but the store starts small, on the stack
 //! (SMALL_STORE_WORDS), and moves to the heap when a pass needs more (see WordArena).
 
-const dpw = @import("../primitive/div_pow10_word_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
+const dpw = @import("../primitive/div_pow10_u64_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
 const mgr = @import("../primitive/reciprocal_div_mg.zig"); // vReciprocal_64_64_mgNewton
 const std = @import("std");
 const ft = @import("finalize_tte.zig"); // mul64, add64, sub64, p10lo, p10hi, pow10_64
@@ -846,15 +846,15 @@ fn divideFloats(a: *WordArena, n: i64, x: MultiWordFloat, y: MultiWordFloat) Mul
     return z;
 }
 
-/// The most words divideWordStrings takes in its dividend or its divisor.
-pub const WORD_STRING_MAX_WORDS: usize = 24;
+/// The most words divideU64Strings takes in its dividend or its divisor.
+pub const U64_STRING_MAX_COUNT: usize = 24;
 
-/// divideWordStrings sets quotient to floor(dividend / divisor), where both are unsigned
+/// divideU64Strings sets quotient to floor(dividend / divisor), where both are unsigned
 /// integers stored as words, least significant first, and returns whether the remainder is
 /// nonzero. divisor's top word is not zero, divisorCount <= dividendCount <=
-/// WORD_STRING_MAX_WORDS, and quotient has room for dividendCount - divisorCount + 2 words,
+/// U64_STRING_MAX_COUNT, and quotient has room for dividendCount - divisorCount + 2 words,
 /// the top ones zero.
-pub fn divideWordStrings(quotient: [*]u64, dividend: [*]const u64, dividendCount: usize, divisor: [*]const u64, divisorCount: usize) bool {
+pub fn divideU64Strings(quotient: [*]u64, dividend: [*]const u64, dividendCount: usize, divisor: [*]const u64, divisorCount: usize) bool {
     if (divisorCount == 1) {
         // One word: the reciprocal division (divideByReciprocal) on the divisor shifted up
         // to set its top bit, and the dividend shifted with it.
@@ -875,8 +875,8 @@ pub fn divideWordStrings(quotient: [*]u64, dividend: [*]const u64, dividendCount
     }
     // Knuth's algorithm D (divideWords) on the operands shifted so that the divisor's top
     // bit is set, with a zero word on top of the dividend.
-    var shiftedDivisor: [WORD_STRING_MAX_WORDS]u64 = undefined;
-    var shiftedDividend: [WORD_STRING_MAX_WORDS + 2]u64 = undefined;
+    var shiftedDivisor: [U64_STRING_MAX_COUNT]u64 = undefined;
+    var shiftedDividend: [U64_STRING_MAX_COUNT + 2]u64 = undefined;
     const shift: u6 = @intCast(@clz(divisor[divisorCount - 1]));
     const back: u6 = @truncate(64 - @as(u7, shift)); // used only when shift != 0
     var i: usize = divisorCount;

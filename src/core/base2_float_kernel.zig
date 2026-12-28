@@ -15,7 +15,7 @@
 //! In Zig: C's unsigned arithmetic wraps (+%, -%) wherever C's does, and the double-precision
 //! seeds and estimates (floor, log, atan) are C's.
 
-const dpw = @import("../primitive/div_pow10_word_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
+const dpw = @import("../primitive/div_pow10_u64_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
 const std = @import("std");
 const d = @import("d128.zig");
 const D128 = d.D128;

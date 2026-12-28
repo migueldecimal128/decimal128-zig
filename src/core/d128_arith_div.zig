@@ -70,7 +70,7 @@ pub noinline fn d128_divide_tte(x: D128, y: D128) callconv(.c) D128 {
     }
     const signBit = (x.ubdHi64 ^ y.ubdHi64) & (1 << 49); // the quotient's sign, at bit 49
     const exp = d.d128_qExp(x) - d.d128_qExp(y); // the preferred exponent
-    const db = digitLen_word(b);
+    const db = digitLen_u64(b);
 
     if (b == tte.p10lo(db - 1)) {
         // A power of ten.
@@ -123,7 +123,7 @@ pub noinline fn d128_divide_tte(x: D128, y: D128) callconv(.c) D128 {
     if (xhi == 0) {
         // One-word dividend: whichever coefficient is shorter is scaled by the
         // difference in digits, the other by 10^0.
-        const e = db - digitLen_word(a);
+        const e = db - digitLen_u64(a);
         const ea = @max(e, 0);
         const eb = @max(-e, 0);
         const am = mul64(a, tte.p10lo(ea));
@@ -353,10 +353,10 @@ noinline fn divideSlow_tte(x: D128, y: D128) callconv(.c) D128 {
     return D128.new(@bitCast(q0), (e2 << 50) | signBit | @as(i64, @bitCast(q1)));
 }
 
-/// digitLen_word is the number of decimal digits of c (0 for 0): the estimate from the
+/// digitLen_u64 is the number of decimal digits of c (0 for 0): the estimate from the
 /// bit length is the count or one short, and it is short exactly when c - 10^t does
 /// not borrow.
-inline fn digitLen_word(c: u64) i64 {
+inline fn digitLen_u64(c: u64) i64 {
     const t = (tte.bitLen_u64(c) * 1233) >> 12;
     return t + 1 - @as(i64, @intCast(sub64(c, tte.p10lo(t), 0).c));
 }

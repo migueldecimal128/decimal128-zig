@@ -21,7 +21,7 @@
 //! sub_fixed192, mul_fixed192 and sqr_fixed192, and the double-precision seeds and estimates
 //! (floor, sqrt) are C's.
 
-const dpw = @import("../primitive/div_pow10_word_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
+const dpw = @import("../primitive/div_pow10_u64_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
 const d = @import("d128.zig");
 const D128 = d.D128;
 const Context = @import("context.zig").Context;
@@ -172,12 +172,12 @@ pub fn fixedPointTrigPi(fun: TrigPiFunction, neg: bool, n: u128, k: i64, a: i64,
     }
     var o: [7]u64 = undefined;
     const sh = fx.ofDecimal_u64Array(&o, n, -k) + a; // g = o / 2^sh, o at least 2^255
-    return trigPiOfWords(fun, neg, &o, 7, sh, 250, rounding, ctxnull);
+    return trigPiOfU64Array(fun, neg, &o, 7, sh, 250, rounding, ctxnull);
 }
 
 /// fn of pi g, g = o / 2^sh in (0, 1/4], o of no words (at most 10) and at least 2^255, its
 /// relative error below 2^-rel.
-fn trigPiOfWords(fun: TrigPiFunction, neg: bool, o: [*]const u64, no: usize, sh: i64, rel: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
+fn trigPiOfU64Array(fun: TrigPiFunction, neg: bool, o: [*]const u64, no: usize, sh: i64, rel: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
     // sin pi g = sn / 2^(192 + zs), vers pi g = vs / 2^192
     var sn: Fixed192 = undefined;
     var vs: Fixed192 = undefined;
@@ -297,13 +297,13 @@ fn trigPiOfFraction(fun: TrigPiFunction, neg: bool, g: *const [10]u64, a: i64, k
     var a4: [4]u64 = undefined;
     var o: [9]u64 = undefined;
     fx.shr_u64Array(&a4, 4, g, 10, bits - 256); // the top 256 bits, low by below 2^-255 of them
-    if (k == 0) return trigPiOfWords(fun, neg, &a4, 4, 768 + a - bits, rel, rounding, ctxnull);
+    if (k == 0) return trigPiOfU64Array(fun, neg, &a4, 4, 768 + a - bits, rel, rounding, ctxnull);
     const j: usize = @intCast((15 + k) >> 4);
     const m = [1]u64{ft.p10lo(16 * @as(i64, @intCast(j)) - k)};
     var t5: [5]u64 = undefined;
     fx.mul_u64Array(&t5, &a4, 4, &m, 1);
     fx.mul_u64Array(&o, &t5, 5, &tables.FIXED_P10[j], 4);
-    return trigPiOfWords(fun, neg, &o, 9, @as(i64, tables.FIXED_P10_SHIFT[j]) + 768 + a - bits, rel, rounding, ctxnull);
+    return trigPiOfU64Array(fun, neg, &o, 9, @as(i64, tables.FIXED_P10_SHIFT[j]) + 768 + a - bits, rel, rounding, ctxnull);
 }
 
 /// sin, cos or tan of x = (-1)^xneg c 10^q, |x| at least 10^-20 and, for q above 0, c 10^q

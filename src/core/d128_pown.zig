@@ -13,7 +13,7 @@
 //! In Zig: n is i64 and every value of it is valid: |n| is taken as u64 (@abs), so n =
 //! minInt(i64) needs no special case.
 
-const dpw = @import("../primitive/div_pow10_word_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
+const dpw = @import("../primitive/div_pow10_u64_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
 const d = @import("d128.zig");
 const D128 = d.D128;
 const ctx_mod = @import("context.zig");
@@ -35,14 +35,14 @@ const round05Up = @import("round05_up.zig");
 
 /// The exact path keeps c^|n| whole when it fits in this many bits (16 words).
 const EXACT_POWER_MAX_BITS: u64 = 1024;
-const EXACT_POWER_MAX_WORDS: usize = EXACT_POWER_MAX_BITS / 64;
+const EXACT_POWER_MAX_U64_COUNT: usize = EXACT_POWER_MAX_BITS / 64;
 
 /// The digits the exact path hands to the rounding: the format's 34 and 3 more, as the
 /// multiple-precision path does, so a nonzero remainder below them only needs to be
 /// marked (RESIDUE_LT_HALF), never compared with a half.
 const EXACT_POWER_KEPT_DIGITS: i64 = 37;
 
-fn trimmedWordCount(words: [*]const u64, countIn: usize) usize {
+fn trimmedU64Count(words: [*]const u64, countIn: usize) usize {
     var count = countIn;
     while (count > 0 and words[count - 1] == 0) {
         count -= 1;
@@ -50,13 +50,13 @@ fn trimmedWordCount(words: [*]const u64, countIn: usize) usize {
     return count;
 }
 
-fn wordStringBitLength(words: [*]const u64, count: usize) i64 {
+fn u64StringBitLength(words: [*]const u64, count: usize) i64 {
     return if (count == 0) 0 else 64 * @as(i64, @intCast(count - 1)) + ft.bitLen_u64(words[count - 1]);
 }
 
-/// multiplyWordStrings sets product (room for aCount + bCount words) to a * b and returns
+/// multiplyU64Strings sets product (room for aCount + bCount words) to a * b and returns
 /// its word count without leading zero words.
-fn multiplyWordStrings(product: [*]u64, a: [*]const u64, aCount: usize, b: [*]const u64, bCount: usize) usize {
+fn multiplyU64Strings(product: [*]u64, a: [*]const u64, aCount: usize, b: [*]const u64, bCount: usize) usize {
     @memset(product[0 .. aCount + bCount], 0);
     for (0..aCount) |i| {
         var carry: u64 = 0;
@@ -69,12 +69,12 @@ fn multiplyWordStrings(product: [*]u64, a: [*]const u64, aCount: usize, b: [*]co
         }
         product[i + bCount] = carry;
     }
-    return trimmedWordCount(product, aCount + bCount);
+    return trimmedU64Count(product, aCount + bCount);
 }
 
-/// multiplyWordStringBySmall multiplies words (count words, room for one more) by factor
+/// multiplyU64StringBySmall multiplies words (count words, room for one more) by factor
 /// in place and returns the new count.
-fn multiplyWordStringBySmall(words: [*]u64, count: usize, factor: u64) usize {
+fn multiplyU64StringBySmall(words: [*]u64, count: usize, factor: u64) usize {
     var carry: u64 = 0;
     for (0..count) |i| {
         const p = ft.mul64(words[i], factor);
@@ -83,49 +83,49 @@ fn multiplyWordStringBySmall(words: [*]u64, count: usize, factor: u64) usize {
         carry = p.hi +% s.c;
     }
     words[count] = carry;
-    return trimmedWordCount(words, count + 1);
+    return trimmedU64Count(words, count + 1);
 }
 
-/// powerOfTenWords sets words (room for WORD_STRING_MAX_WORDS) to 10^digits and returns
+/// powerOfTenU64String sets words (room for U64_STRING_MAX_COUNT) to 10^digits and returns
 /// its word count.
-fn powerOfTenWords(words: [*]u64, digitsIn: i64) usize {
+fn powerOfTenU64String(words: [*]u64, digitsIn: i64) usize {
     var digits = digitsIn;
     words[0] = 1;
     var count: usize = 1;
     while (digits >= 19) : (digits -= 19) {
-        count = multiplyWordStringBySmall(words, count, ft.p10lo(19));
+        count = multiplyU64StringBySmall(words, count, ft.p10lo(19));
     }
     if (digits > 0) {
-        count = multiplyWordStringBySmall(words, count, ft.p10lo(digits));
+        count = multiplyU64StringBySmall(words, count, ft.p10lo(digits));
     }
     return count;
 }
 
-/// exactCoefficientPower sets power (room for 2 * EXACT_POWER_MAX_WORDS words) to
+/// exactCoefficientPower sets power (room for 2 * EXACT_POWER_MAX_U64_COUNT words) to
 /// coefficient^count, by squaring and multiplying, and returns its word count. The caller
 /// has checked that the power fits in EXACT_POWER_MAX_BITS.
-fn exactCoefficientPower(power: [*]u64, coefficient: [*]const u64, coefficientWords: usize, count: u64) usize {
-    var first: [2 * EXACT_POWER_MAX_WORDS]u64 = undefined;
-    var second: [2 * EXACT_POWER_MAX_WORDS]u64 = undefined;
+fn exactCoefficientPower(power: [*]u64, coefficient: [*]const u64, coefficientU64Count: usize, count: u64) usize {
+    var first: [2 * EXACT_POWER_MAX_U64_COUNT]u64 = undefined;
+    var second: [2 * EXACT_POWER_MAX_U64_COUNT]u64 = undefined;
     var current: [*]u64 = &first;
     var next: [*]u64 = &second;
-    for (0..coefficientWords) |i| current[i] = coefficient[i];
-    var currentWords = coefficientWords;
+    for (0..coefficientU64Count) |i| current[i] = coefficient[i];
+    var currentU64Count = coefficientU64Count;
     var bit = ft.bitLen_u64(count) - 2;
     while (bit >= 0) : (bit -= 1) {
-        currentWords = multiplyWordStrings(next, current, currentWords, current, currentWords);
+        currentU64Count = multiplyU64Strings(next, current, currentU64Count, current, currentU64Count);
         var swap = current;
         current = next;
         next = swap;
         if (((count >> @intCast(bit)) & 1) != 0) {
-            currentWords = multiplyWordStrings(next, current, currentWords, coefficient, coefficientWords);
+            currentU64Count = multiplyU64Strings(next, current, currentU64Count, coefficient, coefficientU64Count);
             swap = current;
             current = next;
             next = swap;
         }
     }
-    for (0..currentWords) |i| power[i] = current[i];
-    return currentWords;
+    for (0..currentU64Count) |i| power[i] = current[i];
+    return currentU64Count;
 }
 
 /// decimalDigitsAtMost returns a lower bound on the number of decimal digits of a positive
@@ -154,36 +154,36 @@ fn pownByExactPower(x: D128, n: i64, rounding: Round, ctxnull: ?*Context) ?D128 
         coefficient[1] = qr.hi;
         exponent += 1;
     }
-    const coefficientWords: usize = if (coefficient[1] != 0) 2 else 1;
+    const coefficientU64Count: usize = if (coefficient[1] != 0) 2 else 1;
     const count: u64 = @abs(n);
-    const coefficientBits: u64 = @intCast(wordStringBitLength(&coefficient, coefficientWords));
+    const coefficientBits: u64 = @intCast(u64StringBitLength(&coefficient, coefficientU64Count));
     if (count > EXACT_POWER_MAX_BITS or coefficientBits * count > EXACT_POWER_MAX_BITS) {
         return null;
     }
     const negative = d.d128_signFlag(x) and (n & 1) != 0;
-    var power: [2 * EXACT_POWER_MAX_WORDS + 1]u64 = undefined;
-    const powerWords = exactCoefficientPower(&power, &coefficient, coefficientWords, count);
-    const powerBits = wordStringBitLength(&power, powerWords);
+    var power: [2 * EXACT_POWER_MAX_U64_COUNT + 1]u64 = undefined;
+    const powerU64Count = exactCoefficientPower(&power, &coefficient, coefficientU64Count, count);
+    const powerBits = u64StringBitLength(&power, powerU64Count);
     const powerExponent = exponent * @as(i64, @intCast(count));
     var remainderNonzero = false;
-    var kept: [mpe.WORD_STRING_MAX_WORDS]u64 = undefined;
+    var kept: [mpe.U64_STRING_MAX_COUNT]u64 = undefined;
     var keptExponent: i64 = 0;
-    var ten: [mpe.WORD_STRING_MAX_WORDS]u64 = undefined;
+    var ten: [mpe.U64_STRING_MAX_COUNT]u64 = undefined;
     if (n > 0) {
         if (powerBits <= 126) {
             return null; // at most 38 digits: exact, or the multiple-precision path is as quick
         }
         // Drop all but the first 37 or 38 digits: power / 10^dropped.
         const dropped = decimalDigitsAtMost(powerBits) - EXACT_POWER_KEPT_DIGITS;
-        const tenWords = powerOfTenWords(&ten, dropped);
-        remainderNonzero = mpe.divideWordStrings(&kept, &power, powerWords, &ten, tenWords);
+        const tenU64Count = powerOfTenU64String(&ten, dropped);
+        remainderNonzero = mpe.divideU64Strings(&kept, &power, powerU64Count, &ten, tenU64Count);
         keptExponent = powerExponent + dropped;
     } else {
         // 1 / (power * 10^powerExponent) = (10^scale / power) * 10^(-scale - powerExponent),
         // with scale such that the quotient has 36 or 37 digits.
         const scale = decimalDigitsAtMost(powerBits) + EXACT_POWER_KEPT_DIGITS - 1;
-        const tenWords = powerOfTenWords(&ten, scale);
-        remainderNonzero = mpe.divideWordStrings(&kept, &ten, tenWords, &power, powerWords);
+        const tenU64Count = powerOfTenU64String(&ten, scale);
+        remainderNonzero = mpe.divideU64Strings(&kept, &ten, tenU64Count, &power, powerU64Count);
         keptExponent = -scale - powerExponent;
     }
     if (!remainderNonzero) {

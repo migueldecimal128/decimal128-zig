@@ -100,7 +100,7 @@ test "quantizeCoarserMatchesGeneral" {
     var prng = std.Random.DefaultPrng.init(3);
     const rng = prng.random();
     var cases: usize = 0;
-    var wordBranch: usize = 0;
+    var coeff64Branch: usize = 0;
     for (0..400000) |_| {
         var n = rng.uintLessThan(u32, 35);
         var qx: i64 = rng.intRangeLessThan(i64, -40, 40);
@@ -150,7 +150,7 @@ test "quantizeCoarserMatchesGeneral" {
             coeff = c;
         }
         const x = D128.from_sign_qexp_coeff(rng.boolean(), qx, U128{ .v = coeff });
-        if (coeff >= (@as(u128, 1) << 63) and coeff < (@as(u128, 1) << 64) and qy < -6143 and qy - qx >= 1 and qy - qx <= 19) wordBranch += 1;
+        if (coeff >= (@as(u128, 1) << 63) and coeff < (@as(u128, 1) << 64) and qy < -6143 and qy - qx >= 1 and qy - qx <= 19) coeff64Branch += 1;
         const y = D128.from_sign_qexp_coeff(rng.boolean(), qy, U128{ .v = rng.uintLessThan(u32, 1000) });
         cases += 1;
         for (dirs) |rnd| {
@@ -169,5 +169,5 @@ test "quantizeCoarserMatchesGeneral" {
         }
     }
     try t.expect(cases > 200000);
-    try t.expect(wordBranch > 20000);
+    try t.expect(coeff64Branch > 20000);
 }

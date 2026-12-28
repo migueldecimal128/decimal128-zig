@@ -16,7 +16,7 @@
 //! wherever C's does. Mixed shift, bitwise and arithmetic expressions are parenthesized as
 //! C groups them (Zig puts &, ^ and | at one level, above the comparisons).
 
-const dpw = @import("../primitive/div_pow10_word_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
+const dpw = @import("../primitive/div_pow10_u64_reciprocal.zig"); // udiv128_pow10, udiv128by64_pow10
 const ft = @import("finalize_tte.zig"); // p10lo, p10hi, bitLen_u64, add64, sub64
 const mpe = @import("multi_precision_elementary.zig"); // powerOfTen128
 const tables = @import("../primitive/elementary_tables.zig");
