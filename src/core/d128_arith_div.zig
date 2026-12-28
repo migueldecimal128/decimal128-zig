@@ -94,9 +94,9 @@ pub noinline fn d128_divide_tte(x: D128, y: D128) callconv(.c) D128 {
     // test of g.
     if (xhi == 0) {
         const tb: i64 = @ctz(b);
-        const fv = fives_64(b >> @intCast(tb));
+        const fv = factorsOf5_64(b >> @intCast(tb));
         if (a % fv.rest == 0) {
-            const fa = fivesUpTo_128(a, 0, fv.count);
+            const fa = factorsOf5UpTo_128(a, 0, fv.count);
             const j = @max(tb - @as(i64, @ctz(a)), fv.count - fa, 0);
             if (j <= 19) {
                 const pr = mul64(a, tte.p10lo(j));
@@ -206,12 +206,12 @@ pub noinline fn d128_divide_tte(x: D128, y: D128) callconv(.c) D128 {
         // power for which b divides x * 10^j (see the one-word test above): one exact
         // division by 10^(k - j).
         const tb: i64 = @ctz(b);
-        const fb = fives_64(b >> @intCast(tb)).count;
+        const fb = factorsOf5_64(b >> @intCast(tb)).count;
         var tx: i64 = @ctz(a);
         if (a == 0) {
             tx = 64 + @as(i64, @ctz(xhi));
         }
-        const j = @max(tb - tx, fb - fivesUpTo_128(a, xhi, fb), 0);
+        const j = @max(tb - tx, fb - factorsOf5UpTo_128(a, xhi, fb), 0);
         const qq = divExactPow10_128(q0, q1, k - j);
         q0 = qq.lo;
         q1 = qq.hi;
@@ -335,8 +335,8 @@ noinline fn divideSlow_tte(x: D128, y: D128) callconv(.c) D128 {
             yol = tte.shr64(yhi, ty - 64);
             yoh = 0;
         }
-        const fy = fivesUpTo_128(yol, yoh, 64);
-        const j = @max(ty - tx, fy - fivesUpTo_128(a, xhi, fy), 0);
+        const fy = factorsOf5UpTo_128(yol, yoh, 64);
+        const j = @max(ty - tx, fy - factorsOf5UpTo_128(a, xhi, fy), 0);
         const qq = divExactPow10_128(q0, q1, k - j);
         q0 = qq.lo;
         q1 = qq.hi;
@@ -358,12 +358,12 @@ inline fn digitLen_word(c: u64) i64 {
     return t + 1 - @as(i64, @intCast(sub64(c, tte.p10lo(t), 0).c));
 }
 
-const Fives = struct { count: i64, rest: u64 };
+const FactorsOf5 = struct { count: i64, rest: u64 };
 
-/// fives_64 returns how many times 5 divides n (n != 0) and n without those factors. n
+/// factorsOf5_64 returns how many times 5 divides n (n != 0) and n without those factors. n
 /// is a multiple of 5 exactly when n times the inverse of 5 modulo 2^64 is at most
 /// floor((2^64 - 1) / 5), and that product is then n / 5.
-inline fn fives_64(n_in: u64) Fives {
+inline fn factorsOf5_64(n_in: u64) FactorsOf5 {
     var n = n_in;
     var c: i64 = 0;
     while (true) {
@@ -376,9 +376,9 @@ inline fn fives_64(n_in: u64) Fives {
     }
 }
 
-/// fivesUpTo_128 returns how many times 5 divides (hi:lo), which is not zero, up to
-/// limit: the 128-bit form of fives_64's test.
-inline fn fivesUpTo_128(lo_in: u64, hi_in: u64, limit: i64) i64 {
+/// factorsOf5UpTo_128 returns how many times 5 divides (hi:lo), which is not zero, up to
+/// limit: the 128-bit form of factorsOf5_64's test.
+inline fn factorsOf5UpTo_128(lo_in: u64, hi_in: u64, limit: i64) i64 {
     var lo = lo_in;
     var hi = hi_in;
     var c: i64 = 0;
