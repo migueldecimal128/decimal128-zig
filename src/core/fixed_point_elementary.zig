@@ -163,7 +163,7 @@ inline fn wholeNumber(c_in: u128, q: i64) ?u64 {
     var k = -q;
     while (k > 0) { // c / 10^-q, 19 digits at a time, while nothing is left over
         const step = if (k < 19) k else 19;
-        const qr = fx.divideUnsigned128ByPow10(c, step);
+        const qr = fx.unsignedDividePow10(c, step);
         if (qr.r != 0) return null;
         c = qr.q;
         k -= step;

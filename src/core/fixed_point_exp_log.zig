@@ -233,7 +233,7 @@ pub const Unsigned128QuotRem = struct { q: u128, r: u64 };
 
 /// floor(a / 10^k) and a mod 10^k, k from 0 to 19 (C's u128_divPow10): reciprocal
 /// multiplies, no divide.
-pub inline fn divideUnsigned128ByPow10(a: u128, k: i64) Unsigned128QuotRem {
+pub inline fn unsignedDividePow10(a: u128, k: i64) Unsigned128QuotRem {
     const qr = dpw.udiv128by64_pow10(high64(a), low64(a), k);
     return .{ .q = wordsToUnsigned128(qr.hi, qr.lo), .r = qr.r };
 }
@@ -244,10 +244,10 @@ pub inline fn fixedUnitOverTen(m_in: i64) u128 {
     var m = m_in;
     var a: u128 = ~@as(u128, 0);
     if (m > 19) {
-        a = divideUnsigned128ByPow10(a, 19).q;
+        a = unsignedDividePow10(a, 19).q;
         m -= 19;
     }
-    return divideUnsigned128ByPow10(a, m).q;
+    return unsignedDividePow10(a, m).q;
 }
 
 pub const ExpCoreResult = struct { y: FixedThreeWords, k: i64 };

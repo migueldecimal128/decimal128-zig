@@ -220,7 +220,7 @@ fn hypotFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
         // Back to the exponent 10^low, or as near as 34 digits allow
         var z = fx.wordsToUnsigned128(r[1], r[0]);
         while (e < low) {
-            const q10 = fx.divideUnsigned128ByPow10(z, 1);
+            const q10 = fx.unsignedDividePow10(z, 1);
             if (q10.r != 0) break;
             z = q10.q;
             e += 1;
