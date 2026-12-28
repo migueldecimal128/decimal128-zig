@@ -183,7 +183,7 @@ pub inline fn signalInexactUnderflow_quiet(dec: D128) D128 {
     return dec;
 }
 
-pub inline fn signalInvalidCompare_quiet() void {}
+pub inline fn signalInvalidCmp754_quiet() void {}
 
 pub inline fn signalSNanOperandFound_quiet(theNaN: D128) D128 {
     verify(d128mod.d128_isNaN(theNaN), "");

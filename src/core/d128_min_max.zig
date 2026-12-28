@@ -17,7 +17,7 @@ const D128 = d.D128;
 const ctx_mod = @import("context.zig");
 const Context = ctx_mod.Context;
 const cmpMagFnzFnz = @import("d128_arith_compare.zig").cmpMagFnzFnz;
-const d128_compareTotal = @import("d128_total_order.zig").d128_compareTotal;
+const d128_cmpTotal = @import("d128_total_order.zig").d128_cmpTotal;
 const verify = @import("../verify.zig").verify;
 
 const MM_MAX: i64 = 1;
@@ -68,12 +68,12 @@ fn minMaxImpl(x: D128, y: D128, op: i64) D128 {
 fn minMaxNonNaN(x: D128, y: D128, op: i64) D128 {
     var cmp: i64 = undefined;
     if ((op & MM_MAG) != 0) {
-        cmp = compareNumericMagnitude(x, y);
+        cmp = cmpNumericMagnitude(x, y);
     } else {
-        cmp = compareNumericSigned(x, y);
+        cmp = cmpNumericSigned(x, y);
     }
     if (cmp == 0) {
-        cmp = d128_compareTotal(x, y);
+        cmp = d128_cmpTotal(x, y);
     }
     const pickX = (cmp >= 0) == ((op & MM_MAX) != 0);
     return if (pickX) x else y;
@@ -84,13 +84,13 @@ fn minMaxNaN(x: D128, y: D128, op: i64) D128 {
     if ((op & MM_NUM) != 0) {
         if (!d.d128_isNaN(x)) {
             if (d.d128_isSignaling(y)) {
-                ctx_mod.signalInvalidCompare_quiet();
+                ctx_mod.signalInvalidCmp754_quiet();
             }
             return x;
         }
         if (!d.d128_isNaN(y)) {
             if (d.d128_isSignaling(x)) {
-                ctx_mod.signalInvalidCompare_quiet();
+                ctx_mod.signalInvalidCmp754_quiet();
             }
             return y;
         }
@@ -114,7 +114,7 @@ fn propagateNAN(x: D128, y: D128) D128 {
 
 /// Signed numeric compare for min/max. Returns -1/0/1. Assumes no NaN.
 /// Treats +0 == -0. Cohort differences yield 0.
-fn compareNumericSigned(x: D128, y: D128) i64 {
+fn cmpNumericSigned(x: D128, y: D128) i64 {
     verify(!d.d128_isNaN(x) and !d.d128_isNaN(y), "");
     if (d.d128_bothFinite(x, y)) {
         if (d.d128_isZero(x) and d.d128_isZero(y)) {
@@ -146,7 +146,7 @@ fn compareNumericSigned(x: D128, y: D128) i64 {
 }
 
 /// Unsigned magnitude compare for min/max. Returns -1/0/1. Assumes no NaN.
-fn compareNumericMagnitude(x: D128, y: D128) i64 {
+fn cmpNumericMagnitude(x: D128, y: D128) i64 {
     verify(!d.d128_isNaN(x) and !d.d128_isNaN(y), "");
     if (d.d128_isFiniteNonzero(x) and d.d128_isFiniteNonzero(y)) {
         return cmpMagFnzFnz(x, y);

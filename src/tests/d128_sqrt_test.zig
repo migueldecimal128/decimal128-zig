@@ -16,7 +16,7 @@ const Round = @import("../core/round.zig").Round;
 const d128_sqrt_tte = @import("../core/d128_sqrt.zig").d128_sqrt_tte;
 const nud = @import("../core/d128_next_up_down.zig");
 const d128_multiply_rnd = @import("../core/d128_arith_mul.zig").d128_multiply_rnd;
-const d128_comparePartial = @import("../core/d128_arith_compare.zig").d128_comparePartial;
+const d128_cmp754Quiet = @import("../core/d128_arith_compare.zig").d128_cmp754Quiet;
 const CMP754_EQ = @import("../core/comparison754.zig").CMP754_EQ;
 
 const bracket_cases = [_][]const u8{
@@ -66,11 +66,11 @@ fn bracket(text: []const u8) !void {
     const plus = nud.d128_nextUp_ctxnull(root, null);
     const plus_squared = d128_multiply_rnd(plus, plus, Round.ROUND_TOWARD_POSITIVE);
     // "≤" is LT or EQ, i.e. compare code ≤ CMP754_EQ (excludes GT, UNORDERED).
-    t.expect(d128_comparePartial(minus_squared, radicand) <= CMP754_EQ) catch |e| {
+    t.expect(d128_cmp754Quiet(minus_squared, radicand) <= CMP754_EQ) catch |e| {
         std.debug.print("sqrt too high for {s}\n", .{text});
         return e;
     };
-    t.expect(d128_comparePartial(radicand, plus_squared) <= CMP754_EQ) catch |e| {
+    t.expect(d128_cmp754Quiet(radicand, plus_squared) <= CMP754_EQ) catch |e| {
         std.debug.print("sqrt too low for {s}\n", .{text});
         return e;
     };

@@ -817,7 +817,7 @@ pub const Decimal128 = struct {
     /// a signaling-NaN operand additionally raises `invalidOperation` -- use
     /// `DecimalContext.comparePartial` to capture that flag.
     pub fn comparePartial(self: Decimal128, other: Decimal128) DecimalComparison {
-        return DecimalComparison.fromCode(core.d128_comparePartial(self.core, other.core));
+        return DecimalComparison.fromCode(core.d128_cmp754Quiet(self.core, other.core));
     }
     /// `true` if `self == other` under IEEE rules (`+0 == -0`, NaN compares unequal).
     pub inline fn isEqual(self: Decimal128, other: Decimal128) bool {
@@ -1409,7 +1409,7 @@ pub const DecimalContext = struct {
     /// on a signaling-NaN operand) into this context. NaN operands yield `unordered`.
     pub fn comparePartial(self: *DecimalContext, a: Decimal128, b: Decimal128) DecimalComparison {
         var ctx = self.coreCtx();
-        const code = core.d128_comparePartial_ctx(a.core, b.core, &ctx);
+        const code = core.d128_cmp754Quiet_ctx(a.core, b.core, &ctx);
         self.flags = ctx.flags.*;
         return DecimalComparison.fromCode(code);
     }
@@ -1417,7 +1417,7 @@ pub const DecimalContext = struct {
     /// raises `invalidOperation` into this context. Returns `unordered` for NaN.
     pub fn comparePartialSignaling(self: *DecimalContext, a: Decimal128, b: Decimal128) DecimalComparison {
         var ctx = self.coreCtx();
-        const code = core.d128_comparePartialSignaling_ctx(a.core, b.core, &ctx);
+        const code = core.d128_cmp754Signaling_ctx(a.core, b.core, &ctx);
         self.flags = ctx.flags.*;
         return DecimalComparison.fromCode(code);
     }

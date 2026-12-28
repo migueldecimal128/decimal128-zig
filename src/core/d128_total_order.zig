@@ -14,16 +14,16 @@ const verify = @import("../verify.zig").verify;
 
 /// Returns `true` iff `x` totalOrders before-or-equal-to `other`.
 pub fn d128_isTotallyOrdered(x: D128, other: D128) bool {
-    return d128_compareTotal(x, other) <= 0;
+    return d128_cmpTotal(x, other) <= 0;
 }
 
 /// Returns `true` iff `|x|` totalOrders before-or-equal-to `|other|`.
 pub fn d128_isTotallyOrderedMag(x: D128, other: D128) bool {
-    return d128_compareTotalMag(x, other) <= 0;
+    return d128_cmpTotalMag(x, other) <= 0;
 }
 
 /// Internal: returns negative / 0 / positive, like memcmp.
-pub fn d128_compareTotal(x: D128, y: D128) i64 {
+pub fn d128_cmpTotal(x: D128, y: D128) i64 {
     const xSignMask = d.d128_signMask(x); // 0 or −1
     const ySignMask = d.d128_signMask(y);
     if (xSignMask != ySignMask) {
@@ -31,22 +31,22 @@ pub fn d128_compareTotal(x: D128, y: D128) i64 {
         // x non-negative, y negative -> y first (+1)
         return (xSignMask << 1) + 1;
     }
-    const cmpMag = d128_compareTotalMag(x, y);
+    const cmpMag = d128_cmpTotalMag(x, y);
     return negateForSign(cmpMag, xSignMask);
 }
 
-pub fn d128_compareTotalMag(x: D128, y: D128) i64 {
+pub fn d128_cmpTotalMag(x: D128, y: D128) i64 {
     const xNaN = d.d128_isNaN(x);
     const yNaN = d.d128_isNaN(y);
     if (!xNaN and !yNaN) {
-        return compareTotalMagNonNaN(x, y);
+        return cmpTotalMagNotNaN(x, y);
     }
-    return compareTotalMagNaN(x, y, xNaN, yNaN);
+    return cmpTotalMagNaN(x, y, xNaN, yNaN);
 }
 
-fn compareTotalMagNonNaN(x: D128, y: D128) i64 {
+fn cmpTotalMagNotNaN(x: D128, y: D128) i64 {
     if (d.d128_isFiniteNonzero(x) and d.d128_isFiniteNonzero(y)) {
-        return compareTotalMagFnzFnz(x, y);
+        return cmpTotalMagFnzFnz(x, y);
     }
     if (d.d128_isInfinite(x)) {
         return if (d.d128_isInfinite(y)) 0 else 1;
@@ -64,7 +64,7 @@ fn compareTotalMagNonNaN(x: D128, y: D128) i64 {
     return cmpInt(d.d128_qExp(x), d.d128_qExp(y));
 }
 
-fn compareTotalMagFnzFnz(x: D128, y: D128) i64 {
+fn cmpTotalMagFnzFnz(x: D128, y: D128) i64 {
     const cmpMag = cmpMagFnzFnz(x, y);
     const cmpExp = cmpInt(d.d128_qExp(x), d.d128_qExp(y));
     // Equal magnitudes (same cohort) tie-break on exponent. mask = −1 iff cmpMag==0.
@@ -72,7 +72,7 @@ fn compareTotalMagFnzFnz(x: D128, y: D128) i64 {
     return cmpMag | (cmpExp & mask);
 }
 
-fn compareTotalMagNaN(x: D128, y: D128, xNaN: bool, yNaN: bool) i64 {
+fn cmpTotalMagNaN(x: D128, y: D128, xNaN: bool, yNaN: bool) i64 {
     verify(xNaN or yNaN, "");
     if (!xNaN) {
         return -1; // non-NaN < NaN in magnitude

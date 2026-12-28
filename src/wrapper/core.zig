@@ -88,9 +88,9 @@ pub const d128_fma_ctx = fmamod.d128_fma_ctx;
 // MARK: - Compare (quiet predicates + partial three-way)
 
 const cmpmod = @import("../core/d128_arith_compare.zig");
-pub const d128_comparePartial = cmpmod.d128_comparePartial;
-pub const d128_comparePartial_ctx = cmpmod.d128_comparePartial_ctx;
-pub const d128_comparePartialSignaling_ctx = cmpmod.d128_comparePartialSignaling_ctx;
+pub const d128_cmp754Quiet = cmpmod.d128_cmp754Quiet;
+pub const d128_cmp754Quiet_ctx = cmpmod.d128_cmp754Quiet_ctx;
+pub const d128_cmp754Signaling_ctx = cmpmod.d128_cmp754Signaling_ctx;
 pub const d128_isEqual = cmpmod.d128_isEqual;
 pub const d128_isLess = cmpmod.d128_isLess;
 pub const d128_isLessEqual = cmpmod.d128_isLessEqual;

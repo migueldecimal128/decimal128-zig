@@ -202,10 +202,10 @@ pub fn intelNumber(op1: D128, op2: D128, expected: D128, is_max: bool) D128 {
         if (y_nan and d.d128_isSignaling(op2)) return op1;
     }
     const zero = d.d128_fromInt64(0);
-    if (!x_nan and !y_nan and (cmp.d128_comparePartial(op1, op2) == c754.CMP754_EQ) and
-        (cmp.d128_comparePartial(op1, zero) != c754.CMP754_EQ) and !d.d128_bitwiseEQ(op1, op2))
+    if (!x_nan and !y_nan and (cmp.d128_cmp754Quiet(op1, op2) == c754.CMP754_EQ) and
+        (cmp.d128_cmp754Quiet(op1, zero) != c754.CMP754_EQ) and !d.d128_bitwiseEQ(op1, op2))
     {
-        const negative = cmp.d128_comparePartial(op1, zero) == c754.CMP754_LT;
+        const negative = cmp.d128_cmp754Quiet(op1, zero) == c754.CMP754_LT;
         const want_larger_exponent = if (is_max) !negative else negative;
         const e1 = lsm.d128_quantumInt_ctxnull(op1, null);
         const e2 = lsm.d128_quantumInt_ctxnull(op2, null);
@@ -332,12 +332,12 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
     if (eq(op, "compare")) {
         const x = decodeOperand(case.operands[0], src, ctx);
         const y = decodeOperand(case.operands[1], src, ctx);
-        return .{ .observed = .{ .Cmp = cmp.d128_comparePartial_ctx(x, y, ctx) }, .expected = .{ .Cmp = parseCmp(case.result) }, .value_only = false };
+        return .{ .observed = .{ .Cmp = cmp.d128_cmp754Quiet_ctx(x, y, ctx) }, .expected = .{ .Cmp = parseCmp(case.result) }, .value_only = false };
     }
     if (eq(op, "comparesig")) {
         const x = decodeOperand(case.operands[0], src, ctx);
         const y = decodeOperand(case.operands[1], src, ctx);
-        return .{ .observed = .{ .Cmp = cmp.d128_comparePartialSignaling_ctx(x, y, ctx) }, .expected = .{ .Cmp = parseCmp(case.result) }, .value_only = false };
+        return .{ .observed = .{ .Cmp = cmp.d128_cmp754Signaling_ctx(x, y, ctx) }, .expected = .{ .Cmp = parseCmp(case.result) }, .value_only = false };
     }
 
     // String formatting
@@ -383,8 +383,8 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
     if (eq(op, "maxmag")) return numberOp(mmxctx.d128_maximumMagnitudeNumber_ctx, case, ctx, true);
     if (eq(op, "minmag")) return numberOp(mmxctx.d128_minimumMagnitudeNumber_ctx, case, ctx, false);
 
-    if (eq(op, "comparetotal")) return intBin(tord.d128_compareTotal, case, ctx, true);
-    if (eq(op, "comparetotmag")) return intBin(tord.d128_compareTotalMag, case, ctx, true);
+    if (eq(op, "comparetotal")) return intBin(tord.d128_cmpTotal, case, ctx, true);
+    if (eq(op, "comparetotmag")) return intBin(tord.d128_cmpTotalMag, case, ctx, true);
 
     // Fixed-direction rounding handled above. min/max NaN-propagating (native).
     if (eq(op, "minimum")) return binDecCtxPlain(mmxctx.d128_minimum_ctx, case, ctx);
