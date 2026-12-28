@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Rosetta — parser smoke tests: each source parses its real corpus into
 // canonical cases, every included operator is actually reached, every produced
 // op is an included one (no stray keys), and operands/result survive.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The five IEEE 754-2019 exceptions that may be signaled by decimal floating-point
 //! operations. Each one's value is a fixed bit position in the Flags word. The values
 //! are part of the on-the-wire flag encoding (CrossPlatformArchitecture.md Section 6.4);

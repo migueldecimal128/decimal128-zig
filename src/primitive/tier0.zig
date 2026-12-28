@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Tier 0 (PrimitiveLayer.md Section 3.2): the irreducible scalar operations. Dword
 //! operands cross the uniform API as signed i64 (the JVM's 64-bit contract); the u op
 //! prefix marks the unsigned semantics the bodies apply via bit-pattern

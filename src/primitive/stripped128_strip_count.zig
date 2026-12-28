@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Result aggregate for trailing-zero-digit stripping (D18): the stripped
 //! 128-bit magnitude paired with the number of zero digits removed.
 //!

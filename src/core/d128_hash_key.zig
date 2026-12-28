@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! hashKey, a non-computational operation: the canonical hash key of a value
 //! (WrapperLayer.md Section 4.2). Two values have equal keys exactly when they
 //! compare equal under IEEE ==, or are both NaN. A hash is built over the key,

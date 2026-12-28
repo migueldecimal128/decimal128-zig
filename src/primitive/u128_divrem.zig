@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The 128-bit divRem family (PrimitiveLayer.md Section 4.2, D15).
 //!
 //! In Zig: native u128 (D-Z2), so both forms divide directly; the native divide subsumes

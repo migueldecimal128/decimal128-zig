@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! IEEE 754-2019 Section 9.2 pow(x, y): x raised to a decimal power. Integer exponents in
 //! i32 delegate to d128_pown; a larger integer y keeps x's sign iff y is odd
 //! (powHugeIntegerY). A finite non-zero x^y takes the fixed-point path first

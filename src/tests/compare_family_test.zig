@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Exercises the composite quiet predicates on `Decimal128` and the signaling
 // predicate family on `DecimalContext` (which raise invalidOperation on any NaN
 // operand).

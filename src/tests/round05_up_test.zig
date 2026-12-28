@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! round05Up_fromTowardZero: the last-digit fix that turns a toward-zero result
 //! into the round-05up result.
 

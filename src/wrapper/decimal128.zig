@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The public, language-idiomatic face of the library (D-Z4). `Decimal128` wraps
 //! the package-internal `core.D128` engine and adapts it to Zig conventions:
 //! methods (Zig has no operator overloading — WrapperLayer.md §11 / D-Z4), a

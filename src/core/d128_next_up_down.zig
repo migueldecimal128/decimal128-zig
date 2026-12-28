@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! IEEE 754-2019 Section 5.3.1 nextUp / nextDown, plus the extreme finite-magnitude
 //! factories (maxFiniteMagnitude, minFiniteMagnitude). nextUp / nextDown return the
 //! immediately-larger / immediately-smaller representable value. The two are duals:

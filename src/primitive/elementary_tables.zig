@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 //! The constants of the elementary functions, least significant word first, copied by a
 //! script from decimal128-c 08ba2cd (core/include/FixedPointTables.h, which

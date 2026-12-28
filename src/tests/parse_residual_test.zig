@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // d128_parse — IEEE 754-2019 §5.4.2 convertFromDecimalCharacter, strict form.
 //
 // The (input, result) coverage lives as native Rosetta cases (parse.txt), run

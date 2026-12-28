@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Transcendental microbenchmark (D48ZigWorkOrder.md Z-12): ns/op for exp / exp10 /
 //! log / log10 / pow / pown (n > 0 and n < 0) / compound (CompoundD48OnePlusXWorkOrder.md) /
 //! logp1 / log2p1 / log10p1 / expm1 / exp10m1 (LogP1ExpM1WorkOrder.md)

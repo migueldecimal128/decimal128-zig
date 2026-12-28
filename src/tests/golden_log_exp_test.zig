@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Bit-for-bit regression against the Kotlin-legacy implementation. The golden
 // file (resources/rosetta/golden/kotlin_logexp.txt) is in Intel readtest.in
 // format, but RESULT and FLAGS are Kotlin's own output. Each case is run

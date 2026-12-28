@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! IEEE 754 Section 5.10 totalOrder, and totalOrderMag on |x| and |y|. Ordering (least
 //! to greatest):
 //!   -qNaN < -sNaN < -Inf < -finite < -0 < +0 < +finite < +Inf < +sNaN < +qNaN

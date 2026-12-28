@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Shared read-only power-of-ten tables (PrimitiveLayer.md Section 4.5, D16):
 //! 10^0..10^38 as 128-bit entries, 10^39..10^77 as 256-bit entries, and 5^0..5^13. Core reads
 //! only the dword surface (pow10_128_dw0/_dw1, pow10_256_dw0..3, pow5_64); Primitive composes

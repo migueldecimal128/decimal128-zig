@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // quantize: the one-word entry d128_quantize_rnd_ctxnull and the out-of-line
 // coarser-quantum path (quantizeCoarser_ctxnull) of d128_quantize_slow_rnd_ctxnull.
 // The reciprocal tables and divPow10Recip_128 against exact u128 arithmetic, and

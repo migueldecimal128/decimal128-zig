@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The five IEEE 754 rounding directions plus two GDAS extensions (round-up and
 //! round-05up), and the rounding decisions as branchless packed-table lookups:
 //! needsRoundUp (round/sticky -> up?), the magnitude-space direction remap

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The magic divide-by-10 (D19): a fixed-reciprocal high-word multiply (the barrettStep
 //! pattern with a hardcoded constant), returning the quotient and the residue of the
 //! single discarded digit.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Public financial functions over `Decimal128` (Finance.md §7), forwarding to
 //! the Core `BasicFinance` engine (one byte-identical algorithm per platform).
 //! All compute at ties-to-even, quiet. `Finance` is an uninstantiable namespace

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Conservative lower/upper bounds on the binary exponent of a finite decimal value
 //! x = coeff * 10^qExp, via fixed-point qExp * log2(10), with log2(10) bracketed by
 //! LOG2_10_FLOOR / 2^32 and LOG2_10_CEIL / 2^32. Branch-free; the bounds always bracket

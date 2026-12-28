@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! IEEE 754-2019 Section 9.2 hypot(x, y) = sqrt(x^2 + y^2), correctly rounded in every rounding
 //! direction (decimal128-c-libbid's method: the exact whole-number root of the exact sum of
 //! squares). An exact result takes the preferred exponent min(Q(x), Q(y)).

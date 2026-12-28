@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! U256 -- a pure 256-bit arithmetic magnitude (PrimitiveLayer.md Section 4.2): four
 //! signed i64 dwords, dw0 least significant (D23/D28). The field list (names, types,
 //! order) is the uniform cross-platform surface.

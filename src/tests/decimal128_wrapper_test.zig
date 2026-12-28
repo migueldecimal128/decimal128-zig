@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Exercises the public wrapper surface end-to-end, through the public types
 // only — the API a real consumer sees, sitting on top of the validated core.
 

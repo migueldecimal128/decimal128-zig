@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! A residue classifies the remainder discarded by a truncating operation, relative to
 //! half an ulp of the kept result (D17):
 //!   RESIDUE_EXACT   (0) -- remainder == 0

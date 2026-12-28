@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Corpus validation for the decimal64 (DPD) decoder `d128_from_dpd64` against the
 // Cowlishaw telco benchmark data in the shared `decimal128-resources` submodule.
 // The telco inputs ship the same sequence of call durations in three encodings;

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The U256 add/sub/subAbs family (PrimitiveLayer.md Section 4.2), in the D9 full
 //! segment grammar op_result_operands. The limb forms (operand-major, ascending per D23)
 //! are the uniform-API implementations. Unlike the wrapping U128 vocabulary, the add/sub

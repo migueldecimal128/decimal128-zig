@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Accumulating set of IEEE 754 exception flags: a packed i64 bit word, bit positions
 //! per Exception754. Contexts derived from a common parent share a single flag sink, so
 //! mutations through any of them are visible through all, which is the intended

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Rosetta dispatch + reconciliation over the implemented d128 op surface, shared
 //! by the dectest / fptest / intel / native corpora. Ported from the Rust
 //! value-return-arm harness (dispatch.rs). This is the internal (core-level)

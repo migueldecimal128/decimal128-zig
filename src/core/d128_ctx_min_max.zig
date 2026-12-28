@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Context-aware IEEE 754-2019 Section 5.3.1 min/max. The quiet forms (d128_minimum,
 //! d128_maximum, ...) raise no flags. The _ctx forms add flag observability: they check
 //! the inputs before dispatching to the quiet form and record invalidOperation on ctx

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Barrel over the package-internal engine: the single place the public wrapper
 //! reaches into `core/`. Re-exports exactly the `d128_*` boundary functions,
 //! value types, and codes the wrapper forwards to — nothing else is surfaced, so

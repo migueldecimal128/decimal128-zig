@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 // Result digests (PortParityCheckWorkOrder.md, check C1). Every core computes
 // the digests in resources/rosetta/digests.tsv from the same generated inputs:

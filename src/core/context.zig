@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Configuration and flag-accumulation context for decimal128 arithmetic. A Context
 //! carries a rounding direction that governs how inexact results are rounded, and a
 //! shared Flags sink that accumulates the IEEE 754 exception flags raised by operations

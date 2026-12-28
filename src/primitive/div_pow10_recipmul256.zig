@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! 256-bit-dividend recipmul divPow10 kernel (PrimitiveLayer.md D47), pow10 1..77,
 //! returning the 128-bit quotient and a classified residue: divPow10_q128res_128_recipmul
 //! (D45) one tier up. Strip k-1 low bits (the 2^(k-1) factor of 10^k), multiply the U256

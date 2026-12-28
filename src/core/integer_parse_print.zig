@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Integer-to-ASCII rendering for the print routines: 64- and 128-bit magnitudes via
 //! reciprocal-multiply digit extraction, 8 digits at a time, then the tail. Print-only,
 //! despite the name. The magic constants divide by powers of 10; dwords are signed

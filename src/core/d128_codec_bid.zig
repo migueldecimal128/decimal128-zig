@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! BID (Binary Integer Decimal) encode/decode for decimal128, plus a decimal64-BID
 //! decode (d128_from_bid64).
 //!

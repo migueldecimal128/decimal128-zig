@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! IEEE 754 add. `d128_add_rnd_ctxnull` is the general body; the `_tte` (bare), `_rnd`,
 //! and `_ctx` forms are thin specializations of it (rounding/ctx folded in). Its fast
 //! entry returns directly, with no rounding and no flags, for the same sign, the same

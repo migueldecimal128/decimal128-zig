@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The three internal assertion contracts (CrossPlatformArchitecture.md Section 9),
 //! identical in behavior across every port and spelled in each language's idiom:
 //!   - verify -- compile-gated state assertion (Section 9.1): checked only in a verify

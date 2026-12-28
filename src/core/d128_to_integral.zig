@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! IEEE 754-2019 Section 5.3.1 roundToIntegral{*} and Section 5.4.1 convertToInteger{*}
 //! for i64 and u64, plus the range predicates fitsInt64 / fitsUInt64.
 //! roundToIntegral comes in all five directions, each as a quiet form (no flags), a

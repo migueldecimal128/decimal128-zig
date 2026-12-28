@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! IEEE 754-2019 Section 5.3.1 minimum / maximum operations. Eight variants from three
 //! orthogonal axes:
 //!   - min vs max

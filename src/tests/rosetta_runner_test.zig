@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Rosetta — the core runner (RosettaHarnessAlignmentWorkOrder.md). One test per
 // source; each runs every file the shared data selects (files.index, or
 // native.index minus native.exclude), prints the ROSETTA report lines, and

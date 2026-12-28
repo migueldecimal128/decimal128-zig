@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 const std = @import("std");
 const t = std.testing;
 const U256 = @import("../primitive/u256.zig").U256;

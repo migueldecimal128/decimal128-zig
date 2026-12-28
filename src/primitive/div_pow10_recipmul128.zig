@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Single reciprocal-multiply kernel for x / 10^pow10 (128-bit dividend), pow10 1..38,
 //! returning the quotient and a classified residue: one 128x128->256 multiply plus a
 //! shift, uniform across the whole range. Backs the Core divPow10 dispatch for

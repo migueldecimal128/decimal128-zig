@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Natural log, base-2 log and base-10 log. A finite x above zero is computed in fixed point
 //! first (fixed_point_elementary.zig, decimal128-c-libbid's method), which decides nearly every
 //! result; the rest are computed in multiple precision to as many digits as the rounding

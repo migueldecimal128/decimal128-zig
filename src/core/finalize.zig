@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The rounding/packing heart: take a sign, exponent, coefficient and a residue
 //! describing already-discarded digits, then round (per the rounding direction), handle
 //! the overflow / underflow / subnormal regions, signal the IEEE 754 flags on a

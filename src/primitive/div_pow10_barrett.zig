@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The 128- and 256-bit exact-remainder Barrett pow10 unit (D20). Divides a U128 or U256
 //! by 10^k (k in 1..BARRETT_POW10_MAX), returning the full quotient and the exact 64-bit
 //! remainder. 10^k = 2^k * 5^k: the 2^k part is a shift, the 5^k part is Barrett

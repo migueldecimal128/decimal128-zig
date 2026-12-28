@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // The parenthesised NaN payload — NanParenPayloadWorkOrder.md §5.
 //
 // `NaN(123)` is an alternative spelling of `NaN123`, positional and balanced:

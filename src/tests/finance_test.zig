@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Ported from the Kotlin-legacy TestFinance. Tolerance-based (the legacy
 // compared |actual − expected| ≤ tol); the Core finance ops are byte-identical
 // compositions of d128 arithmetic, so the results match the legacy values.

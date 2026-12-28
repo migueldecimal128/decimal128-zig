@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Result aggregate for the 256-bit division kernels: a 256-bit quotient
 //! magnitude paired with a 64-bit remainder.
 //!

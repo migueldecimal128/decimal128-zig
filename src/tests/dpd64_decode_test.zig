@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 const std = @import("std");
 const t = std.testing;
 // Decode tests for the decimal64 (DPD) decoder `d128_from_dpd64`.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! exp, exp2, exp10, e^x - 1, 2^x - 1, 10^x - 1, ln, log2, log10 and ln(1 + x) in its three
 //! bases in fixed point, decimal128-c-libbid's method (src/bid128_exp.c and src/bid128_log.c): e^x as
 //! 10^k e^r with e^r from tables and a short series in 192 bits, ln x as k ln 10 + e ln 2 +

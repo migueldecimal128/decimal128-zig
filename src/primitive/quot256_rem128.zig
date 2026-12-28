@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Division result aggregate: quotient magnitude paired with remainder.
 //!
 //! Stored as dword limbs (PrimitiveLayer.md D23): the field list -- names,

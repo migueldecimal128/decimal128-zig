@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // U128 vocabulary conformance (PrimitiveLayer.md Section 5), cross-checked
 // against a wide-integer oracle. Operand pairs span the sign boundary and the
 // carry/borrow boundary, where synthesized 128-bit arithmetic diverges from

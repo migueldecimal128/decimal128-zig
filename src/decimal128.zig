@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! decimal128 — native Zig port (9th implementation). Module root.
 //!
 //! Per D-Z1 the root re-exports only the public wrapper; the Primitive and Core

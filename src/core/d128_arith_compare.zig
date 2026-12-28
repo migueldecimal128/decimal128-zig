@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! IEEE 754-2019 Section 5.6.1 comparison: the quiet and signaling tri-state cores over
 //! Comparison754, the Int boundary shims (`d128_cmp754Quiet`,
 //! `d128_cmp754Signaling`), the FNZ magnitude compare `cmpMagFnzFnz` (shared

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! pow(x, y) = e^(y ln x) in fixed point, decimal128-c-libbid's method: ln x in 256-bit
 //! fixed point, times y, then e^u to 34 digits with an error below 2^-42 of a unit in the
 //! last place. That error decides the rounding of nearly every result. Ported from

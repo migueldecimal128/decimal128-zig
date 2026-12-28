@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! IEEE 754-2019 Section 5.5.1 non-computational sign operations: negate, abs, copy and
 //! copySign. Pure bit manipulation of the sign bit; no rounding, no flags.
 

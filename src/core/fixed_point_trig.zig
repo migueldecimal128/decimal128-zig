@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The half-revolution kernels in fixed point: sin and cos of pi g from a table of step 1/1024
 //! and short series in 192 bits; for g below 2^-12 the series alone, on pi g normalized; tan and
 //! cot as sin times a Newton reciprocal of cos, and the reverse. Like

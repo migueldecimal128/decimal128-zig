@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! IEEE 754-2019 Section 9.2 asin, acos, atan and atan2 in radians, and asinPi, acosPi,
 //! atanPi and atan2Pi in half-revolutions, correctly rounded in every rounding direction.
 //! Table 9.1's domains (asin, acos, asinPi, acosPi of |x| > 1 are invalid) and 9.2.1's special

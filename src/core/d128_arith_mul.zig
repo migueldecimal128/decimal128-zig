@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! IEEE 754 multiply and square. `d128_multiply_rnd_ctxnull` is the general body; the
 //! `_tte` (bare), `_rnd`, and `_ctx` forms are thin specializations of it (rounding/ctx
 //! folded in). Fast/slow split (as in add): the fast entry carries the cheap 64x64

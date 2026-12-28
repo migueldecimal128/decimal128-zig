@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Rosetta parity through the PUBLIC `Decimal128` API (the wrapper variant,
 // WrapperLayer.md §7). Same corpora and files as the core runner (the shared
 // data, minus this port's wrapper exclusions), but every case is driven through

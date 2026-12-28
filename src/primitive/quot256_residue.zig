@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Result aggregate for the `div_*_pow10_q256res_*` family: a 256-bit
 //! quotient magnitude paired with the `Residue` categorizing the digits
 //! shifted out to the right (the remainder).

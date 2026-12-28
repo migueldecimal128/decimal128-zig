@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // The Möller–Granlund DIV3BY2 step (divRem_q64r128_192x128x64_v_mg) against a
 // wide-integer oracle, with half the inputs drawn just below the divisor, where
 // the quotient estimate reaches 2^64 - 1. The step once computed its remainder

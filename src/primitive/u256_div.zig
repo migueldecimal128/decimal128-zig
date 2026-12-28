@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! 256-bit division dispatch: fast paths for narrow divisors and narrow dividends,
 //! otherwise Moller-Granlund reciprocal division (U256DivMG). The divider behind the
 //! D128 divide (u256DivResidue_128) and the sqrt wide-quotient consumer.

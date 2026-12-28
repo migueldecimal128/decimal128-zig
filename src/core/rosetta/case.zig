@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The neutral Rosetta case model shared by the corpus parsers, plus the flag-
 //! string canonicalizer and the test-vector hex decoders. Ported from the Rust
 //! value-return-arm harness (case.rs + the codec hex parsers). Test-only code,

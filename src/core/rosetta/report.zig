@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Rosetta — the shared report and count check (RosettaHarnessAlignmentWorkOrder.md
 //! R-3, R-4), plus reading one corpus file into the cases a runner runs.
 //!

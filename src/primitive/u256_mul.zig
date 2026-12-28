@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The U256 mul family (PrimitiveLayer.md Section 4.2), in the D9 full segment grammar.
 //! The limb forms (operand-major, ascending per D23) are the uniform-API
 //! implementations; ops trap where the result must fit. mul_256_128x64 has no core

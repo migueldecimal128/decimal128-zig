@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! IEEE 754-2019 §9.2 compound(x, n) = (1+x)^n, Go's math/decimal Compound: the special
 //! cases and the exact powers decided from the coefficients, and the rest computed in
 //! multiple precision (multi_precision_elementary.zig) and rounded once, so that the

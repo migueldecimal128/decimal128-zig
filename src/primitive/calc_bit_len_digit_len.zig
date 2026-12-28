@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The length family (PrimitiveLayer.md D6, D22): bitLen/digitLen over 128- and 256-bit
 //! magnitudes. Limb forms only (D23/D24): operands are ascending dword limbs; trailing
 //! scalars (the precomputed bitLen) last. digitLen is the two-step (bitLen * 1233) >> 12

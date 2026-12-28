@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // The shared power tables (PrimitiveLayer.md §4.5, D16/D53), checked through
 // the dword read surface every port exposes (the storage layout is per port).
 

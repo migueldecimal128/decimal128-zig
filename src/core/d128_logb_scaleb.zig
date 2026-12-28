@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! IEEE 754-2019 Section 5.3.3 logB and scaleB, Section 5.7.3 sameQuantum, the
 //! quantum-exponent query, and Section 5.3.2 quantize. logB(x) returns the adjusted
 //! (scientific) exponent of x as a D128 and signals divisionByZero on a zero; scaleB(x,

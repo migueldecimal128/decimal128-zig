@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Trailing-zero decimal-digit stripping (D18, relocated by D20): strips up to
 //! maxToStrip trailing zero digits from a nonzero c. Bulk removal goes through the
 //! exact-remainder Barrett pow10 unit in chunks of BARRETT_POW10_MAX; a nonzero

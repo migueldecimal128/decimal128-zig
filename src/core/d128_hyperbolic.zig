@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! IEEE 754-2019 Section 9.2 sinh, cosh, tanh, asinh, acosh and atanh, correctly rounded in
 //! every rounding direction. Each result is inexact except at the 9.2.1 values (0, 1,
 //! infinities); an exact zero takes the preferred exponent 0 (9.2.2).

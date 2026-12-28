@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Binary floating point of BN 64-bit words: add, multiply, divide, square root and times a
 //! power of ten, each right to a few last bits. WidePrecisionArithmetic(BN) is the number type
 //! of BN words, with its operations as methods: wide_precision_kernel.zig takes it at 6 and 12

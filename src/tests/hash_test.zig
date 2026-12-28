@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Exercises Decimal128's hash/isKeyEqual/HashContext and the canonical hash key
 // they are built on: values equal under isEqual are key-equal and hash equal
 // (cohort members, both zeros), every NaN is key-equal and hashes alike,

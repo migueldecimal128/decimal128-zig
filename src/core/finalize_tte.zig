@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The reciprocals of 10^j, j in [1, 76] (recip10_128_m / recip10_128_s, in
 //! PrimitiveTables), for the ties-to-even roundings that divide a wide value by a power of
 //! ten in one multiply (d128_multiply_tte, d128_add_tte, d128_fma_tte;

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! IEEE 754-2019 Section 9.2 powr(x, y) = x^y as exp(y log(x)): no negative x, and its own
 //! special cases (9.2.1); otherwise pow, correctly rounded in every rounding direction, an exact
 //! result with the preferred exponent floor(y Q(x)).

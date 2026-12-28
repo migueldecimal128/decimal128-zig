@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Moller & Granlund 2011 ("Improved division by invariant integers") reciprocal
 //! division primitives (tier-1, like barrettStep). Each division STEP estimates a
 //! quotient word by multiplying the numerator by a precomputed reciprocal v, then

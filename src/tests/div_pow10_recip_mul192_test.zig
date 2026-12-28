@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Vector test for divPow10_q128res_192_recipmul (DivPow10RecipMul192WorkOrder.md).
 //
 // The 3x3 kernel is a narrowed sibling of divPow10_q128res_256_recipmul: for a

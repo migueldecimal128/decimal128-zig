@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Exhaustively verifies that calcBExpMin / calcBExpMax match the true
 // floor/ceil values computed via f64 arithmetic, for every combination of
 // bitLen in 0...255 and qExp in -7000...7000, and that the resulting interval

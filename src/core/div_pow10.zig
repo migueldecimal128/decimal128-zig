@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The Core divPow10 dispatch: divide a 128- or 256-bit coefficient by 10^pow10,
 //! returning the quotient and a classified residue. pow10 == 1 uses the divide-by-10
 //! magic; otherwise a single reciprocal-multiply kernel serves the q128res reductions of

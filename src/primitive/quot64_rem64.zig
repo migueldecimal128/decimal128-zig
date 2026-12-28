@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Division result aggregate: 64-bit quotient paired with 64-bit remainder.
 //!
 //! Stored as dword limbs (PrimitiveLayer.md D23): the field list -- names,

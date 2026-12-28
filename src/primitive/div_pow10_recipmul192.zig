@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! 192-bit-dividend (3x3) recipmul divPow10 kernel (DivPow10RecipMul192WorkOrder.md),
 //! pow10 1..77: divPow10_q128res_256_recipmul (D47) one tier down. When the stripped
 //! dividend A = x >> (pow10-1) fits 3 limbs (A < 2^191), the reciprocal M also fits 3

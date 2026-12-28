@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Idiomatic public value enums for the wrapper — the camelCase faces of the
 //! core's load-bearing integer codes (CrossPlatformArchitecture.md §6.4). The
 //! numeric values mirror the core ordering exactly, so a snapshot crosses the

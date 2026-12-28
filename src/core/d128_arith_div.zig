@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! IEEE 754 divide, divideInteger, and remainderTrunc / remainderNear.
 //! `d128_divide_rnd_ctxnull` is the general divide body; the `_tte`, `_rnd` and `_ctx`
 //! forms fold in rounding/context. divideInteger and the remainders never round: the

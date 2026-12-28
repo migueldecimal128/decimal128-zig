@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Fixed-point exp and ln, for pow (d128_pow_fixed_point.zig) and the elementary functions
 //! (fixed_point_elementary.zig). Words are least significant first. Products keep the high
 //! words and drop the rest, so each is low by less than one last bit. Ported from

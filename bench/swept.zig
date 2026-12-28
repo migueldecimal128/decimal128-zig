@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Cross-port SWEPT microbenchmark for the Zig port (BenchmarkMatrix.md taxonomy).
 //
 // decimal128-zig averaged over a 4096-input operand distribution per op/band

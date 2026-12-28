@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Result aggregate for the 256-bit subAbs family (PrimitiveLayer.md D2): the
 //! absolute difference |x - y| paired with a flag reporting whether the
 //! operands were swapped (i.e. y > x).

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The wide-precision kernel: binary floating point of 6, then 12, 64-bit words, for the
 //! results the fixed-point paths cannot decide. Slow, simple and right: ported from
 //! decimal128-c (core/src/WidePrecisionKernel.c, core/src/WidePrecisionKernelBody.h and

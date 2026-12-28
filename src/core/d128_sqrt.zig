@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! IEEE 754-2019 Section 5.4.1 squareRoot. The dispatch handles the special classes;
 //! the finite non-zero magnitude is computed by sqrtMagnitudeFnz_ctxnull as an exact
 //! integer square root in the unsigned-integer domain, which yields a correctly-rounded

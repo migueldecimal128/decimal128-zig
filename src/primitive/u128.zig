@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! U128 -- a pure 128-bit arithmetic magnitude (PrimitiveLayer.md Section 4.2). No
 //! role-specific meaning: coefficient, quotient and intermediate are roles layered on by
 //! usage, not subtypes. Core sees only the signed dword surface dw0/dw1, dw0 least

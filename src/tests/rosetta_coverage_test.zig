@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Rosetta — what this port checks about the shared run set
 //! (RosettaHarnessAlignmentWorkOrder.md R-2).
 //!

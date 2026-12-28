@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The simple-division unit (PrimitiveLayer.md D3, Section 4.4): the full 256/64
 //! quotient and 64-bit remainder, divisor nonzero. It calls only downward, so the whole
 //! ladder ships behind the single uniform entry point divRem_q256r64_256x64; the

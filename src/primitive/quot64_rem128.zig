@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Division result aggregate: 64-bit quotient paired with 128-bit remainder.
 //!
 //! Produced by the Moller-Granlund DIV3BY2 step

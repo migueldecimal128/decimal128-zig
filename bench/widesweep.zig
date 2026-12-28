@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Transcendental sweep driver (D48ZigPrototypeWorkOrder.md Phase 3, D48ZigWorkOrder.md
 //! Z-12; the D48 domain is gone, and the functions it reads are the multiple-precision
 //! ones): the engine `widesweep.py gen-rosetta` reads to regenerate the transc Rosetta

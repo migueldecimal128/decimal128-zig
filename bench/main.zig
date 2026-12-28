@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Comparison microbenchmark for the Zig port (BenchmarkMatrix.md taxonomy).
 //
 // decimal128-zig across the add/sub alignment bands (§3.1 — SQ/NQ/OQ/FQ) plus

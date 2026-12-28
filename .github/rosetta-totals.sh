@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 # Rosetta totals: one section per test step's report directory under
 # rosetta-report/, from the ROSETTA lines the runners appended there
 # (ROSETTA_REPORT_DIR). Per runner and corpus the TOTAL line (native, which

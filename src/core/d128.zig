@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! This file holds the D128 value type, its field accessors, the classification
 //! predicates, and the finite and non-finite factories.
 //!

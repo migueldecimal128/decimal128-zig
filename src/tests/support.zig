@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Shared test helpers (test builds only): the unsigned views of i64 limbs that
 //! Swift's BigIntHelpers.swift gives (here native u512, wide enough for every
 //! oracle), a SplitMix64 RNG, and `expectTrap`, which runs a kernel call in the

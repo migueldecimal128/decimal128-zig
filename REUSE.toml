@@ -1,0 +1,8 @@
+version = 1
+
+# Files without their own header (documentation, build and CI files, data).
+[[annotations]]
+path = "**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 MiguelDecimal128"
+SPDX-License-Identifier = "MIT"

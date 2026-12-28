@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! decimal128 to-string formatting. `d128_format` is the boundary entry. Its style codes
 //! are the canonical package-boundary values, consistent with the Int-only Core
 //! boundary: FORMAT_AUTO, the GDAS to-scientific form (plain when the exponent is <= 0

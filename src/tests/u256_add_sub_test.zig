@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // U256 add/sub/subAbs conformance (PrimitiveLayer.md Section 4.2),
 // cross-checked against a wide-integer oracle. Trapping ops are checked both
 // for the in-range result and for the overflow/underflow abort (a trap-probe

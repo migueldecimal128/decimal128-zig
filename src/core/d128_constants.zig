@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! ASCII byte constants used by the parse, print and codec text paths. The names
 //! (ascii_*) are the same in every port, so the case-sensitive A/a distinction
 //! survives. Powers of ten are not here: every power is read through the

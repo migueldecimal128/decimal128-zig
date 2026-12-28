@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The four corpus parsers (dectest / fptest / intel / native), ported from the
 //! Rust value-return-arm harness. Each appends in-scope `Case`s to a list, all
 //! strings allocated into the caller's arena.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // 128-bit divRem conformance (PrimitiveLayer.md D15), cross-checked against a
 // wide-integer oracle. Divisors span < 2^64 (delegates to 128/64) and >= 2^64
 // (the normalized single-digit path), plus the x < y short-circuit.

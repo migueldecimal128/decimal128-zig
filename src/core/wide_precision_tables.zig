@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Constants of the wide-precision kernel, 12 words, least significant first, the top bit of
 //! the last word set: decimal128-c core/src/WidePrecisionTables.h, from decimal128-c-libbid
 //! 648b420 src/bid_wide_tables.h (make_wide_tables.py).

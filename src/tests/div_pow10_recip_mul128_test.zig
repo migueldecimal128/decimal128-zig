@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Validates `divPow10_q128res_128_recipmul` (the single-multiply reciprocal
 // kernel for `U128 / 10^pow10`, `pow10 ∈ 1…38`) against an independent `u128`
 // divide/mod reference. The reference is the definition of the result, so any

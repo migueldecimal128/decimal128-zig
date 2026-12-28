@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Parse a decimal128 from text. Accepts an optional sign, a coefficient with an optional
 //! '.', an optional 'E'/'e' exponent, '_' digit separators, Inf / Infinity, and NaN / qNaN
 //! / sNaN with an optional decimal payload (words case-insensitive). `d128_parse_ctxnull`

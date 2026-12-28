@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! IEEE 754-2019 Section 9.2 sinPi, cosPi and tanPi: sin, cos and tan of pi x, x in
 //! half-revolutions, correctly rounded in every rounding direction. The exact results are the
 //! zeros and poles of 9.2.1 and the values 1 and -1, with the preferred exponent 0 (9.2.2).

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! exp(x) = e^x, exp2(x) = 2^x and exp10(x) = 10^x. A finite non-zero x is computed in fixed
 //! point first (fixed_point_elementary.zig, decimal128-c-libbid's method), which decides nearly
 //! every result; the rest are computed in multiple precision to as many digits as the rounding

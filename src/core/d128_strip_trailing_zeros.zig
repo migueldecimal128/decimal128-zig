@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! stripTrailingZeros, an extended operation: removes up to maxToStrip trailing decimal
 //! zeros from a finite value's coefficient and raises its exponent by the same count,
 //! capped by the upward exponent room. The numeric value is unchanged; only the cohort

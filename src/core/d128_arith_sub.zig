@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! IEEE 754 subtract. Subtraction is add-with-negated-y after its own aligned fast
 //! path: `d128_subtract_rnd_ctxnull` is the general body under the `_tte`, `_rnd` and
 //! `_ctx` forms. The aligned magnitude-add subcase delegates to add's

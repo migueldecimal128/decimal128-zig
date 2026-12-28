@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! ASCII_4_DIGIT_TABLE[n] is the four ASCII digits of n < 10^4 with leading zeros,
 //! the thousands in the low byte, 40 KB, built at compile time. Every digit the
 //! library prints comes from it, four at a time: two entries make the eight-digit lane

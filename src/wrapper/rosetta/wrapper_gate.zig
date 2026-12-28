@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Rosetta — public-wrapper variant (WrapperLayer.md §7 / RustCorePort wrapper.rs).
 //! Drives the dectest, fptest, and Intel corpora through the PUBLIC `Decimal128`
 //! API (no engine access), reusing the neutral case parsers; only the dispatch +

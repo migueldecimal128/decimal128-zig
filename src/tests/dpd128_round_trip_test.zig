@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 const std = @import("std");
 const t = std.testing;
 // Round-trip tests for d128_to_dpd128 / d128_from_dpd128, bit-exact known

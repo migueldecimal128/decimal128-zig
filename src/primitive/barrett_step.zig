@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Single Barrett-reduction step for a 64-bit dividend chunk (D10).
 
 const std = @import("std");

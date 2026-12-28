@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The U128 core vocabulary (PrimitiveLayer.md Section 5, D5): the uniformly named
 //! operations through which core code expresses all 128-bit arithmetic. The limb forms
 //! (xDw0, xDw1, ... -- operand-major, ascending per D23) are the uniform-API

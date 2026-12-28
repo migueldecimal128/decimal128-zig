@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Trap probe (test builds only): runs one primitive kernel call named on the
 //! command line, for the tests that require a call to abort. A Zig panic ends
 //! the process, so the abort is observed from outside (testing.zig

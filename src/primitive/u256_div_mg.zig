@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Moller & Granlund reciprocal-divide wrappers (core), replacing Knuth Algorithm D for
 //! the x > 2^128, y > 2^64 case: instead of one hardware divide per quotient limb, build
 //! a reciprocal once and issue DIV3BY2 steps (Alg. 5, in the Primitive layer). Two

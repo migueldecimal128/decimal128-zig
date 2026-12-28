@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Exercises the public `Finance` API (over `Decimal128`). Same checks as the
 // core finance test, but through the wrapper, confirming it forwards correctly.
 

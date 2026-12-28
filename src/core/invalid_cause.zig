@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The cause carried with a signaled INVALID_OPERATION: a diagnostic tag that lets
 //! callers (and the test harness) tell causes apart. The engine sets the
 //! INVALID_OPERATION flag regardless of the cause; the integer values are not

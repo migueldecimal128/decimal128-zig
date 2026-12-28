@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // d128_toUInt64TowardZero_ctxnull: truncate toward zero to u64; returns 0 and
 // raises invalidOperation out of [0, u64 max]. Quiet on a discarded fraction
 // (the non-exact toward-zero form, mirroring d128_toInt64TowardZero_ctxnull).

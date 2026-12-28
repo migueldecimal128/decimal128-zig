@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! DPD (Densely Packed Decimal) encode/decode for decimal128, plus a decimal64-DPD
 //! decode (d128_from_dpd64). The on-the-wire format is 1 sign bit + 17-bit combination
 //! field G + 110-bit trailing significand T encoded as 11 declets of 10 bits. The

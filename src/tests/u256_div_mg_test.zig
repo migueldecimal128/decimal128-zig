@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Correctness sweep for the Möller–Granlund reciprocal divides that replaced
 // Knuth Algorithm D. The oracle is the independent round-trip identity
 // `q*y + r == x` with `0 <= r < y`, which uniquely determines (q, r) — so these
