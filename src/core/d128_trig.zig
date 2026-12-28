@@ -12,7 +12,7 @@
 //! (tan, x + x^3/3), and 1 nudged down (cos, 1 - x^2/2). The rest in fixed point
 //! (fixed_point_trig.zig) for |x| below 10^38, with a 4-word series behind it for |x| below
 //! 10^-3, and otherwise, or when its error bound does not decide the rounding, in the
-//! wide-precision kernel (wide_precision_kernel.zig), whose reduction takes any exponent:
+//! base-2 float kernel (base2_float_kernel.zig), whose reduction takes any exponent:
 //! correctly rounded.
 //!
 //! Ported from decimal128-c (core/src/D128Trig.c and core/include/D128Trig.h).
@@ -28,14 +28,14 @@ const ft = @import("finalize_tte.zig"); // digitLen_u128
 const fx = @import("fixed_point_exp_log.zig"); // low64, high64
 const fpe = @import("fixed_point_elementary.zig"); // fixedNudge
 const fpt = @import("fixed_point_trig.zig"); // fixedPointTrig, fixedPointTrigNearZero
-const wpk = @import("wide_precision_kernel.zig"); // WideTrig, widePrecisionTrig
+const base2_float_kernel = @import("base2_float_kernel.zig"); // TrigFunction, base2FloatTrig
 const logb = @import("d128_logb_scaleb.zig"); // d128_fromInt64QExp_ctxnull
 const Flags = @import("flags.zig").Flags;
 const round05Up = @import("round05_up.zig");
 
-const WideTrig = wpk.WideTrig;
+const TrigFunction = base2_float_kernel.TrigFunction;
 
-fn trig(fun: WideTrig, x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+fn trig(fun: TrigFunction, x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (rounding.code == Round.ROUND_05_UP.code) {
         // Cold route: toward zero, then fix the last digit (round05_up.zig).
         var local = Flags.new();
@@ -63,7 +63,7 @@ fn trig(fun: WideTrig, x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (q + n <= -3) {
         if (fpt.fixedPointTrigNearZero(fun, neg, c, q, rounding, ctxnull)) |r| return r;
     }
-    return wpk.widePrecisionTrig(fun, neg, c, q, rounding, ctxnull);
+    return base2_float_kernel.base2FloatTrig(fun, neg, c, q, rounding, ctxnull);
 }
 
 pub fn d128_sin_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {

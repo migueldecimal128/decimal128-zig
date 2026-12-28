@@ -10,7 +10,7 @@
 //! values of IEEE 754-2019 9.2.1; for |x| below 10^-20, x (or 1 for cosh) nudged by the next
 //! term of the series; tanh of |x| from 100 up, 1 nudged down; sinh and cosh of |x| from 10^5
 //! up, overflow; the rest in fixed point (fixed_point_hyperbolic.zig) or, when its error bound
-//! does not decide the rounding, in the wide-precision kernel (wide_precision_kernel.zig):
+//! does not decide the rounding, in the base-2 float kernel (base2_float_kernel.zig):
 //! correctly rounded. None of these values is exact: a function of a nonzero algebraic number
 //! with a transcendental value (Lindemann-Weierstrass).
 //!
@@ -26,14 +26,14 @@ const ft = @import("finalize_tte.zig"); // digitLen_u128
 const fx = @import("fixed_point_exp_log.zig"); // fixedTen, low64, high64
 const fpe = @import("fixed_point_elementary.zig"); // fixedNudge
 const fph = @import("fixed_point_hyperbolic.zig"); // fixedPointHyperbolic
-const wpk = @import("wide_precision_kernel.zig"); // WideHyperbolic, widePrecisionHyperbolic
+const base2_float_kernel = @import("base2_float_kernel.zig"); // HyperbolicFunction, base2FloatHyperbolic
 const logb = @import("d128_logb_scaleb.zig"); // d128_fromInt64QExp_ctxnull
 const Flags = @import("flags.zig").Flags;
 const round05Up = @import("round05_up.zig");
 
-const WideHyperbolic = wpk.WideHyperbolic;
+const HyperbolicFunction = base2_float_kernel.HyperbolicFunction;
 
-fn hyperbolic(fun: WideHyperbolic, x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+fn hyperbolic(fun: HyperbolicFunction, x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (rounding.code == Round.ROUND_05_UP.code) {
         // Cold route: toward zero, then fix the last digit (round05_up.zig).
         var local = Flags.new();
@@ -77,7 +77,7 @@ fn hyperbolic(fun: WideHyperbolic, x: D128, rounding: Round, ctxnull: ?*Context)
     if (fun == .COSH) neg = false;
     if (((fun == .SINH) or (fun == .COSH)) and (q + n > 5)) return finalize.finalizeOverflow_ctxnull(neg, rounding, ctxnull);
     if (fph.fixedPointHyperbolic(fun, neg, c, q, rounding, ctxnull)) |r| return r;
-    return wpk.widePrecisionHyperbolic(fun, neg, c, q, rounding, ctxnull);
+    return base2_float_kernel.base2FloatHyperbolic(fun, neg, c, q, rounding, ctxnull);
 }
 
 pub fn d128_sinh_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {

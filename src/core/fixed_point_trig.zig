@@ -6,8 +6,8 @@
 //! cot as sin times a Newton reciprocal of cos, and the reverse. Like
 //! fixed_point_hyperbolic.zig's function, each returns the correctly rounded result, with its
 //! flags in ctxnull, when its error bound decides the rounding, and null, with no result and no
-//! flags, when it does not; the caller then takes the wide-precision kernel
-//! (wide_precision_kernel.zig: widePrecisionTrigPi, widePrecisionTrig, widePrecisionAngle).
+//! flags, when it does not; the caller then takes the base-2 float kernel
+//! (base2_float_kernel.zig: base2FloatTrigPi, base2FloatTrig, base2FloatAngle).
 //!
 //! The inverse functions: the angle of a point (x, y) from a table of atan((2j + 1)/128), j from
 //! 0 to 63, one division and a short series; for y/x below 2^-11 the series alone; asin and acos
@@ -31,11 +31,11 @@ const fx = @import("fixed_point_exp_log.zig"); // FixedThreeWords, fixed*, words
 const fpe = @import("fixed_point_elementary.zig"); // fixedDecimal, roundFixed, fixedNudge
 const tables = @import("../primitive/elementary_tables.zig"); // FIXED_FACT, FIXED_P10, FIXED_P10_SHIFT
 const tt = @import("fixed_point_trig_tables.zig");
-const WIDE_PI = @import("wide_precision_tables.zig").WIDE_PI;
-const wpk = @import("wide_precision_kernel.zig");
-const WideTrigPi = wpk.WideTrigPi;
-const WideTrig = wpk.WideTrig;
-const Wf = @import("wide_precision_arithmetic.zig").WidePrecisionArithmetic(4);
+const BASE2_FLOAT_PI = @import("base2_float_tables.zig").BASE2_FLOAT_PI;
+const base2_float_kernel = @import("base2_float_kernel.zig");
+const TrigPiFunction = base2_float_kernel.TrigPiFunction;
+const TrigFunction = base2_float_kernel.TrigFunction;
+const Base2Float = @import("base2_float_arithmetic.zig").Base2FloatArithmetic(4);
 
 const F3 = fx.FixedThreeWords;
 const mul = fx.fixedMultiply;
@@ -53,7 +53,7 @@ inline fn add(a: F3, b: F3) F3 {
 
 /// v times 10^e10, v at least 10^-42 and below 2^128, rounded, its relative error being below
 /// 2^-(window + 114) (a 34-digit value is below 2^113 units).
-fn roundValue(v: Wf, e10: i64, window: i64, neg: bool, rounding: Round, ctxnull: ?*Context) ?D128 {
+fn roundValue(v: Base2Float, e10: i64, window: i64, neg: bool, rounding: Round, ctxnull: ?*Context) ?D128 {
     const m = [5]u64{ 0, v.w[0], v.w[1], v.w[2], v.w[3] }; // v = m / 2^(320 - v.e)
     var guess: i64 = @intFromFloat(@floor((@as(f64, @floatFromInt(v.e)) - 1) * 0.30102999566398120));
     const r = fpe.fixedDecimal(&m, 5, 320 - v.e, &guess, window) orelse return null;
@@ -62,20 +62,20 @@ fn roundValue(v: Wf, e10: i64, window: i64, neg: bool, rounding: Round, ctxnull:
 
 /// sin t / t = 1 - t^2/3! + t^4/5! - ..., for t below 2^-9.9: ten terms leave out less than
 /// 2^-250.
-fn sinOverT(t2: Wf) Wf {
-    const one = Wf.of(1);
+fn sinOverT(t2: Base2Float) Base2Float {
+    const one = Base2Float.of(1);
     var s = one;
     var n: u64 = 10;
-    while (n >= 1) : (n -= 1) s = Wf.sub(one, Wf.divw(Wf.mul(t2, s), (2 * n) * (2 * n + 1)));
+    while (n >= 1) : (n -= 1) s = Base2Float.sub(one, Base2Float.divw(Base2Float.mul(t2, s), (2 * n) * (2 * n + 1)));
     return s;
 }
 
 /// cos t = 1 - t^2/2! + t^4/4! - ...
-fn cosSeries(t2: Wf) Wf {
-    const one = Wf.of(1);
+fn cosSeries(t2: Base2Float) Base2Float {
+    const one = Base2Float.of(1);
     var s = one;
     var n: u64 = 10;
-    while (n >= 1) : (n -= 1) s = Wf.sub(one, Wf.divw(Wf.mul(t2, s), (2 * n - 1) * (2 * n)));
+    while (n >= 1) : (n -= 1) s = Base2Float.sub(one, Base2Float.divw(Base2Float.mul(t2, s), (2 * n - 1) * (2 * n)));
     return s;
 }
 
@@ -159,14 +159,14 @@ fn roundWords(m: F3, sh: i64, e10: i64, window: i64, neg: bool, rounding: Round,
     return fpe.roundFixed(neg, r.z, r.aboveHalf, guess - 33 + e10, rounding, ctxnull);
 }
 
-/// fn of pi g for the g that widePrecisionTrigPi takes: for cos, at least 10^-18.
-pub fn fixedPointTrigPi(fun: WideTrigPi, neg: bool, n: u128, k: i64, a: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
+/// fn of pi g for the g that base2FloatTrigPi takes: for cos, at least 10^-18.
+pub fn fixedPointTrigPi(fun: TrigPiFunction, neg: bool, n: u128, k: i64, a: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
     const sci = ft.digitLen_u128(low64(n), high64(n)) - k; // g is below 10^sci
     if (sci <= -40) { // the series' second term is below 10^-79 of the first
         if ((fun != .SIN_PI) and (fun != .TAN_PI)) return null; // not taken: see the caller
         // pi n / 2^a / 100, times 10^(2 - k), below 10^33 for fixedDecimal: sin a little below,
         // tan a little above
-        const v = Wf.divPow10w(Wf.scale(Wf.mul(Wf.load(&WIDE_PI, 2), Wf.of128(n)), -a), 2);
+        const v = Base2Float.divPow10w(Base2Float.scale(Base2Float.mul(Base2Float.load(&BASE2_FLOAT_PI, 2), Base2Float.of128(n)), -a), 2);
         return roundValue(v, 2 - k, 130, neg, rounding, ctxnull);
     }
     var o: [7]u64 = undefined;
@@ -176,7 +176,7 @@ pub fn fixedPointTrigPi(fun: WideTrigPi, neg: bool, n: u128, k: i64, a: i64, rou
 
 /// fn of pi g, g = o / 2^sh in (0, 1/4], o of no words (at most 10) and at least 2^255, its
 /// relative error below 2^-rel.
-fn trigPiOfWords(fun: WideTrigPi, neg: bool, o: [*]const u64, no: usize, sh: i64, rel: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
+fn trigPiOfWords(fun: TrigPiFunction, neg: bool, o: [*]const u64, no: usize, sh: i64, rel: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
     // sin pi g = sn / 2^(192 + zs), vers pi g = vs / 2^192
     var sn: F3 = undefined;
     var vs: F3 = undefined;
@@ -285,7 +285,7 @@ inline fn w10Sub(r: *[10]u64, a: *const [10]u64, b: *const [10]u64) void {
 /// fn of pi g for g = G / (2^(512 + a) 10^k), G of ten words, whose error is below 2^(128 + a)
 /// of its last places: G scaled by 10^-k as wordsDecimal does (fixed_point_exp_log.zig), its
 /// relative error then 2^-250 more.
-fn trigPiOfFraction(fun: WideTrigPi, neg: bool, g: *const [10]u64, a: i64, k: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
+fn trigPiOfFraction(fun: TrigPiFunction, neg: bool, g: *const [10]u64, a: i64, k: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
     var top: isize = 9;
     while ((top >= 0) and (g[@intCast(top)] == 0)) top -= 1;
     if (top < 0) return null;
@@ -309,8 +309,8 @@ fn trigPiOfFraction(fun: WideTrigPi, neg: bool, g: *const [10]u64, a: i64, k: i6
 /// below 2^128: |x| / pi with 512 bits of 1/pi, its integer part split off exactly and its
 /// fraction folded as fixedPointTrigPi's caller does, then the same kernels. The bits a
 /// fraction loses near a multiple of pi/2 narrow the rounding window, so that a result it
-/// cannot decide goes to the wide-precision kernel (widePrecisionTrig).
-pub fn fixedPointTrig(fun: WideTrig, xneg: bool, c: u128, q: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
+/// cannot decide goes to the base-2 float kernel (base2FloatTrig).
+pub fn fixedPointTrig(fun: TrigFunction, xneg: bool, c: u128, q: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
     // |x| / pi = c 10^q / pi = y / (2^512 10^k): y low by below X 2^-512 of a unit, below 2^128
     // last places.
     var x = c;
@@ -324,7 +324,7 @@ pub fn fixedPointTrig(fun: WideTrig, xneg: bool, c: u128, q: i64, rounding: Roun
     const xw = [2]u64{ low64(x), high64(x) };
     fx.wordsMultiply(&y, &tt.TRIG_INV_PI, 8, &xw, 2);
     if (k > 34) { // |x| below 1/10: g = |x| / pi
-        const kn: WideTrigPi = if (fun == .SIN) .SIN_PI else if (fun == .COS) .COS_PI else .TAN_PI;
+        const kn: TrigPiFunction = if (fun == .SIN) .SIN_PI else if (fun == .COS) .COS_PI else .TAN_PI;
         return trigPiOfFraction(kn, if (fun == .COS) false else xneg, &y, 0, k, rounding, ctxnull);
     }
     // |x| / pi = m + N / D, D = 10^k 2^512, m odd or even: the integer part of y, below 2^112,
@@ -353,7 +353,7 @@ pub fn fixedPointTrig(fun: WideTrig, xneg: bool, c: u128, q: i64, rounding: Roun
     }
     w10Shl1(&n4, &n2);
     const near = !w10Less(&dd, &n4); // f at most 1/4
-    const kn: WideTrigPi = switch (fun) {
+    const kn: TrigPiFunction = switch (fun) {
         .SIN => if (near) .SIN_PI else .COS_PI,
         .COS => if (near) .COS_PI else .SIN_PI,
         .TAN => if (near) .TAN_PI else .COT_PI,
@@ -366,16 +366,16 @@ pub fn fixedPointTrig(fun: WideTrig, xneg: bool, c: u128, q: i64, rounding: Roun
 /// The same for |x| from 10^-20 to below 10^-3, in a 4-word binary floating point and a window
 /// of 130 bits, for the short x whose series' first terms are exact in 34 digits and so leave
 /// the result too near a rounding boundary for fixedPointTrig.
-pub fn fixedPointTrigNearZero(fun: WideTrig, xneg: bool, c: u128, q: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
+pub fn fixedPointTrigNearZero(fun: TrigFunction, xneg: bool, c: u128, q: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
     // The series in x itself, each 4-word step within 2^-252 of it: R above 244, so the window
     // can be 130, as for the hyperbolic functions near 0. It must be that wide for a short x,
     // whose first terms can be exact in 34 digits: cos 1E-15 = 1 - 5E-31 + 4.2E-62.
-    const x = Wf.pow10(Wf.of128(c), q);
-    const x2 = Wf.sqr(x);
+    const x = Base2Float.pow10(Base2Float.of128(c), q);
+    const x2 = Base2Float.sqr(x);
     const v = switch (fun) {
-        .SIN => Wf.mul(x, sinOverT(x2)),
+        .SIN => Base2Float.mul(x, sinOverT(x2)),
         .COS => cosSeries(x2),
-        .TAN => Wf.div(Wf.mul(x, sinOverT(x2)), cosSeries(x2)),
+        .TAN => Base2Float.div(Base2Float.mul(x, sinOverT(x2)), cosSeries(x2)),
     };
     return roundValue(v, 0, 130, if (fun == .COS) false else xneg, rounding, ctxnull);
 }
@@ -589,21 +589,21 @@ pub fn fixedPointArcNearZero(asin: bool, neg: bool, yc: u128, xc: u128, q: i64, 
     // can be exact in 34 digits (asin 6E-16 = 6E-16 + 3.6E-47 + ...). t below 10^-3: 13 terms
     // leave out below t^28 < 2^-279 of it; each 4-word step is within 2^-252, so R is above 244
     // and the window 130.
-    const t = Wf.div(Wf.pow10(Wf.of128(yc), q), Wf.of128(xc));
-    const t2 = Wf.sqr(t);
-    const one = Wf.of(1);
-    var s: Wf = undefined;
+    const t = Base2Float.div(Base2Float.pow10(Base2Float.of128(yc), q), Base2Float.of128(xc));
+    const t2 = Base2Float.sqr(t);
+    const one = Base2Float.of(1);
+    var s: Base2Float = undefined;
     if (asin) { // asin t = t (1 + t^2/6 (1 + 9 t^2/20 (1 + ...))), the ratios (2k - 1)^2 / (2k (2k + 1))
         s = one;
         var k: u64 = 13;
-        while (k >= 1) : (k -= 1) s = Wf.add(one, Wf.divw(Wf.mulw(Wf.mul(t2, s), (2 * k - 1) * (2 * k - 1)), (2 * k) * (2 * k + 1)));
+        while (k >= 1) : (k -= 1) s = Base2Float.add(one, Base2Float.divw(Base2Float.mulw(Base2Float.mul(t2, s), (2 * k - 1) * (2 * k - 1)), (2 * k) * (2 * k + 1)));
     } else { // atan t = t (1 - t^2/3 + t^4/5 - ...)
-        s = Wf.divw(one, 27);
+        s = Base2Float.divw(one, 27);
         var k: u64 = 12;
         while (true) : (k -= 1) {
-            s = Wf.sub(Wf.divw(one, 2 * k + 1), Wf.mul(t2, s));
+            s = Base2Float.sub(Base2Float.divw(one, 2 * k + 1), Base2Float.mul(t2, s));
             if (k == 0) break;
         }
     }
-    return roundValue(Wf.mul(t, s), 0, 130, neg, rounding, ctxnull);
+    return roundValue(Base2Float.mul(t, s), 0, 130, neg, rounding, ctxnull);
 }

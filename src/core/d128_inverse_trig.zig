@@ -13,7 +13,7 @@
 //! After decimal128-c-libbid 648b420 (src/bid128_trig.c, arc, atan, atan2) for the special
 //! values and the tiny arguments, with the half-revolution forms added: the angle of a point,
 //! in fixed point (fixed_point_trig.zig) or, when its error bound does not decide the rounding,
-//! in the wide-precision kernel (wide_precision_kernel.zig). Tiny arguments:
+//! in the base-2 float kernel (base2_float_kernel.zig). Tiny arguments:
 //! asin x = x + x^3/6 + ... is x nudged away from zero, atan x = x - x^3/3 + ... toward it; a
 //! tiny y/x makes atan2 a nudge of y/x, of pi or of pi/2.
 //!
@@ -34,7 +34,7 @@ const fx = @import("fixed_point_exp_log.zig"); // fixedTen, low64, high64, produ
 const fpe = @import("fixed_point_elementary.zig"); // fixedNudge
 const fpt = @import("fixed_point_trig.zig"); // fixedPointAngle, fixedPointArcSinCos, fixedPointArcNearZero
 const tt = @import("fixed_point_trig_tables.zig"); // TRIG_DEC_*
-const wpk = @import("wide_precision_kernel.zig"); // widePrecisionAngle
+const base2_float_kernel = @import("base2_float_kernel.zig"); // base2FloatAngle
 const logb = @import("d128_logb_scaleb.zig"); // d128_fromInt64QExp_ctxnull
 const Flags = @import("flags.zig").Flags;
 const round05Up = @import("round05_up.zig");
@@ -129,7 +129,7 @@ fn angle(pi: bool, neg: bool, left: bool, yc: u128, yq: i64, xc: u128, xq: i64, 
         const q = -40 - ny + nx;
         const e10 = (yq - xq) - q;
         if (fpt.fixedPointAngle(true, neg, false, yc, xc, q, e10, rounding, ctxnull)) |r| return r;
-        return wpk.widePrecisionAngle(.ATAN2, true, neg, false, yc, yq, xc, xq, rounding, ctxnull);
+        return base2_float_kernel.base2FloatAngle(.ATAN2, true, neg, false, yc, yq, xc, xq, rounding, ctxnull);
     }
     if (fpt.fixedPointAngle(pi, neg, left, yc, xc, yq - xq, 0, rounding, ctxnull)) |r| return r;
     if (!pi and !left and (delta <= -3)) {
@@ -141,7 +141,7 @@ fn angle(pi: bool, neg: bool, left: bool, yc: u128, yq: i64, xc: u128, xq: i64, 
         const qt = quotient(yc, yq, xc, xq);
         if (qt.exact) return quotientRounded(neg, qt.z, qt.e, true, rounding, ctxnull);
     }
-    return wpk.widePrecisionAngle(.ATAN2, pi, neg, left, yc, yq, xc, xq, rounding, ctxnull);
+    return base2_float_kernel.base2FloatAngle(.ATAN2, pi, neg, left, yc, yq, xc, xq, rounding, ctxnull);
 }
 
 /// atan or atanPi
@@ -205,14 +205,14 @@ fn arcSineCosine(acos: bool, pi: bool, x: D128, rounding: Round, ctxnull: ?*Cont
         const qs = -40 - n;
         const e10 = q - qs;
         if (fpt.fixedPointAngle(true, neg, false, c, 1, qs, e10, rounding, ctxnull)) |r| return r;
-        return wpk.widePrecisionAngle(.ASIN, true, neg, false, c, q, 0, 0, rounding, ctxnull);
+        return base2_float_kernel.base2FloatAngle(.ASIN, true, neg, false, c, q, 0, 0, rounding, ctxnull);
     }
     if (fpt.fixedPointArcSinCos(acos, pi, neg, c, q, rounding, ctxnull)) |r| return r;
     if (!acos and !pi and (sci <= -3)) {
         if (fpt.fixedPointArcNearZero(true, neg, c, 1, q, rounding, ctxnull)) |r| return r;
     }
-    if (acos) return wpk.widePrecisionAngle(.ACOS, pi, false, neg, 0, 0, c, q, rounding, ctxnull);
-    return wpk.widePrecisionAngle(.ASIN, pi, neg, false, c, q, 0, 0, rounding, ctxnull);
+    if (acos) return base2_float_kernel.base2FloatAngle(.ACOS, pi, false, neg, 0, 0, c, q, rounding, ctxnull);
+    return base2_float_kernel.base2FloatAngle(.ASIN, pi, neg, false, c, q, 0, 0, rounding, ctxnull);
 }
 
 /// c 10^k, below 10^34

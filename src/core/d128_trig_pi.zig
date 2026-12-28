@@ -13,7 +13,7 @@
 //! the result is sin, cos, tan or cot of pi g. An integer x (k at most 0) and the folds that
 //! land on 0, 1/4 or 1/2 are the exact results; the rest go to the fixed-point kernels
 //! (fixed_point_trig.zig) or, when their error bound does not decide the rounding, to the
-//! wide-precision kernel (wide_precision_kernel.zig).
+//! base-2 float kernel (base2_float_kernel.zig).
 //!
 //! Ported from decimal128-c (core/src/D128TrigPi.c and core/include/D128TrigPi.h).
 //!
@@ -28,22 +28,22 @@ const ft = @import("finalize_tte.zig"); // digitLen_u128
 const fx = @import("fixed_point_exp_log.zig"); // fixedTen, low64, high64
 const fpe = @import("fixed_point_elementary.zig"); // fixedNudge
 const fpt = @import("fixed_point_trig.zig"); // fixedPointTrigPi, fixedFractionOfTen
-const wpk = @import("wide_precision_kernel.zig"); // WideTrigPi, widePrecisionTrigPi
+const base2_float_kernel = @import("base2_float_kernel.zig"); // TrigPiFunction, base2FloatTrigPi
 const logb = @import("d128_logb_scaleb.zig"); // d128_fromInt64QExp_ctxnull
 const Flags = @import("flags.zig").Flags;
 const round05Up = @import("round05_up.zig");
 
-const WideTrigPi = wpk.WideTrigPi;
+const TrigPiFunction = base2_float_kernel.TrigPiFunction;
 
 const TrigPi = enum { SIN_PI, COS_PI, TAN_PI };
 
-fn kernel(fun: WideTrigPi, neg: bool, n: u128, k: i64, a: i64, rounding: Round, ctxnull: ?*Context) D128 {
+fn kernel(fun: TrigPiFunction, neg: bool, n: u128, k: i64, a: i64, rounding: Round, ctxnull: ?*Context) D128 {
     if ((fun == .COS_PI) and (ft.digitLen_u128(fx.low64(n), fx.high64(n)) - k <= -18)) {
         // cos pi g = 1 - (pi g)^2/2 + ..., g below 10^-18: less than a tenth of a unit below 1
         return fpe.fixedNudge(neg, 1, 0, false, rounding, ctxnull);
     }
     if (fpt.fixedPointTrigPi(fun, neg, n, k, a, rounding, ctxnull)) |r| return r;
-    return wpk.widePrecisionTrigPi(fun, neg, n, k, a, rounding, ctxnull);
+    return base2_float_kernel.base2FloatTrigPi(fun, neg, n, k, a, rounding, ctxnull);
 }
 
 fn one(neg: bool, ctxnull: ?*Context) D128 {
@@ -69,7 +69,7 @@ fn trigPi(fun: TrigPi, x: D128, rounding: Round, ctxnull: ?*Context) D128 {
         return d.d128_zero(if (fun == .TAN_PI) (xneg != odd) else xneg, 0); // 9.2.1
     }
     if (k > 34) { // |x| below 1/10
-        const kn: WideTrigPi = if (fun == .SIN_PI) .SIN_PI else if (fun == .COS_PI) .COS_PI else .TAN_PI;
+        const kn: TrigPiFunction = if (fun == .SIN_PI) .SIN_PI else if (fun == .COS_PI) .COS_PI else .TAN_PI;
         return kernel(kn, if (fun == .COS_PI) false else xneg, c, k, 0, rounding, ctxnull);
     }
     // |x| = m + lo / 10^k, m odd or even
@@ -104,7 +104,7 @@ fn trigPi(fun: TrigPi, x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (!(lo2 < dd)) return if (fun == .SIN_PI) one(neg, ctxnull) else d.d128_zero(false, 0); // f = 1/2
     const lo4 = lo2 +% lo2;
     const near = !(dd < lo4); // f at most 1/4: the kernel of the function itself
-    const kn: WideTrigPi = if ((fun == .SIN_PI) == near) .SIN_PI else .COS_PI;
+    const kn: TrigPiFunction = if ((fun == .SIN_PI) == near) .SIN_PI else .COS_PI;
     if (near) return kernel(kn, neg, lo, k, 0, rounding, ctxnull);
     return kernel(kn, neg, dd -% lo2, k, 1, rounding, ctxnull); // sin pi f = cos pi (1/2 - f)
 }

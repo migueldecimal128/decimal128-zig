@@ -195,9 +195,9 @@ test {
     _ = @import("core/fixed_point_hyperbolic.zig");
     _ = @import("core/fixed_point_trig.zig");
     _ = @import("core/fixed_point_trig_tables.zig");
-    _ = @import("core/wide_precision_arithmetic.zig");
-    _ = @import("core/wide_precision_kernel.zig");
-    _ = @import("core/wide_precision_tables.zig");
+    _ = @import("core/base2_float_arithmetic.zig");
+    _ = @import("core/base2_float_kernel.zig");
+    _ = @import("core/base2_float_tables.zig");
     _ = @import("primitive/elementary_tables.zig");
     // Rosetta core conformance gate
     _ = @import("core/rosetta/dispatch.zig");
