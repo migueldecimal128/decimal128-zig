@@ -35,8 +35,6 @@ const round05Up = @import("round05_up.zig");
 
 const TrigPiFunction = base2_float_kernel.TrigPiFunction;
 
-const TrigPi = enum { SIN_PI, COS_PI, TAN_PI };
-
 fn kernel(fun: TrigPiFunction, neg: bool, n: u128, k: i64, a: i64, rounding: Round, ctxnull: ?*Context) D128 {
     if ((fun == .COS_PI) and (ft.digitLen_u128(fx.low64(n), fx.high64(n)) - k <= -18)) {
         // cos pi g = 1 - (pi g)^2/2 + ..., g below 10^-18: less than a tenth of a unit below 1
@@ -50,7 +48,7 @@ fn one(neg: bool, ctxnull: ?*Context) D128 {
     return logb.d128_fromInt64QExp_ctxnull(if (neg) -1 else 1, 0, ctxnull);
 }
 
-fn trigPi(fun: TrigPi, x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+fn trigPi(fun: TrigPiFunction, x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (rounding.code == Round.ROUND_05_UP.code) {
         // Cold route: toward zero, then fix the last digit (round05_up.zig).
         var local = Flags.new();
@@ -69,8 +67,7 @@ fn trigPi(fun: TrigPi, x: D128, rounding: Round, ctxnull: ?*Context) D128 {
         return d.d128_zero(if (fun == .TAN_PI) (xneg != odd) else xneg, 0); // 9.2.1
     }
     if (k > 34) { // |x| below 1/10
-        const kn: TrigPiFunction = if (fun == .SIN_PI) .SIN_PI else if (fun == .COS_PI) .COS_PI else .TAN_PI;
-        return kernel(kn, if (fun == .COS_PI) false else xneg, c, k, 0, rounding, ctxnull);
+        return kernel(fun, if (fun == .COS_PI) false else xneg, c, k, 0, rounding, ctxnull);
     }
     // |x| = m + lo / 10^k, m odd or even
     var odd: bool = undefined;
