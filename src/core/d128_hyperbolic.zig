@@ -44,15 +44,15 @@ fn hyperbolic(fun: HyperbolicFunction, x: D128, rounding: Round, ctxnull: ?*Cont
     if (d.d128_isNaN(x)) return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
     var neg = d.d128_signFlag(x);
     if (d.d128_isInfinite(x)) {
-        if ((fun == .ATANH) or ((fun == .ACOSH) and neg)) {
+        if ((fun == .HYPERBOLIC_FUNCTION_ATANH) or ((fun == .HYPERBOLIC_FUNCTION_ACOSH) and neg)) {
             return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .OUTSIDE_DOMAIN, d.D128_QNAN0);
         }
-        if (fun == .TANH) return logb.d128_fromInt64QExp_ctxnull(if (neg) -1 else 1, 0, ctxnull);
-        return if ((fun == .COSH) or !neg) d.D128_POS_INFINITY else d.D128_NEG_INFINITY;
+        if (fun == .HYPERBOLIC_FUNCTION_TANH) return logb.d128_fromInt64QExp_ctxnull(if (neg) -1 else 1, 0, ctxnull);
+        return if ((fun == .HYPERBOLIC_FUNCTION_COSH) or !neg) d.D128_POS_INFINITY else d.D128_NEG_INFINITY;
     }
     if (d.d128_isZero(x)) {
-        if (fun == .COSH) return logb.d128_fromInt64QExp_ctxnull(1, 0, ctxnull);
-        if (fun == .ACOSH) {
+        if (fun == .HYPERBOLIC_FUNCTION_COSH) return logb.d128_fromInt64QExp_ctxnull(1, 0, ctxnull);
+        if (fun == .HYPERBOLIC_FUNCTION_ACOSH) {
             return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .OUTSIDE_DOMAIN, d.D128_QNAN0);
         }
         return d.d128_zero(neg, 0);
@@ -60,100 +60,100 @@ fn hyperbolic(fun: HyperbolicFunction, x: D128, rounding: Round, ctxnull: ?*Cont
     const c: u128 = d.d128_u128(x).v;
     const q = d.d128_qExp(x);
     const n = ft.digitLen_u128(fx.low64(c), fx.high64(c));
-    if ((fun == .ACOSH) or (fun == .ATANH)) {
+    if ((fun == .HYPERBOLIC_FUNCTION_ACOSH) or (fun == .HYPERBOLIC_FUNCTION_ATANH)) {
         const one = (q + n == 1) and (c == fx.fixedTen(n - 1));
         const below = q + n < 1;
-        if (one and (fun == .ATANH)) return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, neg);
+        if (one and (fun == .HYPERBOLIC_FUNCTION_ATANH)) return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, neg);
         if (one and !neg) return d.d128_zero(false, 0); // acosh(1)
-        if (if (fun == .ATANH) !below else (below or neg)) {
+        if (if (fun == .HYPERBOLIC_FUNCTION_ATANH) !below else (below or neg)) {
             return ctx_mod.ctxSignalInvalidOperation_ctxnull(ctxnull, .OUTSIDE_DOMAIN, d.D128_QNAN0);
         }
     }
     if (q + n <= -20) { // 1 + x^2/2, or x and a term in x^3
-        if (fun == .COSH) return fpe.fixedNudge(false, 1, 0, true, rounding, ctxnull);
-        return fpe.fixedNudge(neg, c, q, (fun == .SINH) or (fun == .ATANH), rounding, ctxnull);
+        if (fun == .HYPERBOLIC_FUNCTION_COSH) return fpe.fixedNudge(false, 1, 0, true, rounding, ctxnull);
+        return fpe.fixedNudge(neg, c, q, (fun == .HYPERBOLIC_FUNCTION_SINH) or (fun == .HYPERBOLIC_FUNCTION_ATANH), rounding, ctxnull);
     }
-    if ((fun == .TANH) and (q + n > 2)) return fpe.fixedNudge(neg, 1, 0, false, rounding, ctxnull); // 1 - 2e^-2|x|
-    if (fun == .COSH) neg = false;
-    if (((fun == .SINH) or (fun == .COSH)) and (q + n > 5)) return finalize.finalizeOverflow_ctxnull(neg, rounding, ctxnull);
+    if ((fun == .HYPERBOLIC_FUNCTION_TANH) and (q + n > 2)) return fpe.fixedNudge(neg, 1, 0, false, rounding, ctxnull); // 1 - 2e^-2|x|
+    if (fun == .HYPERBOLIC_FUNCTION_COSH) neg = false;
+    if (((fun == .HYPERBOLIC_FUNCTION_SINH) or (fun == .HYPERBOLIC_FUNCTION_COSH)) and (q + n > 5)) return finalize.finalizeOverflow_ctxnull(neg, rounding, ctxnull);
     if (fph.fixedPointHyperbolic(fun, neg, c, q, rounding, ctxnull)) |r| return r;
     return base2_float_kernel.base2FloatHyperbolic(fun, neg, c, q, rounding, ctxnull);
 }
 
 pub fn d128_sinh_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    return hyperbolic(.SINH, x, rounding, ctxnull);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_SINH, x, rounding, ctxnull);
 }
 pub fn d128_sinh_tte(x: D128) D128 {
-    return hyperbolic(.SINH, x, Round.ROUND_TIES_TO_EVEN, null);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_SINH, x, Round.ROUND_TIES_TO_EVEN, null);
 }
 pub fn d128_sinh_rnd(x: D128, rnd: Round) D128 {
-    return hyperbolic(.SINH, x, rnd, null);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_SINH, x, rnd, null);
 }
 pub fn d128_sinh_ctx(x: D128, ctx: *Context) D128 {
-    return hyperbolic(.SINH, x, ctx.round, ctx);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_SINH, x, ctx.round, ctx);
 }
 
 pub fn d128_cosh_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    return hyperbolic(.COSH, x, rounding, ctxnull);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_COSH, x, rounding, ctxnull);
 }
 pub fn d128_cosh_tte(x: D128) D128 {
-    return hyperbolic(.COSH, x, Round.ROUND_TIES_TO_EVEN, null);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_COSH, x, Round.ROUND_TIES_TO_EVEN, null);
 }
 pub fn d128_cosh_rnd(x: D128, rnd: Round) D128 {
-    return hyperbolic(.COSH, x, rnd, null);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_COSH, x, rnd, null);
 }
 pub fn d128_cosh_ctx(x: D128, ctx: *Context) D128 {
-    return hyperbolic(.COSH, x, ctx.round, ctx);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_COSH, x, ctx.round, ctx);
 }
 
 pub fn d128_tanh_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    return hyperbolic(.TANH, x, rounding, ctxnull);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_TANH, x, rounding, ctxnull);
 }
 pub fn d128_tanh_tte(x: D128) D128 {
-    return hyperbolic(.TANH, x, Round.ROUND_TIES_TO_EVEN, null);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_TANH, x, Round.ROUND_TIES_TO_EVEN, null);
 }
 pub fn d128_tanh_rnd(x: D128, rnd: Round) D128 {
-    return hyperbolic(.TANH, x, rnd, null);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_TANH, x, rnd, null);
 }
 pub fn d128_tanh_ctx(x: D128, ctx: *Context) D128 {
-    return hyperbolic(.TANH, x, ctx.round, ctx);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_TANH, x, ctx.round, ctx);
 }
 
 pub fn d128_asinh_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    return hyperbolic(.ASINH, x, rounding, ctxnull);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_ASINH, x, rounding, ctxnull);
 }
 pub fn d128_asinh_tte(x: D128) D128 {
-    return hyperbolic(.ASINH, x, Round.ROUND_TIES_TO_EVEN, null);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_ASINH, x, Round.ROUND_TIES_TO_EVEN, null);
 }
 pub fn d128_asinh_rnd(x: D128, rnd: Round) D128 {
-    return hyperbolic(.ASINH, x, rnd, null);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_ASINH, x, rnd, null);
 }
 pub fn d128_asinh_ctx(x: D128, ctx: *Context) D128 {
-    return hyperbolic(.ASINH, x, ctx.round, ctx);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_ASINH, x, ctx.round, ctx);
 }
 
 pub fn d128_acosh_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    return hyperbolic(.ACOSH, x, rounding, ctxnull);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_ACOSH, x, rounding, ctxnull);
 }
 pub fn d128_acosh_tte(x: D128) D128 {
-    return hyperbolic(.ACOSH, x, Round.ROUND_TIES_TO_EVEN, null);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_ACOSH, x, Round.ROUND_TIES_TO_EVEN, null);
 }
 pub fn d128_acosh_rnd(x: D128, rnd: Round) D128 {
-    return hyperbolic(.ACOSH, x, rnd, null);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_ACOSH, x, rnd, null);
 }
 pub fn d128_acosh_ctx(x: D128, ctx: *Context) D128 {
-    return hyperbolic(.ACOSH, x, ctx.round, ctx);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_ACOSH, x, ctx.round, ctx);
 }
 
 pub fn d128_atanh_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    return hyperbolic(.ATANH, x, rounding, ctxnull);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_ATANH, x, rounding, ctxnull);
 }
 pub fn d128_atanh_tte(x: D128) D128 {
-    return hyperbolic(.ATANH, x, Round.ROUND_TIES_TO_EVEN, null);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_ATANH, x, Round.ROUND_TIES_TO_EVEN, null);
 }
 pub fn d128_atanh_rnd(x: D128, rnd: Round) D128 {
-    return hyperbolic(.ATANH, x, rnd, null);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_ATANH, x, rnd, null);
 }
 pub fn d128_atanh_ctx(x: D128, ctx: *Context) D128 {
-    return hyperbolic(.ATANH, x, ctx.round, ctx);
+    return hyperbolic(.HYPERBOLIC_FUNCTION_ATANH, x, ctx.round, ctx);
 }

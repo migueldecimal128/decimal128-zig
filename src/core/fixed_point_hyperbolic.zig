@@ -143,10 +143,10 @@ fn atanhOverX(x2: Base2Float) Base2Float {
 fn nearZero(fun: HyperbolicFunction, neg: bool, x: Base2Float, rounding: Round, ctxnull: ?*Context) ?D128 {
     const x2 = Base2Float.sqr(x);
     const v = switch (fun) {
-        .SINH => Base2Float.mul(x, sinhOverX(x2)),
-        .COSH => coshSeries(x2),
-        .TANH => Base2Float.div(Base2Float.mul(x, sinhOverX(x2)), coshSeries(x2)),
-        .ASINH => Base2Float.mul(x, asinhOverX(x2)),
+        .HYPERBOLIC_FUNCTION_SINH => Base2Float.mul(x, sinhOverX(x2)),
+        .HYPERBOLIC_FUNCTION_COSH => coshSeries(x2),
+        .HYPERBOLIC_FUNCTION_TANH => Base2Float.div(Base2Float.mul(x, sinhOverX(x2)), coshSeries(x2)),
+        .HYPERBOLIC_FUNCTION_ASINH => Base2Float.mul(x, asinhOverX(x2)),
         else => Base2Float.mul(x, atanhOverX(x2)), // atanh
     };
     return roundValue(v, 130, neg, rounding, ctxnull);
@@ -159,7 +159,7 @@ fn expBased(fun: HyperbolicFunction, neg: bool, c: u128, q: i64, rounding: Round
     if ((o[4] == 0) and ((o[3] >> 48) == 0)) { // below 2^-16
         return nearZero(fun, neg, decimalValue(c, q), rounding, ctxnull);
     }
-    if (fun == .TANH) {
+    if (fun == .HYPERBOLIC_FUNCTION_TANH) {
         if (o[4] >= 40) { // 1 - 2e^-2|x| (1 - ...), and 2e^-80 is below half a unit below 1
             return fpe.fixedNudge(neg, 1, 0, false, rounding, ctxnull);
         }
@@ -195,7 +195,7 @@ fn expBased(fun: HyperbolicFunction, neg: bool, c: u128, q: i64, rounding: Round
     const e1 = expValue(c1.y, c1.k);
     const e2 = expValue(c2.y, c2.k);
     const sum = Base2Float.add(e1, e2);
-    if (fun == .COSH) return roundValue(Base2Float.scale(sum, -1), 69, false, rounding, ctxnull);
+    if (fun == .HYPERBOLIC_FUNCTION_COSH) return roundValue(Base2Float.scale(sum, -1), 69, false, rounding, ctxnull);
     const df = Base2Float.sub(e1, e2);
     return roundValue(Base2Float.scale(df, -1), 69 - (sum.e - df.e), neg, rounding, ctxnull);
 }
@@ -210,8 +210,8 @@ fn lnBased(fun: HyperbolicFunction, neg: bool, c: u128, q: i64, rounding: Round,
     }
     const x = decimalValue(c, q);
     const one = Base2Float.of(1);
-    if ((fun != .ACOSH) and (x.e <= -16)) return nearZero(fun, neg, x, rounding, ctxnull); // below 2^-16
-    if (fun == .ASINH) {
+    if ((fun != .HYPERBOLIC_FUNCTION_ACOSH) and (x.e <= -16)) return nearZero(fun, neg, x, rounding, ctxnull); // below 2^-16
+    if (fun == .HYPERBOLIC_FUNCTION_ASINH) {
         lnOfValue(Base2Float.add(x, Base2Float.sqrt(Base2Float.add(Base2Float.sqr(x), one))), &s); // ln(|x| + sqrt(x^2 + 1))
         return roundLog(&s, false, neg, rounding, ctxnull);
     }
@@ -221,12 +221,12 @@ fn lnBased(fun: HyperbolicFunction, neg: bool, c: u128, q: i64, rounding: Round,
     else
         Base2Float.sub(x, one);
     less.neg = false;
-    if ((fun == .ACOSH) and (less.e <= -16)) { // d = x - 1 below 2^-16: 2 asinh sqrt(d/2), as nearZero
+    if ((fun == .HYPERBOLIC_FUNCTION_ACOSH) and (less.e <= -16)) { // d = x - 1 below 2^-16: 2 asinh sqrt(d/2), as nearZero
         const half = Base2Float.scale(less, -1);
         const y = Base2Float.sqrt(half);
         return roundValue(Base2Float.scale(Base2Float.mul(y, asinhOverX(half)), 1), 130, false, rounding, ctxnull);
     }
-    if (fun == .ACOSH) { // ln(1 + d + sqrt(d (d + 2))), d = x - 1
+    if (fun == .HYPERBOLIC_FUNCTION_ACOSH) { // ln(1 + d + sqrt(d (d + 2))), d = x - 1
         lnOfValue(Base2Float.add(one, Base2Float.add(less, Base2Float.sqrt(Base2Float.mul(less, Base2Float.add(less, Base2Float.of(2)))))), &s);
         return roundLog(&s, false, false, rounding, ctxnull);
     }
@@ -237,7 +237,7 @@ fn lnBased(fun: HyperbolicFunction, neg: bool, c: u128, q: i64, rounding: Round,
 /// fn of x = (-1)^neg c 10^q, for the x that base2FloatHyperbolic takes and with |x| at
 /// least 10^-20 (d128_hyperbolic.zig nudges smaller ones); tanh's |x| is below 100.
 pub fn fixedPointHyperbolic(fun: HyperbolicFunction, neg: bool, c: u128, q: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
-    if ((fun == .SINH) or (fun == .COSH) or (fun == .TANH)) {
+    if ((fun == .HYPERBOLIC_FUNCTION_SINH) or (fun == .HYPERBOLIC_FUNCTION_COSH) or (fun == .HYPERBOLIC_FUNCTION_TANH)) {
         return expBased(fun, neg, c, q, rounding, ctxnull);
     }
     return lnBased(fun, neg, c, q, rounding, ctxnull);

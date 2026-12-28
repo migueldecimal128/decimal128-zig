@@ -129,7 +129,7 @@ fn angle(pi: bool, neg: bool, left: bool, yc: u128, yq: i64, xc: u128, xq: i64, 
         const q = -40 - ny + nx;
         const e10 = (yq - xq) - q;
         if (fpt.fixedPointAngle(true, neg, false, yc, xc, q, e10, rounding, ctxnull)) |r| return r;
-        return base2_float_kernel.base2FloatAngle(.ATAN2, true, neg, false, yc, yq, xc, xq, rounding, ctxnull);
+        return base2_float_kernel.base2FloatAngle(.ARC_FUNCTION_ATAN2, true, neg, false, yc, yq, xc, xq, rounding, ctxnull);
     }
     if (fpt.fixedPointAngle(pi, neg, left, yc, xc, yq - xq, 0, rounding, ctxnull)) |r| return r;
     if (!pi and !left and (delta <= -3)) {
@@ -141,7 +141,7 @@ fn angle(pi: bool, neg: bool, left: bool, yc: u128, yq: i64, xc: u128, xq: i64, 
         const qt = quotient(yc, yq, xc, xq);
         if (qt.exact) return quotientRounded(neg, qt.z, qt.e, true, rounding, ctxnull);
     }
-    return base2_float_kernel.base2FloatAngle(.ATAN2, pi, neg, left, yc, yq, xc, xq, rounding, ctxnull);
+    return base2_float_kernel.base2FloatAngle(.ARC_FUNCTION_ATAN2, pi, neg, left, yc, yq, xc, xq, rounding, ctxnull);
 }
 
 /// atan or atanPi
@@ -205,14 +205,14 @@ fn arcSineCosine(acos: bool, pi: bool, x: D128, rounding: Round, ctxnull: ?*Cont
         const qs = -40 - n;
         const e10 = q - qs;
         if (fpt.fixedPointAngle(true, neg, false, c, 1, qs, e10, rounding, ctxnull)) |r| return r;
-        return base2_float_kernel.base2FloatAngle(.ASIN, true, neg, false, c, q, 0, 0, rounding, ctxnull);
+        return base2_float_kernel.base2FloatAngle(.ARC_FUNCTION_ASIN, true, neg, false, c, q, 0, 0, rounding, ctxnull);
     }
     if (fpt.fixedPointArcSinCos(acos, pi, neg, c, q, rounding, ctxnull)) |r| return r;
     if (!acos and !pi and (sci <= -3)) {
         if (fpt.fixedPointArcNearZero(true, neg, c, 1, q, rounding, ctxnull)) |r| return r;
     }
-    if (acos) return base2_float_kernel.base2FloatAngle(.ACOS, pi, false, neg, 0, 0, c, q, rounding, ctxnull);
-    return base2_float_kernel.base2FloatAngle(.ASIN, pi, neg, false, c, q, 0, 0, rounding, ctxnull);
+    if (acos) return base2_float_kernel.base2FloatAngle(.ARC_FUNCTION_ACOS, pi, false, neg, 0, 0, c, q, rounding, ctxnull);
+    return base2_float_kernel.base2FloatAngle(.ARC_FUNCTION_ASIN, pi, neg, false, c, q, 0, 0, rounding, ctxnull);
 }
 
 /// c 10^k, below 10^34

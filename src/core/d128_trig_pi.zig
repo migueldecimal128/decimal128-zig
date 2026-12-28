@@ -36,7 +36,7 @@ const round05Up = @import("round05_up.zig");
 const TrigPiFunction = base2_float_kernel.TrigPiFunction;
 
 fn kernel(fun: TrigPiFunction, neg: bool, n: u128, k: i64, a: i64, rounding: Round, ctxnull: ?*Context) D128 {
-    if ((fun == .COS_PI) and (ft.digitLen_u128(fx.low64(n), fx.high64(n)) - k <= -18)) {
+    if ((fun == .TRIG_PI_FUNCTION_COS) and (ft.digitLen_u128(fx.low64(n), fx.high64(n)) - k <= -18)) {
         // cos pi g = 1 - (pi g)^2/2 + ..., g below 10^-18: less than a tenth of a unit below 1
         return fpe.fixedNudge(neg, 1, 0, false, rounding, ctxnull);
     }
@@ -63,22 +63,22 @@ fn trigPi(fun: TrigPiFunction, x: D128, rounding: Round, ctxnull: ?*Context) D12
     const k = -d.d128_qExp(x);
     if ((c == 0) or (k <= 0)) { // an integer: its multiples of 10 are even
         const odd = (k == 0) and ((fx.low64(c) & 1) != 0);
-        if (fun == .COS_PI) return one(odd, ctxnull);
-        return d.d128_zero(if (fun == .TAN_PI) (xneg != odd) else xneg, 0); // 9.2.1
+        if (fun == .TRIG_PI_FUNCTION_COS) return one(odd, ctxnull);
+        return d.d128_zero(if (fun == .TRIG_PI_FUNCTION_TAN) (xneg != odd) else xneg, 0); // 9.2.1
     }
     if (k > 34) { // |x| below 1/10
-        return kernel(fun, if (fun == .COS_PI) false else xneg, c, k, 0, rounding, ctxnull);
+        return kernel(fun, if (fun == .TRIG_PI_FUNCTION_COS) false else xneg, c, k, 0, rounding, ctxnull);
     }
     // |x| = m + lo / 10^k, m odd or even
     var odd: bool = undefined;
     const dd = fx.fixedTen(k);
     var lo = fpt.fixedFractionOfTen(c, k, &odd);
     if (lo == 0) {
-        if (fun == .COS_PI) return one(odd, ctxnull);
-        return d.d128_zero(if (fun == .TAN_PI) (xneg != odd) else xneg, 0);
+        if (fun == .TRIG_PI_FUNCTION_COS) return one(odd, ctxnull);
+        return d.d128_zero(if (fun == .TRIG_PI_FUNCTION_TAN) (xneg != odd) else xneg, 0);
     }
     var lo2 = lo +% lo;
-    if (fun == .TAN_PI) {
+    if (fun == .TRIG_PI_FUNCTION_TAN) {
         if (lo2 == dd) return ctx_mod.ctxSignalDivByZero_ctxnull(ctxnull, xneg != odd); // 9.2.1
         var neg = xneg;
         if (dd < lo2) { // tan pi (1 - f) = -tan pi f
@@ -88,59 +88,59 @@ fn trigPi(fun: TrigPiFunction, x: D128, rounding: Round, ctxnull: ?*Context) D12
         }
         const lo4 = lo2 +% lo2;
         if (lo4 == dd) return one(neg, ctxnull);
-        if (lo4 < dd) return kernel(.TAN_PI, neg, lo, k, 0, rounding, ctxnull);
-        return kernel(.COT_PI, neg, dd -% lo2, k, 1, rounding, ctxnull); // tan pi f = cot pi (1/2 - f)
+        if (lo4 < dd) return kernel(.TRIG_PI_FUNCTION_TAN, neg, lo, k, 0, rounding, ctxnull);
+        return kernel(.TRIG_PI_FUNCTION_COT, neg, dd -% lo2, k, 1, rounding, ctxnull); // tan pi f = cot pi (1/2 - f)
     }
     // sin pi (m + f) = (-1)^m sin pi f, cos pi (m + f) = (-1)^m cos pi f
-    var neg = if (fun == .SIN_PI) (xneg != odd) else odd;
+    var neg = if (fun == .TRIG_PI_FUNCTION_SIN) (xneg != odd) else odd;
     if (dd < lo2) { // sin pi (1 - f) = sin pi f, cos pi (1 - f) = -cos pi f
         lo = dd -% lo;
         lo2 = lo +% lo;
-        if (fun == .COS_PI) neg = !neg;
+        if (fun == .TRIG_PI_FUNCTION_COS) neg = !neg;
     }
-    if (!(lo2 < dd)) return if (fun == .SIN_PI) one(neg, ctxnull) else d.d128_zero(false, 0); // f = 1/2
+    if (!(lo2 < dd)) return if (fun == .TRIG_PI_FUNCTION_SIN) one(neg, ctxnull) else d.d128_zero(false, 0); // f = 1/2
     const lo4 = lo2 +% lo2;
     const near = !(dd < lo4); // f at most 1/4: the kernel of the function itself
-    const kn: TrigPiFunction = if ((fun == .SIN_PI) == near) .SIN_PI else .COS_PI;
+    const kn: TrigPiFunction = if ((fun == .TRIG_PI_FUNCTION_SIN) == near) .TRIG_PI_FUNCTION_SIN else .TRIG_PI_FUNCTION_COS;
     if (near) return kernel(kn, neg, lo, k, 0, rounding, ctxnull);
     return kernel(kn, neg, dd -% lo2, k, 1, rounding, ctxnull); // sin pi f = cos pi (1/2 - f)
 }
 
 pub fn d128_sinPi_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    return trigPi(.SIN_PI, x, rounding, ctxnull);
+    return trigPi(.TRIG_PI_FUNCTION_SIN, x, rounding, ctxnull);
 }
 pub fn d128_sinPi_tte(x: D128) D128 {
-    return trigPi(.SIN_PI, x, Round.ROUND_TIES_TO_EVEN, null);
+    return trigPi(.TRIG_PI_FUNCTION_SIN, x, Round.ROUND_TIES_TO_EVEN, null);
 }
 pub fn d128_sinPi_rnd(x: D128, rnd: Round) D128 {
-    return trigPi(.SIN_PI, x, rnd, null);
+    return trigPi(.TRIG_PI_FUNCTION_SIN, x, rnd, null);
 }
 pub fn d128_sinPi_ctx(x: D128, ctx: *Context) D128 {
-    return trigPi(.SIN_PI, x, ctx.round, ctx);
+    return trigPi(.TRIG_PI_FUNCTION_SIN, x, ctx.round, ctx);
 }
 
 pub fn d128_cosPi_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    return trigPi(.COS_PI, x, rounding, ctxnull);
+    return trigPi(.TRIG_PI_FUNCTION_COS, x, rounding, ctxnull);
 }
 pub fn d128_cosPi_tte(x: D128) D128 {
-    return trigPi(.COS_PI, x, Round.ROUND_TIES_TO_EVEN, null);
+    return trigPi(.TRIG_PI_FUNCTION_COS, x, Round.ROUND_TIES_TO_EVEN, null);
 }
 pub fn d128_cosPi_rnd(x: D128, rnd: Round) D128 {
-    return trigPi(.COS_PI, x, rnd, null);
+    return trigPi(.TRIG_PI_FUNCTION_COS, x, rnd, null);
 }
 pub fn d128_cosPi_ctx(x: D128, ctx: *Context) D128 {
-    return trigPi(.COS_PI, x, ctx.round, ctx);
+    return trigPi(.TRIG_PI_FUNCTION_COS, x, ctx.round, ctx);
 }
 
 pub fn d128_tanPi_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    return trigPi(.TAN_PI, x, rounding, ctxnull);
+    return trigPi(.TRIG_PI_FUNCTION_TAN, x, rounding, ctxnull);
 }
 pub fn d128_tanPi_tte(x: D128) D128 {
-    return trigPi(.TAN_PI, x, Round.ROUND_TIES_TO_EVEN, null);
+    return trigPi(.TRIG_PI_FUNCTION_TAN, x, Round.ROUND_TIES_TO_EVEN, null);
 }
 pub fn d128_tanPi_rnd(x: D128, rnd: Round) D128 {
-    return trigPi(.TAN_PI, x, rnd, null);
+    return trigPi(.TRIG_PI_FUNCTION_TAN, x, rnd, null);
 }
 pub fn d128_tanPi_ctx(x: D128, ctx: *Context) D128 {
-    return trigPi(.TAN_PI, x, ctx.round, ctx);
+    return trigPi(.TRIG_PI_FUNCTION_TAN, x, ctx.round, ctx);
 }

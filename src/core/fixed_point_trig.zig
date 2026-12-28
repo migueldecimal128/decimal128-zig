@@ -163,7 +163,7 @@ fn roundWords(m: F3, sh: i64, e10: i64, window: i64, neg: bool, rounding: Round,
 pub fn fixedPointTrigPi(fun: TrigPiFunction, neg: bool, n: u128, k: i64, a: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
     const sci = ft.digitLen_u128(low64(n), high64(n)) - k; // g is below 10^sci
     if (sci <= -40) { // the series' second term is below 10^-79 of the first
-        if ((fun != .SIN_PI) and (fun != .TAN_PI)) return null; // not taken: see the caller
+        if ((fun != .TRIG_PI_FUNCTION_SIN) and (fun != .TRIG_PI_FUNCTION_TAN)) return null; // not taken: see the caller
         // pi n / 2^a / 100, times 10^(2 - k), below 10^33 for fixedDecimal: sin a little below,
         // tan a little above
         const v = Base2Float.divPow10w(Base2Float.scale(Base2Float.mul(Base2Float.load(&BASE2_FLOAT_PI, 2), Base2Float.of128(n)), -a), 2);
@@ -187,7 +187,7 @@ fn trigPiOfWords(fun: TrigPiFunction, neg: bool, o: [*]const u64, no: usize, sh:
     while (o[top] == 0) top -= 1;
     const bits: i64 = 64 * @as(i64, @intCast(top)) + ft.bitLen_u64(o[top]); // g in [2^(bits - 1 - sh), 2^(bits - sh))
     const zg = sh - bits; // g = G 2^-zg, G in [1/2, 1)
-    if ((fun == .COS_PI) and (zg >= 61)) { // 1 - (pi g)^2/2, below a tenth of a unit from 1
+    if ((fun == .TRIG_PI_FUNCTION_COS) and (zg >= 61)) { // 1 - (pi g)^2/2, below a tenth of a unit from 1
         return fpe.fixedNudge(neg, 1, 0, false, rounding, ctxnull);
     }
     if (zg >= 13) { // g below 2^-12: t = pi g = T 2^(2 - zg), T = (pi/4) G in [0.39, 0.79)
@@ -230,12 +230,12 @@ fn trigPiOfWords(fun: TrigPiFunction, neg: bool, o: [*]const u64, no: usize, sh:
     // 1 - vers; for a g below about 2^-96 vers is 0 in 192 bits, and 1 - 2^-192 stands for 1
     const c: F3 = if ((vs[0] | vs[1] | vs[2]) == 0) ALL_ONES else sub(ZERO, vs);
     switch (fun) {
-        .SIN_PI => return roundWords(sn, 192 + zs, 0, if (cap < 62) cap else 62, neg, rounding, ctxnull),
-        .COS_PI => return roundWords(c, 192, 0, if (cap < 72) cap else 72, neg, rounding, ctxnull),
-        .TAN_PI => { // sin / cos = 2 sin (1/(2 cos))
+        .TRIG_PI_FUNCTION_SIN => return roundWords(sn, 192 + zs, 0, if (cap < 62) cap else 62, neg, rounding, ctxnull),
+        .TRIG_PI_FUNCTION_COS => return roundWords(c, 192, 0, if (cap < 72) cap else 72, neg, rounding, ctxnull),
+        .TRIG_PI_FUNCTION_TAN => { // sin / cos = 2 sin (1/(2 cos))
             return roundWords(mul(sn, halfReciprocal(c)), 191 + zs, 0, if (cap < 62) cap else 62, neg, rounding, ctxnull);
         },
-        .COT_PI => { // cos / sin, sin normalized to [1/2, 1) by z
+        .TRIG_PI_FUNCTION_COT => { // cos / sin, sin normalized to [1/2, 1) by z
             const z = 64 - ft.bitLen_u64(sn[2]);
             return roundWords(mul(c, halfReciprocal(shl(sn, z))), 191 - z - zs, 0, if (cap < 62) cap else 62, neg, rounding, ctxnull);
         },
@@ -324,8 +324,8 @@ pub fn fixedPointTrig(fun: TrigFunction, xneg: bool, c: u128, q: i64, rounding: 
     const xw = [2]u64{ low64(x), high64(x) };
     fx.wordsMultiply(&y, &tt.TRIG_INV_PI, 8, &xw, 2);
     if (k > 34) { // |x| below 1/10: g = |x| / pi
-        const kn: TrigPiFunction = if (fun == .SIN) .SIN_PI else if (fun == .COS) .COS_PI else .TAN_PI;
-        return trigPiOfFraction(kn, if (fun == .COS) false else xneg, &y, 0, k, rounding, ctxnull);
+        const kn: TrigPiFunction = if (fun == .TRIG_FUNCTION_SIN) .TRIG_PI_FUNCTION_SIN else if (fun == .TRIG_FUNCTION_COS) .TRIG_PI_FUNCTION_COS else .TRIG_PI_FUNCTION_TAN;
+        return trigPiOfFraction(kn, if (fun == .TRIG_FUNCTION_COS) false else xneg, &y, 0, k, rounding, ctxnull);
     }
     // |x| / pi = m + N / D, D = 10^k 2^512, m odd or even: the integer part of y, below 2^112,
     // split exactly by 10^k
@@ -344,19 +344,19 @@ pub fn fixedPointTrig(fun: TrigFunction, xneg: bool, c: u128, q: i64, rounding: 
     var n4: [10]u64 = undefined;
     var g: [10]u64 = undefined;
     // sin pi (m + f) = (-1)^m sin pi f, cos likewise; tan has the period 1
-    var neg = if (fun == .SIN) (xneg != odd) else if (fun == .COS) odd else xneg;
+    var neg = if (fun == .TRIG_FUNCTION_SIN) (xneg != odd) else if (fun == .TRIG_FUNCTION_COS) odd else xneg;
     w10Shl1(&n2, &n);
     if (w10Less(&dd, &n2)) { // f above 1/2: sin pi (1 - f) = sin pi f, cos and tan change sign
         w10Sub(&n, &dd, &n);
         w10Shl1(&n2, &n);
-        if (fun != .SIN) neg = !neg;
+        if (fun != .TRIG_FUNCTION_SIN) neg = !neg;
     }
     w10Shl1(&n4, &n2);
     const near = !w10Less(&dd, &n4); // f at most 1/4
     const kn: TrigPiFunction = switch (fun) {
-        .SIN => if (near) .SIN_PI else .COS_PI,
-        .COS => if (near) .COS_PI else .SIN_PI,
-        .TAN => if (near) .TAN_PI else .COT_PI,
+        .TRIG_FUNCTION_SIN => if (near) .TRIG_PI_FUNCTION_SIN else .TRIG_PI_FUNCTION_COS,
+        .TRIG_FUNCTION_COS => if (near) .TRIG_PI_FUNCTION_COS else .TRIG_PI_FUNCTION_SIN,
+        .TRIG_FUNCTION_TAN => if (near) .TRIG_PI_FUNCTION_TAN else .TRIG_PI_FUNCTION_COT,
     };
     if (near) return trigPiOfFraction(kn, neg, &n, 0, k, rounding, ctxnull);
     w10Sub(&g, &dd, &n2); // 1/2 - f, times 2
@@ -373,11 +373,11 @@ pub fn fixedPointTrigNearZero(fun: TrigFunction, xneg: bool, c: u128, q: i64, ro
     const x = Base2Float.pow10(Base2Float.of128(c), q);
     const x2 = Base2Float.sqr(x);
     const v = switch (fun) {
-        .SIN => Base2Float.mul(x, sinOverT(x2)),
-        .COS => cosSeries(x2),
-        .TAN => Base2Float.div(Base2Float.mul(x, sinOverT(x2)), cosSeries(x2)),
+        .TRIG_FUNCTION_SIN => Base2Float.mul(x, sinOverT(x2)),
+        .TRIG_FUNCTION_COS => cosSeries(x2),
+        .TRIG_FUNCTION_TAN => Base2Float.div(Base2Float.mul(x, sinOverT(x2)), cosSeries(x2)),
     };
-    return roundValue(v, 0, 130, if (fun == .COS) false else xneg, rounding, ctxnull);
+    return roundValue(v, 0, 130, if (fun == .TRIG_FUNCTION_COS) false else xneg, rounding, ctxnull);
 }
 
 // MARK: - The inverse functions: the angle of a point (x, y), from atan((2j + 1)/128) and one division.

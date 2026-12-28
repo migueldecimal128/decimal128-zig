@@ -34,15 +34,27 @@ const BASE2_FLOAT_INV_PI = base2_float_tables.BASE2_FLOAT_INV_PI;
 const BASE2_FLOAT_INV_PI_WORDS = base2_float_tables.BASE2_FLOAT_INV_PI_WORDS;
 const Base2FloatArithmetic = @import("base2_float_arithmetic.zig").Base2FloatArithmetic;
 
-pub const HyperbolicFunction = enum { SINH, COSH, TANH, ASINH, ACOSH, ATANH };
+pub const HyperbolicFunction = enum {
+    HYPERBOLIC_FUNCTION_SINH,
+    HYPERBOLIC_FUNCTION_COSH,
+    HYPERBOLIC_FUNCTION_TANH,
+    HYPERBOLIC_FUNCTION_ASINH,
+    HYPERBOLIC_FUNCTION_ACOSH,
+    HYPERBOLIC_FUNCTION_ATANH,
+};
 
 /// The half-revolution kernels: sin, cos, tan and cot of pi g, for g in (0, 1/4] after the exact
 /// reduction of d128_trig_pi.zig.
-pub const TrigPiFunction = enum { SIN_PI, COS_PI, TAN_PI, COT_PI };
+pub const TrigPiFunction = enum {
+    TRIG_PI_FUNCTION_SIN,
+    TRIG_PI_FUNCTION_COS,
+    TRIG_PI_FUNCTION_TAN,
+    TRIG_PI_FUNCTION_COT,
+};
 
-pub const TrigFunction = enum { SIN, COS, TAN };
+pub const TrigFunction = enum { TRIG_FUNCTION_SIN, TRIG_FUNCTION_COS, TRIG_FUNCTION_TAN };
 
-pub const ArcFunction = enum { ATAN2, ASIN, ACOS };
+pub const ArcFunction = enum { ARC_FUNCTION_ATAN2, ARC_FUNCTION_ASIN, ARC_FUNCTION_ACOS };
 
 fn Base2FloatKernel(comptime BN: usize) type {
     return struct {
@@ -141,13 +153,13 @@ fn Base2FloatKernel(comptime BN: usize) type {
             const one = Base2Float.of(1);
             var v: Base2Float = undefined;
             var safe: i64 = BASE2_FLOAT_SAFE_BIT_COUNT;
-            if ((fun == .SINH) or (fun == .COSH) or (fun == .TANH)) {
+            if ((fun == .HYPERBOLIC_FUNCTION_SINH) or (fun == .HYPERBOLIC_FUNCTION_COSH) or (fun == .HYPERBOLIC_FUNCTION_TANH)) {
                 const e = exp(x);
                 const i = Base2Float.inv(e);
                 const sum = Base2Float.add(e, i);
                 const diff = Base2Float.sub(e, i);
-                if (fun != .COSH) safe -= e.e - diff.e; // for a small x
-                v = if (fun == .TANH) Base2Float.div(diff, sum) else Base2Float.scale(if (fun == .SINH) diff else sum, -1);
+                if (fun != .HYPERBOLIC_FUNCTION_COSH) safe -= e.e - diff.e; // for a small x
+                v = if (fun == .HYPERBOLIC_FUNCTION_TANH) Base2Float.div(diff, sum) else Base2Float.scale(if (fun == .HYPERBOLIC_FUNCTION_SINH) diff else sum, -1);
             } else {
                 // |x - 1| exactly, for x near 1
                 const unit: u128 = if ((q <= 0) and (q >= -34)) fx.fixedTen(-q) else 0;
@@ -156,10 +168,10 @@ fn Base2FloatKernel(comptime BN: usize) type {
                 else
                     Base2Float.sub(x, one);
                 less.neg = false;
-                if (fun == .ATANH) {
+                if (fun == .HYPERBOLIC_FUNCTION_ATANH) {
                     v = Base2Float.scale(ln(Base2Float.div(Base2Float.add(one, x), less)), -1);
                 } else {
-                    const sq = if (fun == .ACOSH) Base2Float.mul(less, Base2Float.add(x, one)) else Base2Float.add(Base2Float.sqr(x), one);
+                    const sq = if (fun == .HYPERBOLIC_FUNCTION_ACOSH) Base2Float.mul(less, Base2Float.add(x, one)) else Base2Float.add(Base2Float.sqr(x), one);
                     v = ln(Base2Float.add(x, Base2Float.sqrt(sq)));
                 }
                 if (v.e < 0) safe += v.e - 1; // the logarithm of a value near 1
@@ -183,9 +195,9 @@ fn Base2FloatKernel(comptime BN: usize) type {
             const pi = Base2Float.load(&BASE2_FLOAT_PI, 2);
             const sn = sin(Base2Float.mul(pi, g));
             var v = sn;
-            if (fun != .SIN_PI) {
+            if (fun != .TRIG_PI_FUNCTION_SIN) {
                 const cs = sin(Base2Float.mul(pi, Base2Float.sub(Base2Float.scale(Base2Float.of(1), -1), g)));
-                v = if (fun == .COS_PI) cs else if (fun == .TAN_PI) Base2Float.div(sn, cs) else Base2Float.div(cs, sn);
+                v = if (fun == .TRIG_PI_FUNCTION_COS) cs else if (fun == .TRIG_PI_FUNCTION_TAN) Base2Float.div(sn, cs) else Base2Float.div(cs, sn);
             }
             v.neg = neg;
             return round(v, BASE2_FLOAT_SAFE_BIT_COUNT, rounding, ctxnull);
@@ -241,10 +253,10 @@ fn Base2FloatKernel(comptime BN: usize) type {
         /// sin, cos or tan of x = (-1)^xneg c 10^q: decimal128-c-libbid's trig.
         fn trig(fun: TrigFunction, xneg: bool, c: u128, q: i64, rounding: Round, ctxnull: ?*Context) ?D128 {
             const pi = Base2Float.load(&BASE2_FLOAT_PI, 2);
-            const tr = turns(c, q, fun == .COS);
+            const tr = turns(c, q, fun == .TRIG_FUNCTION_COS);
             var v = sin(Base2Float.mul(pi, tr.d));
-            if (fun == .TAN) v = Base2Float.div(v, sin(Base2Float.mul(pi, tr.toHalf)));
-            v.neg = if (fun == .SIN) (xneg != tr.odd) else if (fun == .COS) tr.odd else (xneg != tr.above);
+            if (fun == .TRIG_FUNCTION_TAN) v = Base2Float.div(v, sin(Base2Float.mul(pi, tr.toHalf)));
+            v.neg = if (fun == .TRIG_FUNCTION_SIN) (xneg != tr.odd) else if (fun == .TRIG_FUNCTION_COS) tr.odd else (xneg != tr.above);
             return round(v, BASE2_FLOAT_SAFE_BIT_COUNT, rounding, ctxnull);
         }
 
@@ -276,14 +288,14 @@ fn Base2FloatKernel(comptime BN: usize) type {
             var y = Base2Float.pow10(Base2Float.of128(yc), yq);
             var x = Base2Float.pow10(Base2Float.of128(xc), xq);
             const one = Base2Float.of(1);
-            if (fun != .ATAN2) {
-                const a = if (fun == .ASIN) y else x;
-                const c = if (fun == .ASIN) yc else xc;
-                const q = if (fun == .ASIN) yq else xq;
+            if (fun != .ARC_FUNCTION_ATAN2) {
+                const a = if (fun == .ARC_FUNCTION_ASIN) y else x;
+                const c = if (fun == .ARC_FUNCTION_ASIN) yc else xc;
+                const q = if (fun == .ARC_FUNCTION_ASIN) yq else xq;
                 var less = Base2Float.sub(one, a);
                 if ((q <= 0) and (q >= -34)) less = Base2Float.pow10(Base2Float.of128(fx.fixedTen(-q) -% c), q); // exact, near 1
                 const root = Base2Float.sqrt(Base2Float.mul(less, Base2Float.add(one, a)));
-                if (fun == .ASIN) {
+                if (fun == .ARC_FUNCTION_ASIN) {
                     x = root;
                 } else {
                     y = root;
