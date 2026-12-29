@@ -68,7 +68,7 @@ const FiniteParseResult = struct {
 
 /// Parse a `D128`, observing parse flags on `ctx` when non-nil. `ctx == nil`
 /// means a quiet parse. Returns `nil` on syntactic failure.
-pub fn d128_parse_ctxnull(s: []const u8, ctxnull: ?*Context, out: *D128) bool {
+pub fn d128_parse_ctxnull(out: *D128, s: []const u8, ctxnull: ?*Context) bool {
     var txt = Txt{ .s = s, .i = 0 };
     const r = parseDec34_ctxnull(&txt, ctxnull);
     if (r.status == .SUCCESS) {
@@ -82,19 +82,19 @@ pub fn d128_parse_ctxnull(s: []const u8, ctxnull: ?*Context, out: *D128) bool {
 
 /// Parse a `D128` using the default decimal128 context (tiesToEven, no flag
 /// sink). Returns `nil` on syntactic failure.
-pub fn d128_parse(s: []const u8, out: *D128) bool {
-    return d128_parse_ctxnull(s, null, out);
+pub fn d128_parse(out: *D128, s: []const u8) bool {
+    return d128_parse_ctxnull(out, s, null);
 }
 
 /// Parse a `D128`, observing flags raised during parsing on `ctx`.
-pub fn d128_parse_ctx(s: []const u8, ctx: *Context, out: *D128) bool {
-    return d128_parse_ctxnull(s, ctx, out);
+pub fn d128_parse_ctx(out: *D128, s: []const u8, ctx: *Context) bool {
+    return d128_parse_ctxnull(out, s, ctx);
 }
 
 /// Parse, or return a quiet NaN on failure ("best effort", never `nil`).
 pub fn d128_parseOrNaN(s: []const u8) D128 {
     var out: D128 = undefined;
-    if (d128_parse(s, &out)) {
+    if (d128_parse(&out, s)) {
         return out;
     }
     return d.D128_QNAN0;

@@ -107,7 +107,7 @@ fn digestDecimal(rng: *DigestRng) D128 {
     var buf: [64]u8 = undefined;
     const text = digestDecimalString(rng, &buf);
     var x: D128 = undefined;
-    if (!d128_parse(text, &x)) {
+    if (!d128_parse(&x, text)) {
         std.debug.panic("digest operand did not parse: {s}", .{text});
     }
     return x;

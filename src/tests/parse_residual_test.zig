@@ -24,6 +24,6 @@ const whitespace_rejects = [_][]const u8{
 test "rejectsWhitespaceOrEmpty" {
     for (whitespace_rejects) |input| {
         var x: D128 = undefined;
-        try t.expect(!d128_parse(input, &x));
+        try t.expect(!d128_parse(&x, input));
     }
 }

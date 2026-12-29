@@ -533,7 +533,7 @@ fn multiplyFloatByWord(a: *WordArena, n: i64, x: MultiWordFloat, w: u64) MultiWo
 
 /// divideBySmallWord (Go's divSmall) returns the quotient and remainder of hi*2^64 + lo by
 /// dv, for hi < dv < 2^32.
-inline fn divideBySmallWord(hi: u64, lo: u64, dv: u64, rem: *u64) u64 {
+inline fn divideBySmallWord(rem: *u64, hi: u64, lo: u64, dv: u64) u64 {
     var t = (hi << 32) | (lo >> 32);
     const qh = t / dv;
     const r = t % dv;
@@ -583,11 +583,11 @@ fn divideFloatByWord(a: *WordArena, n: i64, x: MultiWordFloat, w: u64) MultiWord
     if ((w >> 32) == 0) {
         var i = x.wordCount - 1;
         while (i >= 0) : (i -= 1) {
-            q[idx(i + k)] = divideBySmallWord(rem, x.words[idx(i)], w, &rem);
+            q[idx(i + k)] = divideBySmallWord(&rem, rem, x.words[idx(i)], w);
         }
         i = k - 1;
         while (i >= 0) : (i -= 1) {
-            q[idx(i)] = divideBySmallWord(rem, 0, w, &rem);
+            q[idx(i)] = divideBySmallWord(&rem, rem, 0, w);
         }
     } else {
         var i = x.wordCount - 1;
@@ -743,7 +743,7 @@ inline fn wordReciprocal(dv: u64) u64 {
 
 /// divideByReciprocal (Go's divRecip) returns the quotient and remainder of hi*2^64 + lo
 /// by dv, whose top bit is set and whose reciprocal is inv, for hi < dv.
-inline fn divideByReciprocal(hi: u64, lo: u64, dv: u64, inv: u64, rem: *u64) u64 {
+inline fn divideByReciprocal(rem: *u64, hi: u64, lo: u64, dv: u64, inv: u64) u64 {
     const p = ft.mul64(inv, hi);
     const s0 = ft.add64(p.lo, lo, 0);
     const q0 = s0.v;
@@ -772,7 +772,7 @@ fn divideWords(q: [*]u64, lq: i64, u: [*]u64, v: [*]const u64, nv: i64) void {
         var r: u64 = 0;
         var i = lq - 1;
         while (i >= 0) : (i -= 1) {
-            q[idx(i)] = divideByReciprocal(r, u[idx(i)], v[0], inv, &r);
+            q[idx(i)] = divideByReciprocal(&r, r, u[idx(i)], v[0], inv);
         }
         return;
     }
@@ -785,7 +785,7 @@ fn divideWords(q: [*]u64, lq: i64, u: [*]u64, v: [*]const u64, nv: i64) void {
         const ujn = u[ju + nvu];
         if (ujn < vn1) {
             var rhat: u64 = 0;
-            qhat = divideByReciprocal(ujn, u[ju + nvu - 1], vn1, inv, &rhat);
+            qhat = divideByReciprocal(&rhat, ujn, u[ju + nvu - 1], vn1, inv);
             while (true) {
                 const p = ft.mul64(qhat, vn2);
                 if (p.hi < rhat or (p.hi == rhat and p.lo <= u[ju + nvu - 2])) {
@@ -868,7 +868,7 @@ pub fn divideU64Strings(quotient: [*]u64, dividend: [*]const u64, dividendCount:
             i -= 1;
             const below: u64 = if (i > 0) dividend[i - 1] else 0;
             const word = if (shift == 0) dividend[i] else ((dividend[i] << shift) | (below >> back));
-            quotient[i] = divideByReciprocal(remainder, word, normalized, inverse, &remainder);
+            quotient[i] = divideByReciprocal(&remainder, remainder, word, normalized, inverse);
         }
         quotient[dividendCount] = 0;
         return remainder != 0;

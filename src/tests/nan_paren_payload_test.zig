@@ -19,7 +19,7 @@ const pr = @import("../core/d128_print.zig");
 
 fn parse(text: []const u8) ?D128 {
     var x: D128 = undefined;
-    return if (pm.d128_parse(text, &x)) x else null;
+    return if (pm.d128_parse(&x, text)) x else null;
 }
 
 // Parenthesised spelling paired with the bare spelling it must equal.

@@ -273,11 +273,11 @@ inline fn expMinusOneNear0(neg: bool, p: [*]const u64, n: usize, sh: i64, guess:
     var k: usize = 12;
     while (k >= 2) : (k -= 1) {
         const t = fx.mul_fixed192(h, f);
-        h = if (neg) fx.sub_fixed192(fx.load_fixed192(&tables.FIXED_FACT[k]), t) else fx.add_fixed192(fx.load_fixed192(&tables.FIXED_FACT[k]), t, &carry);
+        h = if (neg) fx.sub_fixed192(fx.load_fixed192(&tables.FIXED_FACT[k]), t) else fx.add_fixed192(&carry, fx.load_fixed192(&tables.FIXED_FACT[k]), t);
     }
     const t = fx.mul_fixed192(z, fx.mul_fixed192(f, h));
     carry = 0;
-    const y = if (neg) fx.sub_fixed192(z, t) else fx.add_fixed192(z, t, &carry);
+    const y = if (neg) fx.sub_fixed192(z, t) else fx.add_fixed192(&carry, z, t);
     const m = [4]u64{ y[0], y[1], y[2], carry };
     return fixedRound(&m, 4, 192 + g, guess, neg, 70, rounding, ctxnull);
 }

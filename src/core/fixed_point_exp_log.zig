@@ -51,7 +51,7 @@ inline fn of128_fixed192(a: u128) Fixed192 {
 }
 
 /// a + b and the carry out (C's add_fixed192).
-pub inline fn add_fixed192(a: Fixed192, b: Fixed192, carry: *u64) Fixed192 {
+pub inline fn add_fixed192(carry: *u64, a: Fixed192, b: Fixed192) Fixed192 {
     const s0 = ft.add64(a[0], b[0], 0);
     const s1 = ft.add64(a[1], b[1], s0.c);
     const s2 = ft.add64(a[2], b[2], s1.c);
@@ -322,15 +322,15 @@ pub inline fn expCore(o: *[5]u64, neg: bool) ?ExpCoreResult {
     var p = of128_fixed192(h);
     var none: u64 = 0;
     n = 8;
-    while (n >= 2) : (n -= 1) p = add_fixed192(load_fixed192(&tables.FIXED_FACT[n]), mul_fixed192(p, s), &none);
-    const e = add_fixed192(s, mul_fixed192(sqr_fixed192(s), p), &none);
+    while (n >= 2) : (n -= 1) p = add_fixed192(&none, load_fixed192(&tables.FIXED_FACT[n]), mul_fixed192(p, s));
+    const e = add_fixed192(&none, s, mul_fixed192(sqr_fixed192(s), p));
     // Last bits of error, all told: e below 2.7, m below 4.5 (2^-192); a below 1.9, and y
     // below 6 (2^-188). Times 10^33, that is below 2^-75 of a unit in the last place.
     var m = load_fixed192(&tables.EXP_T3[index3]);
-    m = add_fixed192(add_fixed192(m, e, &none), mul_fixed192(m, e), &none);
+    m = add_fixed192(&none, add_fixed192(&none, m, e), mul_fixed192(m, e));
     var a = load_fixed192(&tables.EXP_T1[index1]);
-    a = add_fixed192(a, mul_fixed192(a, load_fixed192(&tables.EXP_T2[index2])), &none);
-    return .{ .y = add_fixed192(a, mul_fixed192(a, m), &none), .k = k };
+    a = add_fixed192(&none, a, mul_fixed192(a, load_fixed192(&tables.EXP_T2[index2])));
+    return .{ .y = add_fixed192(&none, a, mul_fixed192(a, m)), .k = k };
 }
 
 pub const ExpFixedResult = struct { z: u128, aboveHalf: bool, e10: i64 };
@@ -457,11 +457,11 @@ pub inline fn lnNear1(d: u128, q: i64, neg: bool, m: *[4]u64) i64 {
     var n: usize = 12;
     while (n >= 2) : (n -= 1) {
         const t = mul_fixed192(h, f);
-        h = if (neg) add_fixed192(load_fixed192(&tables.FIXED_INV[n]), t, &carry) else sub_fixed192(load_fixed192(&tables.FIXED_INV[n]), t);
+        h = if (neg) add_fixed192(&carry, load_fixed192(&tables.FIXED_INV[n]), t) else sub_fixed192(load_fixed192(&tables.FIXED_INV[n]), t);
     }
     const t = mul_fixed192(z, mul_fixed192(f, h));
     carry = 0;
-    const y = if (neg) add_fixed192(z, t, &carry) else sub_fixed192(z, t);
+    const y = if (neg) add_fixed192(&carry, z, t) else sub_fixed192(z, t);
     m[0] = y[0];
     m[1] = y[1];
     m[2] = y[2];

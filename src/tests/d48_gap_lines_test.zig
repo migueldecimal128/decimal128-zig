@@ -43,7 +43,7 @@ fn mode(name: []const u8) Round {
 
 fn parse(s: []const u8) D128 {
     var v: D128 = undefined;
-    if (!d128_parse(s, &v)) std.debug.panic("cannot parse {s}", .{s});
+    if (!d128_parse(&v, s)) std.debug.panic("cannot parse {s}", .{s});
     return v;
 }
 

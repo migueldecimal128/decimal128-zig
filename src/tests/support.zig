@@ -105,7 +105,7 @@ const d128_parse = @import("../core/d128_parse.zig").d128_parse;
 /// Parse a decimal literal the test knows is valid.
 pub fn dec(text: []const u8) D128 {
     var x: D128 = undefined;
-    if (!d128_parse(text, &x)) std.debug.panic("bad literal {s}", .{text});
+    if (!d128_parse(&x, text)) std.debug.panic("bad literal {s}", .{text});
     return x;
 }
 

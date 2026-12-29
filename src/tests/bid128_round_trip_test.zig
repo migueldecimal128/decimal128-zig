@@ -14,7 +14,7 @@ const bid128ParseIntelHex = @import("../core/rosetta/case.zig").bid128ParseIntel
 
 fn parse(s: []const u8) !D128 {
     var x: D128 = undefined;
-    if (!d128_parse(s, &x)) {
+    if (!d128_parse(&x, s)) {
         std.debug.print("failed to parse {s}\n", .{s});
         return error.Parse;
     }

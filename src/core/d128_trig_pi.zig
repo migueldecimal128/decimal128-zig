@@ -73,7 +73,7 @@ fn trigPi(fun: TrigPiFunction, x: D128, rounding: Round, ctxnull: ?*Context) D12
     // |x| = m + lo / 10^k, m odd or even
     var odd: bool = undefined;
     const dd = mpe.powerOfTen128(k);
-    var lo = fpt.fixedFractionOfTen(c, k, &odd);
+    var lo = fpt.fixedFractionOfTen(&odd, c, k);
     if (lo == 0) {
         if (fun == .TRIG_PI_FUNCTION_COS) return one(odd, ctxnull);
         return d.d128_zero(if (fun == .TRIG_PI_FUNCTION_TAN) (xneg != odd) else xneg, 0);

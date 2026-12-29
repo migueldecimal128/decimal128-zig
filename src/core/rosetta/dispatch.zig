@@ -99,7 +99,7 @@ fn fmtStyle(a: std.mem.Allocator, x: D128, style: i64) []const u8 {
 
 fn parseOrNaNctx(s: []const u8, ctx: *Context) D128 {
     var v: D128 = undefined;
-    if (parsem.d128_parse_ctx(s, ctx, &v)) return v;
+    if (parsem.d128_parse_ctx(&v, s, ctx)) return v;
     return d.D128_QNAN0;
 }
 fn parseOrNaN(s: []const u8) D128 {
@@ -324,7 +324,7 @@ fn dispatch(case: *const Case, ctx: *Context) ?Dispatched {
     // against the decoded expected (an impossible failure poisons with sNaN0).
     if (eq(op, "parse")) {
         var pv: D128 = undefined;
-        const ok = parsem.d128_parse(case.operands[0], &pv);
+        const ok = parsem.d128_parse(&pv, case.operands[0]);
         if (eqStr(case.result, "FAIL")) {
             return .{ .observed = .{ .Bool = ok }, .expected = .{ .Bool = eqStr(case.result, "1") }, .value_only = false };
         }

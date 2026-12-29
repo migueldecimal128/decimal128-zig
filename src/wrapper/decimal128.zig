@@ -409,7 +409,7 @@ pub const Decimal128 = struct {
     /// `"NaN"`). Returns `null` if the text is not a valid decimal128 string.
     pub fn parse(text: []const u8) ?Decimal128 {
         var out: D128 = undefined;
-        if (core.d128_parse(text, &out)) return .{ .core = out };
+        if (core.d128_parse(&out, text)) return .{ .core = out };
         return null;
     }
 
@@ -1074,7 +1074,7 @@ pub const DecimalContext = struct {
     pub fn parseOrNaN(self: *DecimalContext, text: []const u8) Decimal128 {
         var ctx = self.coreCtx();
         var out: D128 = undefined;
-        const ok = core.d128_parse_ctx(text, &ctx, &out);
+        const ok = core.d128_parse_ctx(&out, text, &ctx);
         self.flags = ctx.flags.*;
         return if (ok) .{ .core = out } else Decimal128.nan;
     }

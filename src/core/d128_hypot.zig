@@ -135,8 +135,8 @@ fn rootExact(r: *[3]u64, n: *const [6]u64) bool {
         const below = u[2] < quarter[2];
         var t = if (below) fx.sub_fixed192(quarter, u) else fx.sub_fixed192(u, quarter);
         t = fx.mul_fixed192(t, q);
-        t = fx.add_fixed192(t, t, &none);
-        q = if (below) fx.add_fixed192(q, t, &none) else fx.sub_fixed192(q, t);
+        t = fx.add_fixed192(&none, t, t);
+        q = if (below) fx.add_fixed192(&none, q, t) else fx.sub_fixed192(q, t);
     }
     const s = fx.mul_fixed192(a, q); // sqrt(a) / 2, low by a few last bits
     fx.shr_u64Array(r, 3, &s, 3, @divTrunc(sh, 2) - 1);
