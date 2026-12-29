@@ -139,9 +139,9 @@ inline fn sinVersSeries(p: *Fixed192, q: *Fixed192, s2: Fixed192) void {
 ///   sin(A + s) = sin A - sin A vers s + sin s - vers A sin s
 ///   vers(A + s) = vers A + vers s - vers A vers s + sin A sin s
 /// Every term is in [0, 1), and the sums are too; Fixed192 arithmetic wraps, so the order is free.
-inline fn rotate(sa: Fixed192, va: Fixed192, sn: *Fixed192, vs: *Fixed192) void {
-    const s = add(sub_fixed192(sa, mul_fixed192(sa, vs.*)), sub_fixed192(sn.*, mul_fixed192(va, sn.*)));
-    const v = add(sub_fixed192(add(va, vs.*), mul_fixed192(va, vs.*)), mul_fixed192(sa, sn.*));
+inline fn rotate(sinA: Fixed192, versA: Fixed192, sn: *Fixed192, vs: *Fixed192) void {
+    const s = add(sub_fixed192(sinA, mul_fixed192(sinA, vs.*)), sub_fixed192(sn.*, mul_fixed192(versA, sn.*)));
+    const v = add(sub_fixed192(add(versA, vs.*), mul_fixed192(versA, vs.*)), mul_fixed192(sinA, sn.*));
     sn.* = s;
     vs.* = v;
 }

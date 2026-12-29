@@ -27,7 +27,7 @@ fn sameBits(x: Decimal128, y: Decimal128) bool {
     return x.core.ubdLo64 == y.core.ubdLo64 and x.core.ubdHi64 == y.core.ubdHi64;
 }
 
-test "fromIntQExpPacksInRange" {
+test "packsInRange" {
     const Case = struct { n: i64, qExp: i64, want: []const u8 };
     const cases = [_]Case{
         .{ .n = 1234, .qExp = -2, .want = "12.34" },
@@ -46,7 +46,7 @@ test "fromIntQExpPacksInRange" {
     try t.expect(!Decimal128.fromIntQExp(0, -2).isSignNegative());
 }
 
-test "fromIntQExpOutOfRange" {
+test "outOfRange" {
     var buf: [64]u8 = undefined;
     var c = DecimalContext.ieee754();
     var x = c.fromIntQExp(5, 6112);
@@ -69,7 +69,7 @@ test "fromIntQExpOutOfRange" {
     try t.expect(Decimal128.fromIntQExp(1, I64_MIN).isZero());
 }
 
-test "fromIntQExpMatchesScaleB" {
+test "matchesScaleB" {
     const ns = [_]i64{
         0,                   1,  -1, 9,   -10, 1234, -1234, 999999999999999999, I64_MAX, -I64_MAX, I64_MIN,
         5000000000000000000, 15, 25, -35,

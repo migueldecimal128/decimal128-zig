@@ -96,9 +96,9 @@ pub inline fn d128_format(out: []u8, x: D128, formatStyle: i64) i64 {
 }
 
 /// Writes the 8 bytes of `lane` to out[at..at+8], low byte first, on any host byte order.
-inline fn storeLane(out: [*]u8, at: i64, lane: u64) void {
+inline fn storeLane(buffer: [*]u8, at: i64, lane: u64) void {
     const i: usize = @intCast(at);
-    std.mem.writeInt(u64, out[i..][0..8], lane, .little);
+    std.mem.writeInt(u64, buffer[i..][0..8], lane, .little);
 }
 
 /// v < 1e8 -> its 8 decimal digits as one lane: v / 1e4 by multiply-high, then one

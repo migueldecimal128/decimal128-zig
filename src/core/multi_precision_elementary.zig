@@ -1496,14 +1496,14 @@ const IntegerPart = struct { hi: u64, lo: u64, near: bool, fits: bool };
 /// integerPartAndNearness (Go's mpFloor) returns the integer part of |x| as a 128-bit
 /// integer; near reports that the fraction is within 2^guard units of x's last bit of 0 or
 /// of 1. fits is false if the integer part does not fit or x has too few fraction bits.
-fn integerPartAndNearness(x: MultiWordFloat, guard: i64) IntegerPart {
+fn integerPartAndNearness(x: MultiWordFloat, guardBits: i64) IntegerPart {
     const fracBits = -x.binaryExponent;
-    if (x.wordCount == 0 or fracBits < guard + 2 or binaryExponentAbove(x) > 128) {
+    if (x.wordCount == 0 or fracBits < guardBits + 2 or binaryExponentAbove(x) > 128) {
         return .{ .hi = 0, .lo = 0, .near = false, .fits = false };
     }
     var zeros = true;
     var ones = true;
-    var p = guard;
+    var p = guardBits;
     while (p < fracBits) : (p += 64) {
         var w = wordAtBit(x, p);
         const k = fracBits - p;

@@ -29,8 +29,8 @@ pub const Fixed192 = [3]u64;
 pub const Fixed128 = u128;
 
 /// pack_128_64x64(hi, lo).
-pub inline fn pack_128_64x64(hi: u64, lo: u64) u128 {
-    return (@as(u128, hi) << 64) | lo;
+pub inline fn pack_128_64x64(high: u64, low: u64) u128 {
+    return (@as(u128, high) << 64) | low;
 }
 
 pub inline fn lo64(a: u128) u64 {
