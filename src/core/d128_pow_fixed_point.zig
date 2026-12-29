@@ -42,7 +42,7 @@ pub fn d128_powFixedPoint(x: D128, y: D128, rounding: Round, ctxnull: ?*Context)
     if (dd == 0) return null; // x = 1
     if (dd < (unit >> 16)) {
         lneg = c < unit;
-        shift = fx.lnNear1(dd, q, lneg, &m);
+        shift = fx.lnNear1(&m, dd, q, lneg);
     } else {
         const e: i64 = 127 - @as(i64, @clz(c));
         const cf: u128 = if (e == 0) 0 else c << @intCast(128 - e);

@@ -58,7 +58,7 @@ fn roundValue(v: Base2Float, window: i64, neg: bool, rounding: Round, ctxnull: ?
 }
 
 /// s = ln v, for v at least 1: 192 fraction bits and a whole word.
-inline fn lnOfValue(v: Base2Float, s: *[4]u64) void {
+inline fn lnOfValue(s: *[4]u64, v: Base2Float) void {
     // v = 2^(e - 1) (1 + f), f being the 192 bits after the first
     var f = [3]u64{ (v.w[1] << 1) | (v.w[0] >> 63), (v.w[2] << 1) | (v.w[1] >> 63), (v.w[3] << 1) | (v.w[2] >> 63) };
     s.* = .{ 0, 0, 0, 0 };
@@ -68,7 +68,7 @@ inline fn lnOfValue(v: Base2Float, s: *[4]u64) void {
 
 /// s = ln 2|x| for |x| = c 10^q at least 10^30, which is asinh |x| and acosh |x| but for
 /// 1/(4x^2), below 2^-199.
-inline fn lnOfTwice(c: u128, q: i64, s: *[4]u64) void {
+inline fn lnOfTwice(s: *[4]u64, c: u128, q: i64) void {
     const e: i64 = (if (fx.hi64(c) != 0) 64 + ft.bitLen_u64(fx.hi64(c)) else ft.bitLen_u64(fx.lo64(c))) - 1;
     const cf: u128 = if (e == 0) 0 else c << @intCast(128 - e); // c = 2^e (1 + v)
     var v = [3]u64{ 0, fx.lo64(cf), fx.hi64(cf) };
@@ -206,14 +206,14 @@ fn lnBased(fun: HyperbolicFunction, neg: bool, c: u128, q: i64, rounding: Round,
     const sci = q + ft.digitLen_u128(fx.lo64(c), fx.hi64(c)) - 1;
     var s: [4]u64 = undefined;
     if (sci >= 30) { // asinh or acosh: ln 2|x|
-        lnOfTwice(c, q, &s);
+        lnOfTwice(&s, c, q);
         return roundLog(&s, false, neg, rounding, ctxnull);
     }
     const x = decimalValue(c, q);
     const one = Base2Float.of(1);
     if ((fun != .HYPERBOLIC_FUNCTION_ACOSH) and (x.e <= -16)) return nearZero(fun, neg, x, rounding, ctxnull); // below 2^-16
     if (fun == .HYPERBOLIC_FUNCTION_ASINH) {
-        lnOfValue(Base2Float.add(x, Base2Float.sqrt(Base2Float.add(Base2Float.sqr(x), one))), &s); // ln(|x| + sqrt(x^2 + 1))
+        lnOfValue(&s, Base2Float.add(x, Base2Float.sqrt(Base2Float.add(Base2Float.sqr(x), one)))); // ln(|x| + sqrt(x^2 + 1))
         return roundLog(&s, false, neg, rounding, ctxnull);
     }
     // |x - 1|, exactly when q is from -34 to 0
@@ -228,10 +228,10 @@ fn lnBased(fun: HyperbolicFunction, neg: bool, c: u128, q: i64, rounding: Round,
         return roundValue(Base2Float.scale(Base2Float.mul(y, asinhOverX(half)), 1), 130, false, rounding, ctxnull);
     }
     if (fun == .HYPERBOLIC_FUNCTION_ACOSH) { // ln(1 + d + sqrt(d (d + 2))), d = x - 1
-        lnOfValue(Base2Float.add(one, Base2Float.add(less, Base2Float.sqrt(Base2Float.mul(less, Base2Float.add(less, Base2Float.of(2)))))), &s);
+        lnOfValue(&s, Base2Float.add(one, Base2Float.add(less, Base2Float.sqrt(Base2Float.mul(less, Base2Float.add(less, Base2Float.of(2)))))));
         return roundLog(&s, false, false, rounding, ctxnull);
     }
-    lnOfValue(Base2Float.div(Base2Float.add(one, x), less), &s); // atanh: ln((1 + |x|) / (1 - |x|)) / 2
+    lnOfValue(&s, Base2Float.div(Base2Float.add(one, x), less)); // atanh: ln((1 + |x|) / (1 - |x|)) / 2
     return roundLog(&s, true, neg, rounding, ctxnull);
 }
 

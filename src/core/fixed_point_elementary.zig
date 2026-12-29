@@ -396,7 +396,7 @@ inline fn firstDigit(s: *const [4]u64) i64 {
 /// with 192 bits kept after the leading zeros. The error is below 2^-187 of the result.
 inline fn logNear1(base: i64, dd: u128, q: i64, neg: bool, rounding: Round, ctxnull: ?*Context) ?D128 {
     var m: [4]u64 = undefined;
-    var shift = fx.lnNear1(dd, q, neg, &m);
+    var shift = fx.lnNear1(&m, dd, q, neg);
     const guess = q + ft.digitLen_u128(lo64(dd), hi64(dd)) - 1;
     if (base == FIXED_POINT_BASE_2) {
         divideByLn2(&m);

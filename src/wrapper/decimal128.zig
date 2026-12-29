@@ -994,7 +994,7 @@ pub const Decimal128 = struct {
     /// Renders this value in the given style.
     pub fn string(self: Decimal128, style: DecimalStyle, buf: []u8) []const u8 {
         // Writes into `buf` (>= 64 bytes) and returns the written sub-slice; no allocation.
-        const n = core.d128_format(self.core, style.code(), buf);
+        const n = core.d128_format(buf, self.core, style.code());
         return buf[0..@intCast(n)];
     }
     /// The GDAS "to-scientific-string" rendering (plain when the adjusted

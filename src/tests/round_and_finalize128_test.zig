@@ -11,7 +11,7 @@ const pr = @import("../core/d128_print.zig");
 const D128 = @import("../core/d128.zig").D128;
 
 fn raw(x: D128, buf: []u8) []const u8 {
-    const n = pr.d128_format(x, pr.FORMAT_COEFFICIENT_QEXP, buf);
+    const n = pr.d128_format(buf, x, pr.FORMAT_COEFFICIENT_QEXP);
     return buf[0..@intCast(n)];
 }
 

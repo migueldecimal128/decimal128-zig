@@ -86,12 +86,12 @@ fn valStr(a: std.mem.Allocator, v: Val) []const u8 {
 }
 fn fmtDec(a: std.mem.Allocator, x: D128) []const u8 {
     var buf: [64]u8 = undefined;
-    const n = printm.d128_format(x, printm.FORMAT_COEFFICIENT_QEXP, &buf);
+    const n = printm.d128_format(&buf, x, printm.FORMAT_COEFFICIENT_QEXP);
     return a.dupe(u8, buf[0..@intCast(n)]) catch "?";
 }
 fn fmtStyle(a: std.mem.Allocator, x: D128, style: i64) []const u8 {
     var buf: [64]u8 = undefined;
-    const n = printm.d128_format(x, style, &buf);
+    const n = printm.d128_format(&buf, x, style);
     return a.dupe(u8, buf[0..@intCast(n)]) catch "?";
 }
 
@@ -656,7 +656,7 @@ fn numberOp(comptime f: anytype, case: *const Case, ctx: *Context, is_max: bool)
 fn strFmt(style: i64, case: *const Case, ctx: *Context) Dispatched {
     const x = decodeOperand(case.operands[0], case.source, ctx);
     var buf: [64]u8 = undefined;
-    const n = printm.d128_format(x, style, &buf);
+    const n = printm.d128_format(&buf, x, style);
     // The observed string must outlive this call; dup into the failures arena
     // only on mismatch — here just compare directly by copying into a fixed slot.
     return .{ .observed = .{ .Str = dupGlobal(buf[0..@intCast(n)]) }, .expected = .{ .Str = case.result }, .value_only = false };

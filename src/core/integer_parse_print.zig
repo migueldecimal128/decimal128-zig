@@ -25,14 +25,14 @@ const M_U64_DIV_1E8: i64 = @bitCast(@as(u64, 0xABCC77118461CEFD));
 const S_U64_DIV_1E8_HI: i64 = 26;
 const DIVISOR_1E8: i64 = 100000000;
 
-pub fn uIntToASCII(digitPrintCount: i64, uu: i64, ascii: []u8, off: i64) void {
+pub fn uIntToASCII(ascii: []u8, off: i64, digitPrintCount: i64, uu: i64) void {
     std.debug.assert(uu >= 0);
-    u64ToASCII(digitPrintCount, uu, ascii, off);
+    u64ToASCII(ascii, off, digitPrintCount, uu);
 }
 
 /// Render the low `digitPrintCount` decimal digits of `value` into `ascii`
 /// starting at `off`. Returns `digitPrintCount`.
-pub fn u64ToASCII(digitPrintCount: i64, value: i64, ascii: []u8, off: i64) void {
+pub fn u64ToASCII(ascii: []u8, off: i64, digitPrintCount: i64, value: i64) void {
     var digitsRemaining = digitPrintCount;
     var ich = off + digitsRemaining;
     var t = value;
@@ -40,18 +40,18 @@ pub fn u64ToASCII(digitPrintCount: i64, value: i64, ascii: []u8, off: i64) void 
         const q = ushr_64_64(tier0.umulHi_64_64x64(t, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
         const r = t -% q *% DIVISOR_1E8;
         t = q;
-        render8DigitsBeforeIndex(r, ascii, ich);
+        render8DigitsBeforeIndex(ascii, ich, r);
         ich -= 8;
         digitsRemaining -= 8;
     }
     if (digitsRemaining > 0) {
-        renderTailDigitsBeforeIndex(digitsRemaining, t, ascii, ich);
+        renderTailDigitsBeforeIndex(ascii, ich, digitsRemaining, t);
     }
 }
 
 /// Render the low `digitPrintCount` decimal digits of `value` into `ascii`
 /// starting at `off`. Returns `digitPrintCount`.
-pub fn renderU128(digitPrintCount: i64, value: U128, ascii: []u8, off: i64) void {
+pub fn renderU128(ascii: []u8, off: i64, digitPrintCount: i64, value: U128) void {
     var hi = value.dw1();
     var lo = value.dw0();
     var ich = off + digitPrintCount;
@@ -72,7 +72,7 @@ pub fn renderU128(digitPrintCount: i64, value: U128, ascii: []u8, off: i64) void
         // q1<<32 may exceed the signed range: assemble via the u64 bit pattern.
         lo = @bitCast((@as(u64, @bitCast(q1)) << 32) +% @as(u64, @bitCast(q0)));
         hi = q2;
-        render8DigitsBeforeIndex(r0, ascii, ich);
+        render8DigitsBeforeIndex(ascii, ich, r0);
         ich -= 8;
         remainingDigitCount -= 8;
     }
@@ -80,25 +80,25 @@ pub fn renderU128(digitPrintCount: i64, value: U128, ascii: []u8, off: i64) void
         const q = ushr_64_64(tier0.umulHi_64_64x64(lo, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
         const r = lo -% q *% DIVISOR_1E8;
         lo = q;
-        render8DigitsBeforeIndex(r, ascii, ich);
+        render8DigitsBeforeIndex(ascii, ich, r);
         ich -= 8;
         remainingDigitCount -= 8;
     }
     if (remainingDigitCount > 0) {
-        renderTailDigitsBeforeIndex(remainingDigitCount, lo, ascii, ich);
+        renderTailDigitsBeforeIndex(ascii, ich, remainingDigitCount, lo);
     }
 }
 
 /// Writes the 8 digits of dw < 1e8 to ascii[offMaxx - 8 .. offMaxx - 1]: two
 /// ASCII_4_DIGIT_TABLE stores.
-fn render8DigitsBeforeIndex(dw: i64, ascii: []u8, offMaxx: i64) void {
+fn render8DigitsBeforeIndex(ascii: []u8, offMaxx: i64, dw: i64) void {
     const abcd = ushr_64_64(tier0.umulHi_64_64x64(dw, M_U64_DIV_1E4), S_U64_DIV_1E4_HI);
     const efgh = dw -% abcd *% 10000;
     storeAscii4Digits(ascii[@intCast(offMaxx - 8)..][0..4], @bitCast(abcd));
     storeAscii4Digits(ascii[@intCast(offMaxx - 4)..][0..4], @bitCast(efgh));
 }
 
-pub fn renderTailDigitsBeforeIndex(renderDigitCount: i64, value: i64, ascii: []u8, offMaxx: i64) void {
+pub fn renderTailDigitsBeforeIndex(ascii: []u8, offMaxx: i64, renderDigitCount: i64, value: i64) void {
     var t = value;
     var remainingDigitCount = renderDigitCount;
     var ib = offMaxx;

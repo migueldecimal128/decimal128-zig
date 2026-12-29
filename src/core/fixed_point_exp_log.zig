@@ -441,7 +441,7 @@ pub inline fn lnCore(v: *[3]u64, s: *[4]u64) void {
 
 /// |ln(1 + d * 10^q)| or, when neg, |ln(1 - d * 10^q)|, as m / 2^(the return value), for
 /// d * 10^q below 2^-16. The error is below 2^-187 of it (C's lnNear1).
-pub inline fn lnNear1(d: u128, q: i64, neg: bool, m: *[4]u64) i64 {
+pub inline fn lnNear1(m: *[4]u64, d: u128, q: i64, neg: bool) i64 {
     var p: [7]u64 = undefined;
     const sh = ofDecimal_u64Array(&p, d, q);
     var top: usize = 6;

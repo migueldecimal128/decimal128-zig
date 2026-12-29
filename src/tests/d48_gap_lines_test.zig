@@ -108,7 +108,7 @@ fn checkFile(a: std.mem.Allocator, io: std.Io, file: []const u8) FileResult {
             r.diffs += 1;
             if (r.diffs <= 20) {
                 var buf: [64]u8 = undefined;
-                const n = printm.d128_format(got, printm.FORMAT_AUTO, &buf);
+                const n = printm.d128_format(&buf, got, printm.FORMAT_AUTO);
                 std.debug.print("    {s}: {s} | zig: {s}\n", .{ tag, rest[colon + 1 .. bar], buf[0..@intCast(n)] });
             }
         }

@@ -137,7 +137,7 @@ inline fn laneWindow(lanes: Lanes64, p: i64) u64 {
 }
 
 /// Integer output of coefficient u (sign length s): writes out and the NUL, returns the length.
-fn renderIntegerU64(s: i64, u: u64, out: [*]u8) i64 {
+fn renderIntegerU64(out: [*]u8, s: i64, u: u64) i64 {
     var n = calc.digitLen_int_128(@bitCast(u), 0);
     if (n == 0) {
         n = 1;
@@ -154,7 +154,7 @@ fn renderIntegerU64(s: i64, u: u64, out: [*]u8) i64 {
 
 /// Decimal-point output of an n-digit coefficient u with f digits after the point
 /// (f - n <= 5; f <= 6 when n is 0): writes out and the NUL, returns the length.
-fn renderDecimalU64(s: i64, u: u64, n: i64, f: i64, out: [*]u8) i64 {
+fn renderDecimalU64(out: [*]u8, s: i64, u: u64, n: i64, f: i64) i64 {
     const lanes = u64ToLanes(u);
     const p = 24 - n;
     if (n > f) {
@@ -203,7 +203,7 @@ fn renderDecimalU64(s: i64, u: u64, n: i64, f: i64, out: [*]u8) i64 {
 
 /// Plain output of c < 10^8 with f = -qExp (0..6) digits after the point, after a sign
 /// of length s (0 or 1): writes out and the NUL, returns the length.
-inline fn renderDecimal8Digits(s: u64, f: u64, c: u64, out: [*]u8) i64 {
+inline fn renderDecimal8Digits(out: [*]u8, s: u64, f: u64, c: u64) i64 {
     const w = ascii8Digits(c);
     const c1 = c | 1;
     const t: u64 = (64 - @as(u64, @clz(c1))) * 1233 >> 12;
@@ -248,7 +248,7 @@ const U64_1E16: u64 = U64_1E8 * U64_1E8; // 10^16
 
 /// Integer output of 10^8 <= c < 10^16 after a sign of length s (0 or 1): writes out
 /// and the NUL, returns the length.
-inline fn renderInteger16Digits(s: u64, c: u64, out: [*]u8) i64 {
+inline fn renderInteger16Digits(out: [*]u8, s: u64, c: u64) i64 {
     const hi = mulHiLane(c, M_U64_DIV_1E8_LANE) >> 26;
     const lo = c - hi * U64_1E8;
     const t: u64 = (64 - @as(u64, @clz(hi))) * 1233 >> 12;
@@ -263,9 +263,9 @@ inline fn renderInteger16Digits(s: u64, c: u64, out: [*]u8) i64 {
 /// Renders `x` as text in `formatStyle`, one of the `FORMAT_*` styles. Writes into
 /// `out` (NUL-terminated; `out` must hold >= 64 bytes) and returns the string
 /// length.
-pub inline fn d128_format(x: D128, formatStyle: i64, out: []u8) i64 {
+pub inline fn d128_format(out: []u8, x: D128, formatStyle: i64) i64 {
     verify(out.len >= 64, "d128_format: out must hold 64 bytes");
-    return formatDigitPaths(x, formatStyle, out.ptr);
+    return formatDigitPaths(out.ptr, x, formatStyle);
 }
 
 // d128_format's entry: D128 in two registers (callconv(.c) and an extern struct), the
@@ -274,7 +274,7 @@ pub inline fn d128_format(x: D128, formatStyle: i64, out: []u8) i64 {
 // that the others need. Each path's tests are one branch-free chain and one branch
 // (pathCondition); left to LLVM, they become a branch per test, shared between the two
 // paths, and the 8-digit path then costs more through Decimal128.format.
-noinline fn formatDigitPaths(x: D128, formatStyle: i64, out: [*]u8) callconv(.c) i64 {
+noinline fn formatDigitPaths(out: [*]u8, x: D128, formatStyle: i64) callconv(.c) i64 {
     if ((formatStyle == FORMAT_AUTO) or (formatStyle == FORMAT_ENGINEERING)) {
         const c = d.d128_u128(x);
         const qExp = d.d128_qExp(x);
@@ -286,15 +286,15 @@ noinline fn formatDigitPaths(x: D128, formatStyle: i64, out: [*]u8) callconv(.c)
             @intFromBool(@as(u64, @bitCast(qExp - MIN_PLAIN_EXPONENT)) <= @as(u64, @bitCast(-MIN_PLAIN_EXPONENT)));
         if (pathCondition(eightDigitPath) != 0) {
             const s: u64 = if (d.d128_signFlag(x)) 1 else 0;
-            return renderDecimal8Digits(s, @bitCast(-qExp), cu, out);
+            return renderDecimal8Digits(out, s, @bitCast(-qExp), cu);
         }
         const sixteenDigitIntegerPath = hiZero & @intFromBool(qExp == 0) & @intFromBool(cu < U64_1E16);
         if (pathCondition(sixteenDigitIntegerPath) != 0) {
             const s: u64 = if (d.d128_signFlag(x)) 1 else 0;
-            return renderInteger16Digits(s, cu, out);
+            return renderInteger16Digits(out, s, cu);
         }
     }
-    return @call(generalPathCall, renderDecimalGeneral, .{ x, formatStyle, out });
+    return @call(generalPathCall, renderDecimalGeneral, .{ out, x, formatStyle });
 }
 
 // The general path is a tail call where the compiler can make one and the D128 arrives
@@ -317,7 +317,7 @@ inline fn pathCondition(v: u1) u64 {
     );
 }
 
-noinline fn renderDecimalGeneral(x: D128, formatStyle: i64, out: [*]u8) callconv(.c) i64 {
+noinline fn renderDecimalGeneral(out: [*]u8, x: D128, formatStyle: i64) callconv(.c) i64 {
     if (((formatStyle == FORMAT_AUTO) or (formatStyle == FORMAT_ENGINEERING)) and d.d128_isFinite(x)) {
         const c = d.d128_u128(x);
         if (c.dw1() == 0) {
@@ -325,28 +325,28 @@ noinline fn renderDecimalGeneral(x: D128, formatStyle: i64, out: [*]u8) callconv
             const qExp = d.d128_qExp(x);
             out[0] = ac.ascii_minus;
             if (qExp == 0) {
-                return renderIntegerU64(s, @bitCast(c.dw0()), out);
+                return renderIntegerU64(out, s, @bitCast(c.dw0()));
             }
             const n = calc.digitLen_int_128(c.dw0(), 0);
             const eExp = qExp + (if (n == 0) 0 else n - 1);
             if ((qExp < 0) and (eExp >= MIN_PLAIN_EXPONENT)) {
-                return renderDecimalU64(s, @bitCast(c.dw0()), n, -qExp, out);
+                return renderDecimalU64(out, s, @bitCast(c.dw0()), n, -qExp);
             }
         }
     }
-    return renderDecimalFull(x, formatStyle, out);
+    return renderDecimalFull(out, x, formatStyle);
 }
 
-noinline fn renderDecimalFull(x: D128, formatStyle: i64, out: [*]u8) i64 {
+noinline fn renderDecimalFull(out: [*]u8, x: D128, formatStyle: i64) i64 {
     var ascii: [64]u8 = undefined;
     ascii[0] = ac.ascii_minus;
     var len: i64 = undefined;
     if (d.d128_isFinite(x)) {
-        len = toFiniteString(d.d128_signFlag(x), d.d128_qExp(x), d.d128_u128(x), formatStyle, &ascii);
+        len = toFiniteString(&ascii, d.d128_signFlag(x), d.d128_qExp(x), d.d128_u128(x), formatStyle);
     } else if (formatStyle == FORMAT_INTEL_LIBBID) {
-        len = toIntelLibbidNonFinite(x, &ascii);
+        len = toIntelLibbidNonFinite(&ascii, x);
     } else {
-        len = toNonFiniteString(x, &ascii);
+        len = toNonFiniteString(&ascii, x);
     }
     var i: usize = 0;
     while (i < @as(usize, @intCast(len))) : (i += 1) {
@@ -356,7 +356,7 @@ noinline fn renderDecimalFull(x: D128, formatStyle: i64, out: [*]u8) i64 {
     return len;
 }
 
-fn toNonFiniteString(x: D128, ascii: []u8) i64 {
+fn toNonFiniteString(ascii: []u8, x: D128) i64 {
     const signBit = d.d128_signBit(x);
     if (d.d128_isInfinite(x)) {
         return copyLiteral(ascii, SPECIAL_VALUE_STRINGS[@intCast(signBit)]);
@@ -389,34 +389,34 @@ fn toNonFiniteString(x: D128, ascii: []u8) i64 {
     ascii[@intCast(i)] = ac.ascii_N;
     i += 1;
 
-    ipp.renderU128(digitLen, nanPayload, ascii, i);
+    ipp.renderU128(ascii, i, digitLen, nanPayload);
     return totalLen;
 }
 
-fn toFiniteString(sign: bool, qExp: i64, u128v: U128, formatStyle: i64, ascii: []u8) i64 {
+fn toFiniteString(ascii: []u8, sign: bool, qExp: i64, u128v: U128, formatStyle: i64) i64 {
     const digitLen = calc.digitLen_int_128(u128v.dw0(), u128v.dw1());
     const eExp = qExp + (if (digitLen == 0) 0 else digitLen - 1);
     if (formatStyle == FORMAT_COEFFICIENT_QEXP) {
-        return toCoefficientQExpString(sign, qExp, u128v, digitLen, ascii);
+        return toCoefficientQExpString(ascii, sign, qExp, u128v, digitLen);
     }
     if (formatStyle == FORMAT_INTEL_LIBBID) {
-        return toIntelLibbidString(sign, qExp, u128v, digitLen, ascii);
+        return toIntelLibbidString(ascii, sign, qExp, u128v, digitLen);
     }
     if (formatStyle != FORMAT_EXPONENTIAL) {
         if (qExp == 0) {
-            return toIntegerString(sign, u128v, ascii);
+            return toIntegerString(ascii, sign, u128v);
         }
         if ((qExp < 0) and (eExp >= MIN_PLAIN_EXPONENT)) {
-            return toDecimalPointString(sign, qExp, u128v, digitLen, ascii);
+            return toDecimalPointString(ascii, sign, qExp, u128v, digitLen);
         }
         if (formatStyle == FORMAT_ENGINEERING) {
-            return toEngineeringString(sign, eExp, u128v, digitLen, ascii);
+            return toEngineeringString(ascii, sign, eExp, u128v, digitLen);
         }
     }
-    return toExponentialString(sign, eExp, u128v, digitLen, ascii);
+    return toExponentialString(ascii, sign, eExp, u128v, digitLen);
 }
 
-fn toIntegerString(sign: bool, u128v: U128, ascii: []u8) i64 {
+fn toIntegerString(ascii: []u8, sign: bool, u128v: U128) i64 {
     const signBit: i64 = if (sign) 1 else 0;
     if (arith.cmp_int_128x128(u128v.dw0(), u128v.dw1(), SMALL_INTEGER_MAXX, 0) < 0) {
         const raw = (signBit << 4) + u128v.dw0();
@@ -427,11 +427,11 @@ fn toIntegerString(sign: bool, u128v: U128, ascii: []u8) i64 {
     if (sign) {
         ascii[0] = ac.ascii_minus;
     }
-    ipp.renderU128(digitLen, u128v, ascii, signBit);
+    ipp.renderU128(ascii, signBit, digitLen, u128v);
     return signBit + digitLen;
 }
 
-fn toDecimalPointString(sign: bool, qExp: i64, u128v: U128, digitLen: i64, ascii: []u8) i64 {
+fn toDecimalPointString(ascii: []u8, sign: bool, qExp: i64, u128v: U128, digitLen: i64) i64 {
     const digitsRightOfDecimal = -qExp;
     const leadingZeroCount = imax(1 + digitsRightOfDecimal - digitLen, 0);
     const signLen: i64 = if (sign) 1 else 0;
@@ -447,11 +447,11 @@ fn toDecimalPointString(sign: bool, qExp: i64, u128v: U128, digitLen: i64, ascii
         while (idx < signLen + leadingZeroCount + 1) : (idx += 1) {
             ascii[@intCast(idx)] = ac.ascii_0;
         }
-        ipp.renderU128(digitLen, u128v, ascii, signLen + leadingZeroCount + 1);
+        ipp.renderU128(ascii, signLen + leadingZeroCount + 1, digitLen, u128v);
         return totalLen;
     }
 
-    ipp.renderU128(digitLen, u128v, ascii, signLen);
+    ipp.renderU128(ascii, signLen, digitLen, u128v);
     const iDot = totalLen - digitsRightOfDecimal - 1;
     var i = totalLen - 1;
     while (i > iDot) : (i -= 1) {
@@ -472,7 +472,7 @@ inline fn renderExponentDigits(ascii: []u8, at: i64, e: i64, n: i64) void {
     std.mem.writeInt(u32, ascii[i..][0..4], ascii4Digits(@intCast(e)) >> @intCast(8 * (4 - n)), .little);
 }
 
-fn toExponentialString(sign: bool, eExp: i64, u128v: U128, digitLen: i64, ascii: []u8) i64 {
+fn toExponentialString(ascii: []u8, sign: bool, eExp: i64, u128v: U128, digitLen: i64) i64 {
     const eExpMask = eExp >> 63;
     const eExpAbs = (eExp ^ eExpMask) - eExpMask;
     const signLen: i64 = if (sign) 1 else 0;
@@ -484,7 +484,7 @@ fn toExponentialString(sign: bool, eExp: i64, u128v: U128, digitLen: i64, ascii:
     if (sign) {
         ascii[0] = ac.ascii_minus;
     }
-    ipp.renderU128(printedDigitLen, u128v, ascii, signLen + decimalPointLen);
+    ipp.renderU128(ascii, signLen + decimalPointLen, printedDigitLen, u128v);
     if (decimalPointLen > 0) {
         ascii[@intCast(signLen)] = ascii[@intCast(signLen + 1)];
         ascii[@intCast(signLen + 1)] = ac.ascii_dot;
@@ -496,7 +496,7 @@ fn toExponentialString(sign: bool, eExp: i64, u128v: U128, digitLen: i64, ascii:
     return totalLen;
 }
 
-fn toEngineeringString(sign: bool, eExp: i64, u128v: U128, digitLen: i64, ascii: []u8) i64 {
+fn toEngineeringString(ascii: []u8, sign: bool, eExp: i64, u128v: U128, digitLen: i64) i64 {
     const signLen: i64 = if (sign) 1 else 0;
     const isZero = digitLen == 0;
     var zerExpAdjustment: i64 = 0;
@@ -537,7 +537,7 @@ fn toEngineeringString(sign: bool, eExp: i64, u128v: U128, digitLen: i64, ascii:
         const decimalPointLen: i64 = if (digitLen > leftOfRadixPointCount) 1 else 0;
         const expAlignZeroCount = imin(imax(0, 1 + fnzExpAdjustment - digitLen), 2);
 
-        ipp.renderU128(digitLen, u128v, ascii, signLen + decimalPointLen);
+        ipp.renderU128(ascii, signLen + decimalPointLen, digitLen, u128v);
 
         if (expAlignZeroCount >= 1) {
             const startZeroIdx = signLen + decimalPointLen + digitLen;
@@ -564,7 +564,7 @@ fn toEngineeringString(sign: bool, eExp: i64, u128v: U128, digitLen: i64, ascii:
     return totalLen;
 }
 
-fn toCoefficientQExpString(sign: bool, qExp: i64, u128v: U128, digitLen: i64, ascii: []u8) i64 {
+fn toCoefficientQExpString(ascii: []u8, sign: bool, qExp: i64, u128v: U128, digitLen: i64) i64 {
     const signLen: i64 = if (sign) 1 else 0;
     const qExpAbs = if (qExp < 0) -qExp else qExp;
     const printedDigitLen = imax(digitLen, 1);
@@ -575,7 +575,7 @@ fn toCoefficientQExpString(sign: bool, qExp: i64, u128v: U128, digitLen: i64, as
         ascii[0] = ac.ascii_minus;
     }
     var i = signLen;
-    ipp.renderU128(printedDigitLen, u128v, ascii, signLen);
+    ipp.renderU128(ascii, signLen, printedDigitLen, u128v);
     i += printedDigitLen;
     ascii[@intCast(i)] = ac.ascii_E;
     i += 1;
@@ -589,14 +589,14 @@ fn toCoefficientQExpString(sign: bool, qExp: i64, u128v: U128, digitLen: i64, as
 
 // FORMAT_INTEL_LIBBID, the text of Intel libbid's bid128_to_string: the coefficient and
 // qExp form with a sign always, + or -.
-fn toIntelLibbidString(sign: bool, qExp: i64, u128v: U128, digitLen: i64, ascii: []u8) i64 {
+fn toIntelLibbidString(ascii: []u8, sign: bool, qExp: i64, u128v: U128, digitLen: i64) i64 {
     ascii[0] = if (sign) ac.ascii_minus else ac.ascii_plus;
-    return 1 + toCoefficientQExpString(false, qExp, u128v, digitLen, ascii[1..]);
+    return 1 + toCoefficientQExpString(ascii[1..], false, qExp, u128v, digitLen);
 }
 
 // FORMAT_INTEL_LIBBID's infinities and NaNs: +Inf, -Inf, +NaN, -NaN, +SNaN, -SNaN. A NaN's
 // payload is not shown, as bid128_to_string does not show it.
-fn toIntelLibbidNonFinite(x: D128, ascii: []u8) i64 {
+fn toIntelLibbidNonFinite(ascii: []u8, x: D128) i64 {
     const signBit = d.d128_signBit(x);
     const index: i64 = if (d.d128_isInfinite(x)) 0 else (if (d.d128_isNotSignaling(x)) 2 else 4);
     return copyLiteral(ascii, INTEL_LIBBID_SPECIAL_STRINGS[@intCast(index + signBit)]);
@@ -608,7 +608,7 @@ const parse = @import("d128_parse.zig");
 
 fn expectSameAsGeneralWriter(x: D128, style: i64, got: []const u8, gotLen: i64) !void {
     var want: [64]u8 = undefined;
-    const wantLen = renderDecimalFull(x, style, &want);
+    const wantLen = renderDecimalFull(&want, x, style);
     try std.testing.expectEqual(wantLen, gotLen);
     try std.testing.expectEqualStrings(want[0..@intCast(wantLen)], got[0..@intCast(gotLen)]);
     try std.testing.expectEqual(@as(u8, 0), got[@intCast(gotLen)]);
@@ -628,7 +628,7 @@ test "eightDigitPathMatchesGeneralWriter" {
                 const x = D128.from_sign_qexp_coeff(sign, qExp, .{ .v = @intCast(c) });
                 for (styles) |style| {
                     @memset(out[16..], 0xAA);
-                    const n = d128_format(x, style, &out);
+                    const n = d128_format(&out, x, style);
                     try expectSameAsGeneralWriter(x, style, &out, n);
                     for (out[16..]) |b| try std.testing.expectEqual(@as(u8, 0xAA), b);
                 }
@@ -666,9 +666,9 @@ test "plainPaths64MatchGeneralWriter" {
             for ([_]bool{ false, true }) |sign| {
                 const x = D128.from_sign_qexp_coeff(sign, qExp, .{ .v = cv });
                 for ([_]i64{ FORMAT_AUTO, FORMAT_ENGINEERING }) |style| {
-                    var n = d128_format(x, style, &out);
+                    var n = d128_format(&out, x, style);
                     try expectSameAsGeneralWriter(x, style, &out, n);
-                    n = renderDecimalGeneral(x, style, &out);
+                    n = renderDecimalGeneral(&out, x, style);
                     try expectSameAsGeneralWriter(x, style, &out, n);
                 }
             }

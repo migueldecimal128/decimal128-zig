@@ -73,7 +73,7 @@ test "bareSpellingsStillParse" {
 }
 
 fn render(text: []const u8, buf: []u8) []const u8 {
-    const n = pr.d128_format(pm.d128_parseOrNaN(text), pr.FORMAT_AUTO, buf);
+    const n = pr.d128_format(buf, pm.d128_parseOrNaN(text), pr.FORMAT_AUTO);
     return buf[0..@intCast(n)];
 }
 
