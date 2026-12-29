@@ -124,6 +124,32 @@ test "hash64IsFixed" {
     }
 }
 
+// d128_hash64 agrees with isEqual: cohort members, both zeros and every NaN hash
+// alike; a few values that differ hash apart.
+test "hash64AgreesWithEquality" {
+    const groups = [_][]const []const u8{
+        &.{ "1", "1.00", "100E-2" },
+        &.{ "0", "-0", "0E+10" },
+        &.{ "NaN", "-NaN", "sNaN", "NaN123" },
+        &.{ "5E6144", "50E6143", "5000000000000000000000000000000000E6111" },
+    };
+    for (groups) |g| {
+        const h0 = hk.d128_hash64(s.dec(g[0]));
+        for (g[1..]) |text| {
+            try t.expectEqual(h0, hk.d128_hash64(s.dec(text)));
+        }
+    }
+    const pairs = [_][2][]const u8{
+        .{ "1", "-1" },
+        .{ "1", "10" },
+        .{ "Inf", "-Inf" },
+        .{ "0", "1E-6176" },
+    };
+    for (pairs) |p| {
+        try t.expect(hk.d128_hash64(s.dec(p[0])) != hk.d128_hash64(s.dec(p[1])));
+    }
+}
+
 // HashContext keys a std.HashMap by value: key equality is reflexive even for
 // NaN, so the map finds a NaN again, while isEqual keeps IEEE semantics.
 test "hashContextIsKeyEquality" {
