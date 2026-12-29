@@ -58,14 +58,6 @@ inline fn imin(a: i64, b: i64) i64 {
     return if (a < b) a else b;
 }
 
-fn copyLiteral(ascii: []u8, s: []const u8) i64 {
-    var n: usize = 0;
-    while (n < s.len) : (n += 1) {
-        ascii[n] = s[n];
-    }
-    return @intCast(s.len);
-}
-
 // MARK: - 64-bit coefficient fast path
 //
 // Plain output (an integer, or digits with a decimal point and no exponent) of a finite
@@ -93,6 +85,14 @@ const Lanes64 = struct {
 
 inline fn mulHiLane(a: u64, b: u64) u64 {
     return @bitCast(umulHi_64_64x64(@bitCast(a), @bitCast(b)));
+}
+
+/// Renders `x` as text in `formatStyle`, one of the `FORMAT_*` styles. Writes into
+/// `out` (NUL-terminated; `out` must hold >= 64 bytes) and returns the string
+/// length.
+pub inline fn d128_format(out: []u8, x: D128, formatStyle: i64) i64 {
+    verify(out.len >= 64, "d128_format: out must hold 64 bytes");
+    return formatDigitPaths(out.ptr, x, formatStyle);
 }
 
 /// Writes the 8 bytes of `lane` to out[at..at+8], low byte first, on any host byte order.
@@ -260,14 +260,6 @@ inline fn renderInteger16Digits(out: [*]u8, s: u64, c: u64) i64 {
     return @intCast(s + nh + 8);
 }
 
-/// Renders `x` as text in `formatStyle`, one of the `FORMAT_*` styles. Writes into
-/// `out` (NUL-terminated; `out` must hold >= 64 bytes) and returns the string
-/// length.
-pub inline fn d128_format(out: []u8, x: D128, formatStyle: i64) i64 {
-    verify(out.len >= 64, "d128_format: out must hold 64 bytes");
-    return formatDigitPaths(out.ptr, x, formatStyle);
-}
-
 // d128_format's entry: D128 in two registers (callconv(.c) and an extern struct), the
 // 8-digit path and the 16-digit integer path inline, the rest in renderDecimalGeneral,
 // reached by a tail call, so these two do not set up the frame (and save the registers)
@@ -354,6 +346,14 @@ noinline fn renderDecimalFull(out: [*]u8, x: D128, formatStyle: i64) i64 {
     }
     out[@intCast(len)] = 0;
     return len;
+}
+
+fn copyLiteral(ascii: []u8, s: []const u8) i64 {
+    var n: usize = 0;
+    while (n < s.len) : (n += 1) {
+        ascii[n] = s[n];
+    }
+    return @intCast(s.len);
 }
 
 fn toNonFiniteString(ascii: []u8, x: D128) i64 {

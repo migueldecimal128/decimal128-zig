@@ -67,15 +67,6 @@ pub noinline fn d128_add_slow_tte(x: D128, y: D128) callconv(.c) D128 {
     return addSub_slow_tte(x, y, false);
 }
 
-/// The ties-to-even add past its word paths, in one frame (the body is addSub_rest_tte).
-pub noinline fn d128_add_rest_tte(x: D128, y: D128) callconv(.c) D128 {
-    return addSub_rest_tte(x, y, false);
-}
-
-const ADDSUB_TTE_SIGN: i64 = 1 << 49;
-const ADDSUB_TTE_HI49: u64 = (1 << 49) - 1;
-const ADDSUB_TTE_EXP_MASK: i64 = ~((@as(i64, 1) << 50) - 1); // the qExp field of a high word
-
 /// The ties-to-even add and subtract without a context past their inline first path
 /// (GoUbdKernelGapWorkOrder.md L4, L5), in two bodies. addSub_slow_tte, the word paths,
 /// is inlined into d128_add_slow_tte and d128_subtract_slow_tte; addSub_rest_tte,
@@ -173,6 +164,15 @@ pub inline fn addSub_slow_tte(x: D128, y: D128, comptime isSub: bool) D128 {
     }
     return d128_add_rest_tte(x, y);
 }
+
+/// The ties-to-even add past its word paths, in one frame (the body is addSub_rest_tte).
+pub noinline fn d128_add_rest_tte(x: D128, y: D128) callconv(.c) D128 {
+    return addSub_rest_tte(x, y, false);
+}
+
+const ADDSUB_TTE_SIGN: i64 = 1 << 49;
+const ADDSUB_TTE_HI49: u64 = (1 << 49) - 1;
+const ADDSUB_TTE_EXP_MASK: i64 = ~((@as(i64, 1) << 50) - 1); // the qExp field of a high word
 
 /// The ties-to-even add and subtract past the word paths of addSub_slow_tte: one body,
 /// inlined into d128_add_rest_tte and d128_subtract_rest_tte. isSub flips y's sign, as

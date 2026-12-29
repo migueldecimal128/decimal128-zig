@@ -542,34 +542,6 @@ inline fn divideBySmallWord(rem: *u64, hi: u64, lo: u64, dv: u64) u64 {
     return (qh << 32) | (t / dv);
 }
 
-/// divideFloatByWord is Go's mpDivWord.
-fn divideFloatByPowerOfTen(a: *WordArena, n: i64, x: MultiWordFloat, k: i64) MultiWordFloat {
-    if (x.wordCount == 0) {
-        return ZERO_FLOAT;
-    }
-    const r = arenaTakeWords(a, n);
-    const m = arenaCurrentMark(a);
-    const kw = @max(n - x.wordCount, 0) + 1;
-    const lq = x.wordCount + kw;
-    const q = arenaTakeWords(a, lq);
-    var rem: u64 = 0;
-    var i = x.wordCount - 1;
-    while (i >= 0) : (i -= 1) {
-        const qr = dpw.udiv128_pow10(rem, x.words[idx(i)], k);
-        q[idx(i + kw)] = qr.q;
-        rem = qr.r;
-    }
-    i = kw - 1;
-    while (i >= 0) : (i -= 1) {
-        const qr = dpw.udiv128_pow10(rem, 0, k);
-        q[idx(i)] = qr.q;
-        rem = qr.r;
-    }
-    const z = normalizeIntoWords(r, n, q, lq, x.binaryExponent - 64 * kw, x.negative);
-    arenaReleaseToMark(a, m);
-    return z;
-}
-
 fn divideFloatByWord(a: *WordArena, n: i64, x: MultiWordFloat, w: u64) MultiWordFloat {
     if (x.wordCount == 0) {
         return ZERO_FLOAT;
@@ -604,6 +576,34 @@ fn divideFloatByWord(a: *WordArena, n: i64, x: MultiWordFloat, w: u64) MultiWord
         }
     }
     const z = normalizeIntoWords(r, n, q, lq, x.binaryExponent - 64 * k, x.negative);
+    arenaReleaseToMark(a, m);
+    return z;
+}
+
+/// divideFloatByWord is Go's mpDivWord.
+fn divideFloatByPowerOfTen(a: *WordArena, n: i64, x: MultiWordFloat, k: i64) MultiWordFloat {
+    if (x.wordCount == 0) {
+        return ZERO_FLOAT;
+    }
+    const r = arenaTakeWords(a, n);
+    const m = arenaCurrentMark(a);
+    const kw = @max(n - x.wordCount, 0) + 1;
+    const lq = x.wordCount + kw;
+    const q = arenaTakeWords(a, lq);
+    var rem: u64 = 0;
+    var i = x.wordCount - 1;
+    while (i >= 0) : (i -= 1) {
+        const qr = dpw.udiv128_pow10(rem, x.words[idx(i)], k);
+        q[idx(i + kw)] = qr.q;
+        rem = qr.r;
+    }
+    i = kw - 1;
+    while (i >= 0) : (i -= 1) {
+        const qr = dpw.udiv128_pow10(rem, 0, k);
+        q[idx(i)] = qr.q;
+        rem = qr.r;
+    }
+    const z = normalizeIntoWords(r, n, q, lq, x.binaryExponent - 64 * kw, x.negative);
     arenaReleaseToMark(a, m);
     return z;
 }
@@ -905,18 +905,18 @@ pub fn divideU64Strings(quotient: [*]u64, dividend: [*]const u64, dividendCount:
 
 // MARK: - 128-bit integers
 
-/// powerOfTen128 (Go's pow10U) returns 10^k, for k in [0, 38].
-pub inline fn powerOfTen128(k: i64) u128 {
-    return (@as(u128, ft.p10hi(k)) << 64) | ft.p10lo(k);
+inline fn hiWord(a: u128) u64 {
+    return @truncate(a >> 64);
 }
 
 inline fn loWord(a: u128) u64 {
     return @truncate(a);
 }
-inline fn hiWord(a: u128) u64 {
-    return @truncate(a >> 64);
-}
 
+/// powerOfTen128 (Go's pow10U) returns 10^k, for k in [0, 38].
+pub inline fn powerOfTen128(k: i64) u128 {
+    return (@as(u128, ft.p10hi(k)) << 64) | ft.p10lo(k);
+}
 /// isOneUnsigned128 is Go's isOneU.
 inline fn isOneUnsigned128(a: u128) bool {
     return a == 1;
