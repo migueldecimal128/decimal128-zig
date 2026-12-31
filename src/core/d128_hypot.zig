@@ -26,9 +26,10 @@ const Context = ctx_mod.Context;
 const Round = @import("round.zig").Round;
 const finalize = @import("finalize.zig"); // finalize_128_ctxnull
 const residue = @import("../primitive/residue.zig");
+const mul_pow10 = @import("../primitive/mul_pow10.zig"); // mulPow10_128_128, mulPow10_256_128
 const Residue = residue.Residue;
 const U128 = @import("../primitive/u128.zig").U128;
-const ft = @import("finalize_tte.zig"); // digitLen_u128, bitLen_u64, pow10_4, p10lo, add64, sub64
+const ft = @import("finalize_tte.zig"); // digitLen_u128, bitLen_u64, p10lo, add64, sub64
 const fx = @import("fixed_point_exp_log.zig"); // Fixed192, *_fixed192, mul_u64Array, sqr_u64Array, shr_u64Array
 const Flags = @import("flags.zig").Flags;
 const round05Up = @import("round05_up.zig");
@@ -87,19 +88,9 @@ fn hypotSpecial(x: D128, y: D128, ctxnull: ?*Context) D128 {
     const pad = @min(q - low, room);
     var padded = c;
     if (pad > 0) {
-        const t = timesPow10(padded, pad);
-        padded = fx.pack_128_64x64(t[1], t[0]);
+        padded = mul_pow10.mulPow10_128_128(@bitCast(fx.lo64(c)), @bitCast(fx.hi64(c)), pad).v;
     }
     return D128.from_sign_qexp_coeff(false, q - pad, U128{ .v = padded });
-}
-
-/// c * 10^k, below 2^256.
-inline fn timesPow10(c: u128, k: i64) [4]u64 {
-    const t = ft.pow10_4(k);
-    const cw = [2]u64{ fx.lo64(c), fx.hi64(c) };
-    var p: [6]u64 = undefined;
-    fx.mul_u64Array(&p, &t, 4, &cw, 2);
-    return .{ p[0], p[1], p[2], p[3] };
 }
 
 /// The quotient and remainder of (hi:lo) by dv, for hi < dv (C's udiv128).
@@ -194,15 +185,17 @@ fn hypotFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: ?*Context) D128 {
     }
     if (sa - sb >= 20) { // a, and a relative 10^-38 at most
         const k = 34 - (sa - qa);
-        const t = timesPow10(a, k);
-        return hypotResult(fx.pack_128_64x64(t[1], t[0]), qa - k, residue.RESIDUE_LT_HALF, rounding, ctxnull);
+        const padded = mul_pow10.mulPow10_128_128(@bitCast(fx.lo64(a)), @bitCast(fx.hi64(a)), k);
+        return hypotResult(padded.v, qa - k, residue.RESIDUE_LT_HALF, rounding, ctxnull);
     }
     // Both as whole numbers of 10^e, below 10^54, with at least 36 digits in the larger.
     const low = @min(qa, qb);
     var e = low;
     if (sa - e < 36) e = sa - 36;
-    const u = timesPow10(a, qa - e);
-    const v = timesPow10(b, qb - e);
+    const ua = mul_pow10.mulPow10_256_128(@bitCast(fx.lo64(a)), @bitCast(fx.hi64(a)), qa - e);
+    const vb = mul_pow10.mulPow10_256_128(@bitCast(fx.lo64(b)), @bitCast(fx.hi64(b)), qb - e);
+    const u = [4]u64{ @bitCast(ua.dw0()), @bitCast(ua.dw1()), @bitCast(ua.dw2()), @bitCast(ua.dw3()) };
+    const v = [4]u64{ @bitCast(vb.dw0()), @bitCast(vb.dw1()), @bitCast(vb.dw2()), @bitCast(vb.dw3()) };
     var p: [6]u64 = undefined;
     var s: [6]u64 = undefined;
     var r: [3]u64 = undefined;
