@@ -25,6 +25,7 @@ const finalize = @import("finalize.zig");
 const div_pow10 = @import("div_pow10.zig");
 const compare = @import("d128_arith_compare.zig");
 const tables = @import("../primitive/primitive_tables.zig");
+const tte = @import("finalize_tte.zig");
 const arith = @import("../primitive/u128_arith.zig");
 const U128 = @import("../primitive/u128.zig").U128;
 const verify = @import("../verify.zig").verify;
@@ -143,7 +144,116 @@ pub fn d128_roundToIntegralSignalInexact(x: D128, ctx: *Context) D128 {
 ///
 /// Non-finite inputs and inputs that are already integral (`qExp >= 0`)
 /// are returned unchanged.
-pub fn roundToIntegral128_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context, suppressInexact: bool) D128 {
+pub inline fn roundToIntegral128_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context, suppressInexact: bool) D128 {
+    if (roundToIntegralDirect(x, rounding, ctxnull, suppressInexact)) |z| {
+        return z;
+    }
+    return roundToIntegralGeneral(x, rounding, ctxnull, suppressInexact);
+}
+
+/// floor(2^128 / 10^k) for k in [20, 34]: one word. The padding (zero) is unused.
+const RTI_RECIP10_WIDE = [16]u64{
+    0x2f394219248446ba, 0x04b8ed0283a6d3df, 0x0078e480405d7b96, 0x000c16d9a0095928,
+    0x0001357c299a88ea, 0x00001ef2d0f5da7d, 0x00000318481895d9, 0x0000004f3a68dbc8,
+    0x00000007ec3daf94, 0x00000000cad2f7f5, 0x0000000014484bfe, 0x0000000002073acc,
+    0x000000000033ec47, 0x000000000005313a, 0x00000000000084ec, 0,
+};
+
+/// The direct path: a finite x with k = -qExp fraction digits is divided by 10^k once,
+/// and the quotient rounded by comparing the remainder with half of 10^k. No digit
+/// count and no general finalize: the result is at exponent 0 and below 10^33 + 1, so
+/// it never overflows or needs a second rounding. A one-word coefficient with k <= 19
+/// divides by the reciprocal multiply of the inline quantize (recip5_64); a two-word
+/// one with k <= 34 by one word of floor(2^128 / 10^k) (k >= 20) or by
+/// divRemPow10_recip128. Past those, the coefficient (below 2^64 or 10^34) is under
+/// half of 10^k, so the quotient is 0 and only the directed roundings can make it 1.
+/// An integral finite x is returned unchanged. Round05Up and the specials are not
+/// taken here: roundToIntegralGeneral takes them.
+inline fn roundToIntegralDirect(x: D128, rounding: Round, ctxnull: ?*Context, suppressInexact: bool) ?D128 {
+    if (!d.d128_isFinite(x)) {
+        return null;
+    }
+    const qExp = d.d128_qExp(x);
+    if (qExp >= 0) {
+        return x;
+    }
+    const k = -qExp;
+    const sign = d.d128_signFlag(x);
+    const c0: u64 = @bitCast(x.ubdLo64);
+    const c1: u64 = @bitCast(d.d128_hi49(x));
+    var q0: u64 = 0;
+    var q1: u64 = 0;
+    var above = false; // the remainder against half of 10^k
+    var half = false;
+    var nz = (c0 | c1) != 0; // the remainder is nonzero
+    if (c1 == 0 and k <= 19) {
+        const dk = tte.p10lo(k);
+        q0 = tte.mul64(c0 >> @intCast(k), tables.recip5_64_m(k)).hi >> @intCast(tables.recip5_64_s(k));
+        const r = c0 -% q0 *% dk;
+        above = r > (dk >> 1);
+        half = r == (dk >> 1);
+        nz = r != 0;
+    } else if (c1 != 0 and k <= 34) {
+        const d0 = tte.p10lo(k);
+        const d1 = tte.p10hi(k);
+        var r0: u64 = undefined;
+        var r1: u64 = undefined;
+        if (k >= 20) {
+            // m = floor(2^128 / 10^k) is one word, the quotient below 2^128 / 10^20 <
+            // 2^62, and the estimate floor(c * m / 2^128) is the quotient or one less
+            // (c < 2^113, so c * (2^128 / 10^k - m) < 2^128): one correction.
+            const m = RTI_RECIP10_WIDE[@intCast((k - 20) & 15)];
+            const h00 = tte.mul64(c0, m).hi;
+            const p10 = tte.mul64(c1, m);
+            q0 = p10.hi +% tte.add64(p10.lo, h00, 0).c;
+            const p = tte.mul64(q0, d0);
+            const ph = p.hi +% q0 *% d1;
+            var s0 = tte.sub64(c0, p.lo, 0);
+            var s1 = tte.sub64(c1, ph, s0.c);
+            const lt0 = tte.sub64(s0.v, d0, 0);
+            const lt = tte.sub64(s1.v, d1, lt0.c).c;
+            const ge = lt ^ 1; // 1 when the remainder reaches 10^k
+            q0 +%= ge;
+            s0 = tte.sub64(s0.v, d0 & (0 -% ge), 0);
+            s1 = tte.sub64(s1.v, d1 & (0 -% ge), s0.c);
+            r0 = s0.v;
+            r1 = s1.v;
+        } else {
+            const qr = tte.divRemPow10_recip128(c0, c1, k);
+            q0 = qr.q0;
+            q1 = qr.q1;
+            r0 = qr.r0;
+            r1 = qr.r1;
+        }
+        const h0 = (d0 >> 1) | (d1 << 63);
+        const h1 = d1 >> 1;
+        above = r1 > h1 or (r1 == h1 and r0 > h0);
+        half = r1 == h1 and r0 == h0;
+        nz = (r0 | r1) != 0;
+    }
+    const up = switch (rounding.code) {
+        0 => above or (half and (q0 & 1) != 0), // ROUND_TIES_TO_EVEN
+        1 => above or half, // ROUND_TIES_TO_AWAY
+        2 => false, // ROUND_TOWARD_ZERO
+        3 => nz and !sign, // ROUND_TOWARD_POSITIVE
+        4 => nz and sign, // ROUND_TOWARD_NEGATIVE
+        5 => nz, // ROUND_AWAY_FROM_ZERO
+        else => return null,
+    };
+    const t = tte.add64(q0, @intFromBool(up), 0);
+    q0 = t.v;
+    q1 +%= t.c;
+    if (nz and !suppressInexact) {
+        if (ctxnull) |ctx| {
+            ctx.flags.set(.INEXACT);
+        }
+    }
+    return D128.from_sign_qexp_coeff(sign, 0, arith.fromLoHi_128_64x64(@bitCast(q0), @bitCast(q1)));
+}
+
+/// The rest: Round05Up and the specials (the direct path takes every finite x in the
+/// other directions).
+noinline fn roundToIntegralGeneral(x: D128, rounding: Round, ctxnull: ?*Context, suppressInexact: bool) D128 {
     if (rounding.code == Round.ROUND_05_UP.code) {
         // Cold route: toward zero, then fix the last digit (round05_up.zig). The
         // fix needs the inexact flag even when the caller suppresses it.
