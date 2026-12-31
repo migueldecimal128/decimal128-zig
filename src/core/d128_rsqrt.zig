@@ -71,15 +71,15 @@ pub fn d128_rSqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128
     return d.d128_zero(false, 0); // rSqrt(+inf) = +0, no exception
 }
 
-/// The number of words of w[0 .. n) up to its top nonzero one.
-inline fn wordCount(w: [*]const u64, nIn: usize) usize {
+/// The number of words of w[0 ..< n] up to its top nonzero one, at least 1.
+inline fn significantU64Indicator(w: [*]const u64, nIn: usize) usize {
     var n = nIn;
     while ((n > 1) and (w[n - 1] == 0)) n -= 1;
     return n;
 }
 
 /// Whether w (n words) is a multiple of 10^k, k at most 19.
-inline fn multipleOfPow10(w: [*]const u64, n: usize, k: i64) bool {
+inline fn isMultipleOfPow10(w: [*]const u64, n: usize, k: i64) bool {
     var rem: u64 = 0;
     var i: usize = n;
     while (i > 0) {
@@ -109,8 +109,8 @@ fn rSqrtFnz(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     const t2 = ft.pow10_4(m2);
     var n: [8]u64 = undefined;
     fx.mul_u64Array(&n, &t1, 4, &t2, 4);
-    const nn = wordCount(&n, 8);
-    const nc = wordCount(&c, 2);
+    const nn = significantU64Indicator(&n, 8);
+    const nc = significantU64Indicator(&c, 2);
     // R = floor(N / c), below 10^76 < 2^253, and whether anything is left over.
     var quotient = [_]u64{0} ** mpe.U64_STRING_MAX_COUNT;
     const fraction = mpe.divideU64Strings(&quotient, &n, nn, &c, nc);
@@ -162,7 +162,7 @@ fn rSqrtFnz(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
         // Exact if the digits the rounding dropped were zeros; then the preferred exponent
         // -floor(Q(x)/2), or as near as 34 digits allow.
         const sd = ft.digitLen_u128(s[0], s[1]); // s <= 10^38 < 2^127
-        if (sd > 34 and !multipleOfPow10(&s, 2, sd - 34)) return result;
+        if (sd > 34 and !isMultipleOfPow10(&s, 2, sd - 34)) return result;
         const maxToStrip = -(q >> 1) - d.d128_qExp(result);
         if (maxToStrip > 0) return stripmod.d128_stripTrailingZeros(result, maxToStrip);
     }
