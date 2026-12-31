@@ -35,12 +35,12 @@ const round05Up = @import("round05_up.zig");
 
 const TrigFunction = base2_float_kernel.TrigFunction;
 
-fn trig(fun: TrigFunction, x: D128, rounding: Round, ctxnull: ?*Context) D128 {
+fn trigImpl(fun: TrigFunction, x: D128, rounding: Round, ctxnull: ?*Context) D128 {
     if (rounding.code == Round.ROUND_05_UP.code) {
         // Cold route: toward zero, then fix the last digit (round05_up.zig).
         var local = Flags.new();
         var tz = Context.make(Round.ROUND_TOWARD_ZERO, &local);
-        const t = trig(fun, x, Round.ROUND_TOWARD_ZERO, &tz);
+        const t = trigImpl(fun, x, Round.ROUND_TOWARD_ZERO, &tz);
         return round05Up.round05Up_finish_ctxnull(t, &local, ctxnull);
     }
     if (d.d128_isNaN(x)) return ctx_mod.ctxNanOperand1_ctxnull(ctxnull, x);
@@ -67,40 +67,40 @@ fn trig(fun: TrigFunction, x: D128, rounding: Round, ctxnull: ?*Context) D128 {
 }
 
 pub fn d128_sin_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    return trig(.TRIG_FUNCTION_SIN, x, rounding, ctxnull);
+    return trigImpl(.TRIG_FUNCTION_SIN, x, rounding, ctxnull);
 }
 pub fn d128_sin_tte(x: D128) D128 {
-    return trig(.TRIG_FUNCTION_SIN, x, Round.ROUND_TIES_TO_EVEN, null);
+    return trigImpl(.TRIG_FUNCTION_SIN, x, Round.ROUND_TIES_TO_EVEN, null);
 }
 pub fn d128_sin_rnd(x: D128, rnd: Round) D128 {
-    return trig(.TRIG_FUNCTION_SIN, x, rnd, null);
+    return trigImpl(.TRIG_FUNCTION_SIN, x, rnd, null);
 }
 pub fn d128_sin_ctx(x: D128, ctx: *Context) D128 {
-    return trig(.TRIG_FUNCTION_SIN, x, ctx.round, ctx);
+    return trigImpl(.TRIG_FUNCTION_SIN, x, ctx.round, ctx);
 }
 
 pub fn d128_cos_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    return trig(.TRIG_FUNCTION_COS, x, rounding, ctxnull);
+    return trigImpl(.TRIG_FUNCTION_COS, x, rounding, ctxnull);
 }
 pub fn d128_cos_tte(x: D128) D128 {
-    return trig(.TRIG_FUNCTION_COS, x, Round.ROUND_TIES_TO_EVEN, null);
+    return trigImpl(.TRIG_FUNCTION_COS, x, Round.ROUND_TIES_TO_EVEN, null);
 }
 pub fn d128_cos_rnd(x: D128, rnd: Round) D128 {
-    return trig(.TRIG_FUNCTION_COS, x, rnd, null);
+    return trigImpl(.TRIG_FUNCTION_COS, x, rnd, null);
 }
 pub fn d128_cos_ctx(x: D128, ctx: *Context) D128 {
-    return trig(.TRIG_FUNCTION_COS, x, ctx.round, ctx);
+    return trigImpl(.TRIG_FUNCTION_COS, x, ctx.round, ctx);
 }
 
 pub fn d128_tan_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
-    return trig(.TRIG_FUNCTION_TAN, x, rounding, ctxnull);
+    return trigImpl(.TRIG_FUNCTION_TAN, x, rounding, ctxnull);
 }
 pub fn d128_tan_tte(x: D128) D128 {
-    return trig(.TRIG_FUNCTION_TAN, x, Round.ROUND_TIES_TO_EVEN, null);
+    return trigImpl(.TRIG_FUNCTION_TAN, x, Round.ROUND_TIES_TO_EVEN, null);
 }
 pub fn d128_tan_rnd(x: D128, rnd: Round) D128 {
-    return trig(.TRIG_FUNCTION_TAN, x, rnd, null);
+    return trigImpl(.TRIG_FUNCTION_TAN, x, rnd, null);
 }
 pub fn d128_tan_ctx(x: D128, ctx: *Context) D128 {
-    return trig(.TRIG_FUNCTION_TAN, x, ctx.round, ctx);
+    return trigImpl(.TRIG_FUNCTION_TAN, x, ctx.round, ctx);
 }

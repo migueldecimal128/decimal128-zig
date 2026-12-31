@@ -108,7 +108,7 @@ fn quotientRounded(neg: bool, z_in: u128, e: i64, exactQ: bool, rounding: Round,
 
 /// The angle of the point ((-1)^left xc 10^xq, yc 10^yq), both nonzero and finite, with the
 /// sign neg, in radians or, if pi, in half-revolutions; not an exact result.
-fn angle(pi: bool, neg: bool, left: bool, yc: u128, yq: i64, xc: u128, xq: i64, rounding: Round, ctxnull: ?*Context) D128 {
+fn inverseTrigImpl(pi: bool, neg: bool, left: bool, yc: u128, yq: i64, xc: u128, xq: i64, rounding: Round, ctxnull: ?*Context) D128 {
     const ny = ft.digitLen_u128(fx.lo64(yc), fx.hi64(yc));
     const nx = ft.digitLen_u128(fx.lo64(xc), fx.hi64(xc));
     const delta = (yq + ny) - (xq + nx); // y/x in (10^(delta - 1), 10^(delta + 1))
@@ -165,7 +165,7 @@ fn arcTangent(pi: bool, x: D128, rounding: Round, ctxnull: ?*Context) D128 {
         return exact(neg, 25, -2, ctxnull); // atanPi(+-1)
     }
     if (!pi and (q + n <= -20)) return fpe.fixedNudge(neg, c, q, false, rounding, ctxnull); // x - x^3/3
-    return angle(pi, neg, false, c, q, 1, 0, rounding, ctxnull);
+    return inverseTrigImpl(pi, neg, false, c, q, 1, 0, rounding, ctxnull);
 }
 
 /// asin, acos or their half-revolution forms
@@ -275,7 +275,7 @@ fn arcTangent2(pi: bool, y: D128, x: D128, rounding: Round, ctxnull: ?*Context) 
             if (a == b) return exact(neg, if (left) 75 else 25, -2, ctxnull);
         }
     }
-    return angle(pi, neg, left, yc, yq, xc, xq, rounding, ctxnull);
+    return inverseTrigImpl(pi, neg, left, yc, yq, xc, xq, rounding, ctxnull);
 }
 
 pub fn d128_asin_rnd_ctxnull(x: D128, rounding: Round, ctxnull: ?*Context) D128 {
