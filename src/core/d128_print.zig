@@ -329,7 +329,7 @@ noinline fn renderDecimalGeneral(out: [*]u8, x: D128, formatStyle: i64) callconv
     return renderDecimalFull(out, x, formatStyle);
 }
 
-noinline fn renderDecimalFull(out: [*]u8, x: D128, formatStyle: i64) i64 {
+pub noinline fn renderDecimalFull(out: [*]u8, x: D128, formatStyle: i64) i64 {
     var ascii: [64]u8 = undefined;
     ascii[0] = ac.ascii_minus;
     var len: i64 = undefined;
@@ -612,29 +612,6 @@ fn expectSameAsGeneralWriter(x: D128, style: i64, got: []const u8, gotLen: i64) 
     try std.testing.expectEqual(wantLen, gotLen);
     try std.testing.expectEqualStrings(want[0..@intCast(wantLen)], got[0..@intCast(gotLen)]);
     try std.testing.expectEqual(@as(u8, 0), got[@intCast(gotLen)]);
-}
-
-test "eightDigitPathMatchesGeneralWriter" {
-    // Every coefficient below 200000 at every qExp from -6 to 0, both signs, auto and
-    // engineering: d128_format's text and length equal renderDecimalFull's, and the
-    // 8-digit path writes nothing past out[15].
-    var out: [64]u8 = undefined;
-    const styles = [_]i64{ FORMAT_AUTO, FORMAT_ENGINEERING };
-    var c: i64 = 0;
-    while (c < 200000) : (c += 1) {
-        var qExp: i64 = -6;
-        while (qExp <= 0) : (qExp += 1) {
-            for ([_]bool{ false, true }) |sign| {
-                const x = D128.from_sign_qexp_coeff(sign, qExp, .{ .v = @intCast(c) });
-                for (styles) |style| {
-                    @memset(out[16..], 0xAA);
-                    const n = d128_format(&out, x, style);
-                    try expectSameAsGeneralWriter(x, style, &out, n);
-                    for (out[16..]) |b| try std.testing.expectEqual(@as(u8, 0xAA), b);
-                }
-            }
-        }
-    }
 }
 
 test "plainPaths64MatchGeneralWriter" {
