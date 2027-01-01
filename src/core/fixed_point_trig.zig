@@ -36,7 +36,7 @@ const BASE2_FLOAT_PI = @import("base2_float_tables.zig").BASE2_FLOAT_PI;
 const base2_float_kernel = @import("base2_float_kernel.zig");
 const TrigPiFunction = base2_float_kernel.TrigPiFunction;
 const TrigFunction = base2_float_kernel.TrigFunction;
-const Base2Float = @import("base2_float_arithmetic.zig").Base2FloatArithmetic(4);
+const Base2Float = @import("base2_float_arithmetic.zig").Base2Float;
 
 const Fixed192 = fx.Fixed192;
 const mul_fixed192 = fx.mul_fixed192;
@@ -64,19 +64,19 @@ fn roundValue(v: Base2Float, e10: i64, window: i64, neg: bool, rounding: Round, 
 /// sin t / t = 1 - t^2/3! + t^4/5! - ..., for t below 2^-9.9: ten terms leave out less than
 /// 2^-250.
 fn sinOverT(t2: Base2Float) Base2Float {
-    const one = Base2Float.of(1);
+    const one = Base2Float.of(4, 1);
     var s = one;
     var n: u64 = 10;
-    while (n >= 1) : (n -= 1) s = Base2Float.sub(one, Base2Float.divw(Base2Float.mul(t2, s), (2 * n) * (2 * n + 1)));
+    while (n >= 1) : (n -= 1) s = Base2Float.sub(4, one, Base2Float.divw(4, Base2Float.mul(4, t2, s), (2 * n) * (2 * n + 1)));
     return s;
 }
 
 /// cos t = 1 - t^2/2! + t^4/4! - ...
 fn cosSeries(t2: Base2Float) Base2Float {
-    const one = Base2Float.of(1);
+    const one = Base2Float.of(4, 1);
     var s = one;
     var n: u64 = 10;
-    while (n >= 1) : (n -= 1) s = Base2Float.sub(one, Base2Float.divw(Base2Float.mul(t2, s), (2 * n - 1) * (2 * n)));
+    while (n >= 1) : (n -= 1) s = Base2Float.sub(4, one, Base2Float.divw(4, Base2Float.mul(4, t2, s), (2 * n - 1) * (2 * n)));
     return s;
 }
 
@@ -167,7 +167,7 @@ pub fn fixedPointTrigPi(fun: TrigPiFunction, neg: bool, n: u128, k: i64, a: i64,
         if ((fun != .TRIG_PI_FUNCTION_SIN) and (fun != .TRIG_PI_FUNCTION_TAN)) return null; // not taken: see the caller
         // pi n / 2^a / 100, times 10^(2 - k), below 10^33 for fixedDecimal: sin a little below,
         // tan a little above
-        const v = Base2Float.divPow10w(Base2Float.scale(Base2Float.mul(Base2Float.load(&BASE2_FLOAT_PI, 2), Base2Float.of128(n)), -a), 2);
+        const v = Base2Float.divPow10w(4, Base2Float.scale(Base2Float.mul(4, Base2Float.load(4, &BASE2_FLOAT_PI, 2), Base2Float.of128(4, n)), -a), 2);
         return roundValue(v, 2 - k, 130, neg, rounding, ctxnull);
     }
     var o: [7]u64 = undefined;
@@ -371,12 +371,12 @@ pub fn fixedPointTrigNearZero(fun: TrigFunction, xneg: bool, c: u128, q: i64, ro
     // The series in x itself, each 4-word step within 2^-252 of it: R above 244, so the window
     // can be 130, as for the hyperbolic functions near 0. It must be that wide for a short x,
     // whose first terms can be exact in 34 digits: cos 1E-15 = 1 - 5E-31 + 4.2E-62.
-    const x = Base2Float.pow10(Base2Float.of128(c), q);
-    const x2 = Base2Float.sqr(x);
+    const x = Base2Float.pow10(4, Base2Float.of128(4, c), q);
+    const x2 = Base2Float.sqr(4, x);
     const v = switch (fun) {
-        .TRIG_FUNCTION_SIN => Base2Float.mul(x, sinOverT(x2)),
+        .TRIG_FUNCTION_SIN => Base2Float.mul(4, x, sinOverT(x2)),
         .TRIG_FUNCTION_COS => cosSeries(x2),
-        .TRIG_FUNCTION_TAN => Base2Float.div(Base2Float.mul(x, sinOverT(x2)), cosSeries(x2)),
+        .TRIG_FUNCTION_TAN => Base2Float.div(4, Base2Float.mul(4, x, sinOverT(x2)), cosSeries(x2)),
     };
     return roundValue(v, 0, 130, if (fun == .TRIG_FUNCTION_COS) false else xneg, rounding, ctxnull);
 }
@@ -590,21 +590,21 @@ pub fn fixedPointArcNearZero(asin: bool, neg: bool, yc: u128, xc: u128, q: i64, 
     // can be exact in 34 digits (asin 6E-16 = 6E-16 + 3.6E-47 + ...). t below 10^-3: 13 terms
     // leave out below t^28 < 2^-279 of it; each 4-word step is within 2^-252, so R is above 244
     // and the window 130.
-    const t = Base2Float.div(Base2Float.pow10(Base2Float.of128(yc), q), Base2Float.of128(xc));
-    const t2 = Base2Float.sqr(t);
-    const one = Base2Float.of(1);
+    const t = Base2Float.div(4, Base2Float.pow10(4, Base2Float.of128(4, yc), q), Base2Float.of128(4, xc));
+    const t2 = Base2Float.sqr(4, t);
+    const one = Base2Float.of(4, 1);
     var s: Base2Float = undefined;
     if (asin) { // asin t = t (1 + t^2/6 (1 + 9 t^2/20 (1 + ...))), the ratios (2k - 1)^2 / (2k (2k + 1))
         s = one;
         var k: u64 = 13;
-        while (k >= 1) : (k -= 1) s = Base2Float.add(one, Base2Float.divw(Base2Float.mulw(Base2Float.mul(t2, s), (2 * k - 1) * (2 * k - 1)), (2 * k) * (2 * k + 1)));
+        while (k >= 1) : (k -= 1) s = Base2Float.add(4, one, Base2Float.divw(4, Base2Float.mulw(4, Base2Float.mul(4, t2, s), (2 * k - 1) * (2 * k - 1)), (2 * k) * (2 * k + 1)));
     } else { // atan t = t (1 - t^2/3 + t^4/5 - ...)
-        s = Base2Float.divw(one, 27);
+        s = Base2Float.divw(4, one, 27);
         var k: u64 = 12;
         while (true) : (k -= 1) {
-            s = Base2Float.sub(Base2Float.divw(one, 2 * k + 1), Base2Float.mul(t2, s));
+            s = Base2Float.sub(4, Base2Float.divw(4, one, 2 * k + 1), Base2Float.mul(4, t2, s));
             if (k == 0) break;
         }
     }
-    return roundValue(Base2Float.mul(t, s), 0, 130, neg, rounding, ctxnull);
+    return roundValue(Base2Float.mul(4, t, s), 0, 130, neg, rounding, ctxnull);
 }

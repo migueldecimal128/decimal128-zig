@@ -32,20 +32,20 @@ const mpe = @import("multi_precision_elementary.zig"); // powerOfTen128
 const fpe = @import("fixed_point_elementary.zig"); // fixedDecimal, roundFixed, fixedNudge
 const tables = @import("../primitive/elementary_tables.zig");
 const HyperbolicFunction = @import("base2_float_kernel.zig").HyperbolicFunction;
-const Base2Float = @import("base2_float_arithmetic.zig").Base2FloatArithmetic(4);
+const Base2Float = @import("base2_float_arithmetic.zig").Base2Float;
 
 const Fixed192 = fx.Fixed192;
 
 /// |x| = c 10^q as a 4-word number, from c times or divided by 19 digits at a time: |q| at
 /// most 76.
 inline fn decimalValue(c: u128, q: i64) Base2Float {
-    return Base2Float.pow10(Base2Float.of128(c), q);
+    return Base2Float.pow10(4, Base2Float.of128(4, c), q);
 }
 
 /// y 10^k from expCore: y has 188 fraction bits.
 inline fn expValue(y: Fixed192, k: i64) Base2Float {
     const w = [5]u64{ 0, 0, y[0], y[1], y[2] };
-    return Base2Float.pow10(Base2Float.norm(&w, 5, 4, false), k);
+    return Base2Float.pow10(4, Base2Float.norm(4, &w, 5, 4, false), k);
 }
 
 /// v, at least 10^-42 and below 2^128, rounded, its error being below 2^-window of a unit.
@@ -100,40 +100,40 @@ fn roundLog(s: *[4]u64, halve: bool, neg: bool, rounding: Round, ctxnull: ?*Cont
 /// The odd series near 0, for |x| below 2^-16: seven terms leave out less than 2^-224 of it.
 /// sinh x / x = 1 + x^2/3! + x^4/5! + ...
 fn sinhOverX(x2: Base2Float) Base2Float {
-    const one = Base2Float.of(1);
+    const one = Base2Float.of(4, 1);
     var s = one;
     var n: u64 = 7;
-    while (n >= 1) : (n -= 1) s = Base2Float.add(one, Base2Float.divw(Base2Float.mul(x2, s), (2 * n) * (2 * n + 1)));
+    while (n >= 1) : (n -= 1) s = Base2Float.add(4, one, Base2Float.divw(4, Base2Float.mul(4, x2, s), (2 * n) * (2 * n + 1)));
     return s;
 }
 
 /// cosh x = 1 + x^2/2! + x^4/4! + ...
 fn coshSeries(x2: Base2Float) Base2Float {
-    const one = Base2Float.of(1);
+    const one = Base2Float.of(4, 1);
     var s = one;
     var n: u64 = 7;
-    while (n >= 1) : (n -= 1) s = Base2Float.add(one, Base2Float.divw(Base2Float.mul(x2, s), (2 * n - 1) * (2 * n)));
+    while (n >= 1) : (n -= 1) s = Base2Float.add(4, one, Base2Float.divw(4, Base2Float.mul(4, x2, s), (2 * n - 1) * (2 * n)));
     return s;
 }
 
 /// asinh x / x = 1 - x^2/6 + 3x^4/40 - ..., the ratio of the terms being
 /// -x^2 (2n - 1)^2 / (2n (2n + 1))
 fn asinhOverX(x2: Base2Float) Base2Float {
-    const one = Base2Float.of(1);
+    const one = Base2Float.of(4, 1);
     var s = one;
     var n: u64 = 7;
     while (n >= 1) : (n -= 1) {
-        s = Base2Float.sub(one, Base2Float.divw(Base2Float.mulw(Base2Float.mul(x2, s), (2 * n - 1) * (2 * n - 1)), (2 * n) * (2 * n + 1)));
+        s = Base2Float.sub(4, one, Base2Float.divw(4, Base2Float.mulw(4, Base2Float.mul(4, x2, s), (2 * n - 1) * (2 * n - 1)), (2 * n) * (2 * n + 1)));
     }
     return s;
 }
 
 /// atanh x / x = 1 + x^2/3 + x^4/5 + ..., the ratio of the terms being x^2 (2n - 1) / (2n + 1)
 fn atanhOverX(x2: Base2Float) Base2Float {
-    const one = Base2Float.of(1);
+    const one = Base2Float.of(4, 1);
     var s = one;
     var n: u64 = 7;
-    while (n >= 1) : (n -= 1) s = Base2Float.add(one, Base2Float.divw(Base2Float.mulw(Base2Float.mul(x2, s), 2 * n - 1), 2 * n + 1));
+    while (n >= 1) : (n -= 1) s = Base2Float.add(4, one, Base2Float.divw(4, Base2Float.mulw(4, Base2Float.mul(4, x2, s), 2 * n - 1), 2 * n + 1));
     return s;
 }
 
@@ -142,13 +142,13 @@ fn atanhOverX(x2: Base2Float) Base2Float {
 /// that wide for a short x, whose first terms can be exact in 34 digits:
 /// cosh 4E-16 = 1 + 8E-32 + 6.7E-64.
 fn nearZero(fun: HyperbolicFunction, neg: bool, x: Base2Float, rounding: Round, ctxnull: ?*Context) ?D128 {
-    const x2 = Base2Float.sqr(x);
+    const x2 = Base2Float.sqr(4, x);
     const v = switch (fun) {
-        .HYPERBOLIC_FUNCTION_SINH => Base2Float.mul(x, sinhOverX(x2)),
+        .HYPERBOLIC_FUNCTION_SINH => Base2Float.mul(4, x, sinhOverX(x2)),
         .HYPERBOLIC_FUNCTION_COSH => coshSeries(x2),
-        .HYPERBOLIC_FUNCTION_TANH => Base2Float.div(Base2Float.mul(x, sinhOverX(x2)), coshSeries(x2)),
-        .HYPERBOLIC_FUNCTION_ASINH => Base2Float.mul(x, asinhOverX(x2)),
-        else => Base2Float.mul(x, atanhOverX(x2)), // atanh
+        .HYPERBOLIC_FUNCTION_TANH => Base2Float.div(4, Base2Float.mul(4, x, sinhOverX(x2)), coshSeries(x2)),
+        .HYPERBOLIC_FUNCTION_ASINH => Base2Float.mul(4, x, asinhOverX(x2)),
+        else => Base2Float.mul(4, x, atanhOverX(x2)), // atanh
     };
     return roundValue(v, 130, neg, rounding, ctxnull);
 }
@@ -170,8 +170,8 @@ fn expBased(fun: HyperbolicFunction, neg: bool, c: u128, q: i64, rounding: Round
         while (i > 0) : (i -= 1) o[i] = (o[i] << 1) | (o[i - 1] >> 63);
         o[0] <<= 1;
         const core = fx.expCore(&o, false) orelse return null;
-        const one = Base2Float.of(1);
-        const t = Base2Float.sub(one, Base2Float.scale(Base2Float.inv(Base2Float.add(expValue(core.y, core.k), one)), 1));
+        const one = Base2Float.of(4, 1);
+        const t = Base2Float.sub(4, one, Base2Float.scale(Base2Float.inv(4, Base2Float.add(4, expValue(core.y, core.k), one)), 1));
         return roundValue(t, 69 + t.e, neg, rounding, ctxnull);
     }
     if (o[4] >= 70) { // e^|x| / 2 = e^(|x| - ln 2): e^-|x| is below 2^-89 of a unit, and expFixed's error 2^-75
@@ -195,9 +195,9 @@ fn expBased(fun: HyperbolicFunction, neg: bool, c: u128, q: i64, rounding: Round
     const c2 = fx.expCore(&o2, true) orelse return null;
     const e1 = expValue(c1.y, c1.k);
     const e2 = expValue(c2.y, c2.k);
-    const sum = Base2Float.add(e1, e2);
+    const sum = Base2Float.add(4, e1, e2);
     if (fun == .HYPERBOLIC_FUNCTION_COSH) return roundValue(Base2Float.scale(sum, -1), 69, false, rounding, ctxnull);
-    const df = Base2Float.sub(e1, e2);
+    const df = Base2Float.sub(4, e1, e2);
     return roundValue(Base2Float.scale(df, -1), 69 - (sum.e - df.e), neg, rounding, ctxnull);
 }
 
@@ -210,28 +210,28 @@ fn lnBased(fun: HyperbolicFunction, neg: bool, c: u128, q: i64, rounding: Round,
         return roundLog(&s, false, neg, rounding, ctxnull);
     }
     const x = decimalValue(c, q);
-    const one = Base2Float.of(1);
+    const one = Base2Float.of(4, 1);
     if ((fun != .HYPERBOLIC_FUNCTION_ACOSH) and (x.e <= -16)) return nearZero(fun, neg, x, rounding, ctxnull); // below 2^-16
     if (fun == .HYPERBOLIC_FUNCTION_ASINH) {
-        lnOfValue(&s, Base2Float.add(x, Base2Float.sqrt(Base2Float.add(Base2Float.sqr(x), one)))); // ln(|x| + sqrt(x^2 + 1))
+        lnOfValue(&s, Base2Float.add(4, x, Base2Float.sqrt(4, Base2Float.add(4, Base2Float.sqr(4, x), one)))); // ln(|x| + sqrt(x^2 + 1))
         return roundLog(&s, false, neg, rounding, ctxnull);
     }
     // |x - 1|, exactly when q is from -34 to 0
     var less = if ((q <= 0) and (q >= -34))
         decimalValue(if (c < mpe.powerOfTen128(-q)) mpe.powerOfTen128(-q) - c else c - mpe.powerOfTen128(-q), q)
     else
-        Base2Float.sub(x, one);
+        Base2Float.sub(4, x, one);
     less.neg = false;
     if ((fun == .HYPERBOLIC_FUNCTION_ACOSH) and (less.e <= -16)) { // d = x - 1 below 2^-16: 2 asinh sqrt(d/2), as nearZero
         const half = Base2Float.scale(less, -1);
-        const y = Base2Float.sqrt(half);
-        return roundValue(Base2Float.scale(Base2Float.mul(y, asinhOverX(half)), 1), 130, false, rounding, ctxnull);
+        const y = Base2Float.sqrt(4, half);
+        return roundValue(Base2Float.scale(Base2Float.mul(4, y, asinhOverX(half)), 1), 130, false, rounding, ctxnull);
     }
     if (fun == .HYPERBOLIC_FUNCTION_ACOSH) { // ln(1 + d + sqrt(d (d + 2))), d = x - 1
-        lnOfValue(&s, Base2Float.add(one, Base2Float.add(less, Base2Float.sqrt(Base2Float.mul(less, Base2Float.add(less, Base2Float.of(2)))))));
+        lnOfValue(&s, Base2Float.add(4, one, Base2Float.add(4, less, Base2Float.sqrt(4, Base2Float.mul(4, less, Base2Float.add(4, less, Base2Float.of(4, 2)))))));
         return roundLog(&s, false, false, rounding, ctxnull);
     }
-    lnOfValue(&s, Base2Float.div(Base2Float.add(one, x), less)); // atanh: ln((1 + |x|) / (1 - |x|)) / 2
+    lnOfValue(&s, Base2Float.div(4, Base2Float.add(4, one, x), less)); // atanh: ln((1 + |x|) / (1 - |x|)) / 2
     return roundLog(&s, true, neg, rounding, ctxnull);
 }
 
