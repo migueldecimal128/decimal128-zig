@@ -96,15 +96,15 @@ pub const Base2Float = struct {
         return norm(bn, &p, bn + 1, a.e + 64, a.neg);
     }
 
-    pub inline fn divw(bn: usize, a: Base2Float, dv: u64) Base2Float {
+    pub inline fn divw(bn: usize, a: Base2Float, d: u64) Base2Float {
         var q: [BASE2_FLOAT_WORD_COUNT + 2]u64 = undefined;
         var r: u64 = 0;
         var i: usize = bn + 2;
         while (i > 0) {
             i -= 1;
             const t = (@as(u128, r) << 64) | (if (i >= 2) a.w[i - 2] else 0);
-            q[i] = @intCast(t / dv);
-            r = @intCast(t % dv);
+            q[i] = @intCast(t / d);
+            r = @intCast(t % d);
         }
         return norm(bn, &q, bn + 2, a.e, a.neg);
     }
