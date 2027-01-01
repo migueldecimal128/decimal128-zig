@@ -33,6 +33,10 @@ const lp1m = @import("../core/d128_logp1_expm1.zig");
 const compoundm = @import("../core/d128_compound.zig");
 const pownm = @import("../core/d128_pown.zig");
 const rootnm = @import("../core/d128_rootn.zig");
+const hyperbolicm = @import("../core/d128_hyperbolic.zig");
+const trigm = @import("../core/d128_trig.zig");
+const trigpim = @import("../core/d128_trig_pi.zig");
+const inversetrigm = @import("../core/d128_inverse_trig.zig");
 
 const DIGESTS_PATH = "resources/rosetta/digests.tsv";
 const MAX_FILE = 1 << 20;
@@ -151,6 +155,60 @@ fn digestCall(op: []const u8, rng: *DigestRng, mode: Round, ctx: *Context) D128 
     if (eql(op, "rSqrt")) {
         return rsqrtm.d128_rSqrt_rnd_ctxnull(digestDecimal(rng), mode, ctx);
     }
+    if (eql(op, "sinh")) {
+        return hyperbolicm.d128_sinh_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (eql(op, "cosh")) {
+        return hyperbolicm.d128_cosh_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (eql(op, "tanh")) {
+        return hyperbolicm.d128_tanh_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (eql(op, "asinh")) {
+        return hyperbolicm.d128_asinh_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (eql(op, "acosh")) {
+        return hyperbolicm.d128_acosh_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (eql(op, "atanh")) {
+        return hyperbolicm.d128_atanh_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (eql(op, "sin")) {
+        return trigm.d128_sin_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (eql(op, "cos")) {
+        return trigm.d128_cos_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (eql(op, "tan")) {
+        return trigm.d128_tan_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (eql(op, "asin")) {
+        return inversetrigm.d128_asin_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (eql(op, "acos")) {
+        return inversetrigm.d128_acos_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (eql(op, "atan")) {
+        return inversetrigm.d128_atan_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (eql(op, "sinPi")) {
+        return trigpim.d128_sinPi_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (eql(op, "cosPi")) {
+        return trigpim.d128_cosPi_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (eql(op, "tanPi")) {
+        return trigpim.d128_tanPi_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (eql(op, "asinPi")) {
+        return inversetrigm.d128_asinPi_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (eql(op, "acosPi")) {
+        return inversetrigm.d128_acosPi_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (eql(op, "atanPi")) {
+        return inversetrigm.d128_atanPi_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
     if (eql(op, "log")) {
         return logm.d128_log_rnd_ctxnull(digestDecimal(rng), mode, ctx);
     }
@@ -202,6 +260,13 @@ fn digestCall(op: []const u8, rng: *DigestRng, mode: Round, ctx: *Context) D128 
     }
     if (eql(op, "quantize")) {
         return quantm.d128_quantize_rnd_ctxnull(x, y, mode, ctx);
+    }
+    // The first operand drawn is the first argument: atan2(y, x) is called with (x, y) here.
+    if (eql(op, "atan2")) {
+        return inversetrigm.d128_atan2_rnd_ctxnull(x, y, mode, ctx);
+    }
+    if (eql(op, "atan2Pi")) {
+        return inversetrigm.d128_atan2Pi_rnd_ctxnull(x, y, mode, ctx);
     }
     if (eql(op, "fma")) {
         const z = digestDecimal(rng);
